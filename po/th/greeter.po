@@ -1,0 +1,29 @@
+# Velocity OS: th (greeter, the login screen). Glossary: docs/i18n.md
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#. the login screen's date above the clock: weekday, month, day
+#: src/greeter/main.cpp:441
+msgid "%A, %B %-d"
+msgstr "%Aที่ %-d %B"
+
+#: src/greeter/main.cpp:525
+msgid "Enter Password"
+msgstr "ป้อนรหัสผ่าน"
+
+#: src/greeter/main.cpp:548
+msgid "Caps Lock is on"
+msgstr "Caps Lock เปิดอยู่"
+
+#: src/greeter/main.cpp:761
+msgid "Can’t reach the login service (greetd)."
+msgstr "ติดต่อบริการเข้าสู่ระบบ (greetd) ไม่ได้"
+
+#: src/greeter/main.cpp:860
+msgid "You can’t log in right now."
+msgstr "เข้าสู่ระบบไม่ได้ในขณะนี้"
+
+#: src/greeter/main.cpp:867
+msgid "The login service stopped."
+msgstr "บริการเข้าสู่ระบบหยุดทำงาน"

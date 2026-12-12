@@ -1,0 +1,51 @@
+# Velocity OS's desktop from this checkout (os/build.sh bind-mounts it read-only at $VELOCITYOS_SRC):
+# the files git tracks or would track (not build trees or ignored personal assets), plus data/fonts
+# (Inter and Google Sans, OFL, fetched by scripts/get-fonts.sh) when present.
+# Installs to /opt/velocityos like scripts/install.sh, which it uses, plus the login-screen session entry
+# and the portal backend; greetd's config is the ISO's (os/archiso), not this package's.
+pkgname=velocity-shell-desktop
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Velocity OS desktop: shell, compositor, apps and login screen'
+url='https://github.com/arizkami/lacos'
+arch=(x86_64)
+license=(GPL-3.0-only)
+depends=(alsa-lib cairo fontconfig freetype2 gdk-pixbuf2 glib2 harfbuzz libdrm libglvnd libinput libpng
+         libpulse libxcb libxkbcommon pango pixman wayland wlroots0.19 yoga
+         libcanberra polkit xdg-desktop-portal xdg-desktop-portal-wlr xdg-user-dirs xorg-xwayland)
+makedepends=(cmake git ninja pkgconf wayland-protocols)
+optdepends=('greetd: the Velocity OS login screen'
+            'networkmanager: Wi-Fi and network settings'
+            'bluez: Bluetooth'
+            'upower: battery'
+            'power-profiles-daemon: Energy Mode'
+            'accountsservice: user pictures and names'
+            'pipewire-pulse: sound'
+            'labwc: fallback compositor')
+options=(!debug)
+
+pkgver() {
+  local src="${VELOCITYOS_SRC:?set by os/build.sh}"
+  printf '0.1.0.r%s.g%s' "$(git -c safe.directory='*' -C "$src" rev-list --count HEAD)" \
+    "$(git -c safe.directory='*' -C "$src" rev-parse --short HEAD)"
+}
+
+prepare() {
+  local src="${VELOCITYOS_SRC:?set by os/build.sh}"
+  rm -rf velocity-shell-desktop
+  mkdir velocity-shell-desktop
+  git -c safe.directory='*' -C "$src" ls-files -z --cached --others --exclude-standard |
+    (cd "$src" && tar --null --ignore-failed-read -T - -cf - 2>/dev/null) | tar -xf - -C velocity-shell-desktop
+  if [ -d "$src/data/fonts" ]; then cp -r "$src/data/fonts" velocity-shell-desktop/data/fonts; fi
+}
+
+build() {
+  cmake -S velocity-shell-desktop -B velocity-shell-desktop/build-release -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/velocityos
+  cmake --build velocity-shell-desktop/build-release
+}
+
+package() {
+  velocity-shell-desktop/scripts/install.sh --no-build --no-assets --dest "$pkgdir" --prefix /opt/velocityos
+  install -Dm644 velocity-shell-desktop/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

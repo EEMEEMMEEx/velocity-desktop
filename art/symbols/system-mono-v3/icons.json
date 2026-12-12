@@ -1,0 +1,3029 @@
+{
+ "name": "system-mono",
+ "version": 3,
+ "concept": "Pair: outline + fill",
+ "grid": 24,
+ "stroke": 1.85,
+ "color": "currentColor",
+ "count": 503,
+ "icons": [
+  {
+   "name": "wifi-0",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-0.svg",
+   "fill": "svg/fill/wifi-0.svg"
+  },
+  {
+   "name": "wifi-1",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-1.svg",
+   "fill": "svg/fill/wifi-1.svg"
+  },
+  {
+   "name": "wifi-2",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-2.svg",
+   "fill": "svg/fill/wifi-2.svg"
+  },
+  {
+   "name": "wifi-3",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-3.svg",
+   "fill": "svg/fill/wifi-3.svg"
+  },
+  {
+   "name": "wifi-off",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-off.svg",
+   "fill": "svg/fill/wifi-off.svg"
+  },
+  {
+   "name": "wifi-lock",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-lock.svg",
+   "fill": "svg/fill/wifi-lock.svg"
+  },
+  {
+   "name": "wifi-exclamation",
+   "category": "Connectivity",
+   "outline": "svg/outline/wifi-exclamation.svg",
+   "fill": "svg/fill/wifi-exclamation.svg"
+  },
+  {
+   "name": "cellular-0",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-0.svg",
+   "fill": "svg/fill/cellular-0.svg"
+  },
+  {
+   "name": "cellular-1",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-1.svg",
+   "fill": "svg/fill/cellular-1.svg"
+  },
+  {
+   "name": "cellular-2",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-2.svg",
+   "fill": "svg/fill/cellular-2.svg"
+  },
+  {
+   "name": "cellular-3",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-3.svg",
+   "fill": "svg/fill/cellular-3.svg"
+  },
+  {
+   "name": "cellular-4",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-4.svg",
+   "fill": "svg/fill/cellular-4.svg"
+  },
+  {
+   "name": "cellular-off",
+   "category": "Connectivity",
+   "outline": "svg/outline/cellular-off.svg",
+   "fill": "svg/fill/cellular-off.svg"
+  },
+  {
+   "name": "bluetooth",
+   "category": "Connectivity",
+   "outline": "svg/outline/bluetooth.svg",
+   "fill": "svg/fill/bluetooth.svg"
+  },
+  {
+   "name": "bluetooth-off",
+   "category": "Connectivity",
+   "outline": "svg/outline/bluetooth-off.svg",
+   "fill": "svg/fill/bluetooth-off.svg"
+  },
+  {
+   "name": "bluetooth-connected",
+   "category": "Connectivity",
+   "outline": "svg/outline/bluetooth-connected.svg",
+   "fill": "svg/fill/bluetooth-connected.svg"
+  },
+  {
+   "name": "airplane",
+   "category": "Connectivity",
+   "outline": "svg/outline/airplane.svg",
+   "fill": "svg/fill/airplane.svg"
+  },
+  {
+   "name": "ethernet",
+   "category": "Connectivity",
+   "outline": "svg/outline/ethernet.svg",
+   "fill": "svg/fill/ethernet.svg"
+  },
+  {
+   "name": "hotspot",
+   "category": "Connectivity",
+   "outline": "svg/outline/hotspot.svg",
+   "fill": "svg/fill/hotspot.svg"
+  },
+  {
+   "name": "broadcast",
+   "category": "Connectivity",
+   "outline": "svg/outline/broadcast.svg",
+   "fill": "svg/fill/broadcast.svg"
+  },
+  {
+   "name": "antenna",
+   "category": "Connectivity",
+   "outline": "svg/outline/antenna.svg",
+   "fill": "svg/fill/antenna.svg"
+  },
+  {
+   "name": "nfc",
+   "category": "Connectivity",
+   "outline": "svg/outline/nfc.svg",
+   "fill": "svg/fill/nfc.svg"
+  },
+  {
+   "name": "vpn",
+   "category": "Connectivity",
+   "outline": "svg/outline/vpn.svg",
+   "fill": "svg/fill/vpn.svg"
+  },
+  {
+   "name": "globe",
+   "category": "Connectivity",
+   "outline": "svg/outline/globe.svg",
+   "fill": "svg/fill/globe.svg"
+  },
+  {
+   "name": "link",
+   "category": "Connectivity",
+   "outline": "svg/outline/link.svg",
+   "fill": "svg/fill/link.svg"
+  },
+  {
+   "name": "link-off",
+   "category": "Connectivity",
+   "outline": "svg/outline/link-off.svg",
+   "fill": "svg/fill/link-off.svg"
+  },
+  {
+   "name": "usb",
+   "category": "Connectivity",
+   "outline": "svg/outline/usb.svg",
+   "fill": "svg/fill/usb.svg"
+  },
+  {
+   "name": "cast",
+   "category": "Connectivity",
+   "outline": "svg/outline/cast.svg",
+   "fill": "svg/fill/cast.svg"
+  },
+  {
+   "name": "screen-mirror",
+   "category": "Connectivity",
+   "outline": "svg/outline/screen-mirror.svg",
+   "fill": "svg/fill/screen-mirror.svg"
+  },
+  {
+   "name": "satellite",
+   "category": "Connectivity",
+   "outline": "svg/outline/satellite.svg",
+   "fill": "svg/fill/satellite.svg"
+  },
+  {
+   "name": "signal-stream",
+   "category": "Connectivity",
+   "outline": "svg/outline/signal-stream.svg",
+   "fill": "svg/fill/signal-stream.svg"
+  },
+  {
+   "name": "battery-0",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-0.svg",
+   "fill": "svg/fill/battery-0.svg"
+  },
+  {
+   "name": "battery-25",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-25.svg",
+   "fill": "svg/fill/battery-25.svg"
+  },
+  {
+   "name": "battery-50",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-50.svg",
+   "fill": "svg/fill/battery-50.svg"
+  },
+  {
+   "name": "battery-75",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-75.svg",
+   "fill": "svg/fill/battery-75.svg"
+  },
+  {
+   "name": "battery-100",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-100.svg",
+   "fill": "svg/fill/battery-100.svg"
+  },
+  {
+   "name": "battery-low",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-low.svg",
+   "fill": "svg/fill/battery-low.svg"
+  },
+  {
+   "name": "battery-charging",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-charging.svg",
+   "fill": "svg/fill/battery-charging.svg"
+  },
+  {
+   "name": "battery-saver",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-saver.svg",
+   "fill": "svg/fill/battery-saver.svg"
+  },
+  {
+   "name": "battery-exclamation",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-exclamation.svg",
+   "fill": "svg/fill/battery-exclamation.svg"
+  },
+  {
+   "name": "battery-off",
+   "category": "Battery & Power",
+   "outline": "svg/outline/battery-off.svg",
+   "fill": "svg/fill/battery-off.svg"
+  },
+  {
+   "name": "power",
+   "category": "Battery & Power",
+   "outline": "svg/outline/power.svg",
+   "fill": "svg/fill/power.svg"
+  },
+  {
+   "name": "power-plug",
+   "category": "Battery & Power",
+   "outline": "svg/outline/power-plug.svg",
+   "fill": "svg/fill/power-plug.svg"
+  },
+  {
+   "name": "bolt",
+   "category": "Battery & Power",
+   "outline": "svg/outline/bolt.svg",
+   "fill": "svg/fill/bolt.svg"
+  },
+  {
+   "name": "bolt-circle",
+   "category": "Battery & Power",
+   "outline": "svg/outline/bolt-circle.svg",
+   "fill": "svg/fill/bolt-circle.svg"
+  },
+  {
+   "name": "bolt-off",
+   "category": "Battery & Power",
+   "outline": "svg/outline/bolt-off.svg",
+   "fill": "svg/fill/bolt-off.svg"
+  },
+  {
+   "name": "restart",
+   "category": "Battery & Power",
+   "outline": "svg/outline/restart.svg",
+   "fill": "svg/fill/restart.svg"
+  },
+  {
+   "name": "sleep",
+   "category": "Battery & Power",
+   "outline": "svg/outline/sleep.svg",
+   "fill": "svg/fill/sleep.svg"
+  },
+  {
+   "name": "logout",
+   "category": "Battery & Power",
+   "outline": "svg/outline/logout.svg",
+   "fill": "svg/fill/logout.svg"
+  },
+  {
+   "name": "login",
+   "category": "Battery & Power",
+   "outline": "svg/outline/login.svg",
+   "fill": "svg/fill/login.svg"
+  },
+  {
+   "name": "shutdown",
+   "category": "Battery & Power",
+   "outline": "svg/outline/shutdown.svg",
+   "fill": "svg/fill/shutdown.svg"
+  },
+  {
+   "name": "volume-off",
+   "category": "Audio",
+   "outline": "svg/outline/volume-off.svg",
+   "fill": "svg/fill/volume-off.svg"
+  },
+  {
+   "name": "volume-mute",
+   "category": "Audio",
+   "outline": "svg/outline/volume-mute.svg",
+   "fill": "svg/fill/volume-mute.svg"
+  },
+  {
+   "name": "volume-1",
+   "category": "Audio",
+   "outline": "svg/outline/volume-1.svg",
+   "fill": "svg/fill/volume-1.svg"
+  },
+  {
+   "name": "volume-2",
+   "category": "Audio",
+   "outline": "svg/outline/volume-2.svg",
+   "fill": "svg/fill/volume-2.svg"
+  },
+  {
+   "name": "volume-3",
+   "category": "Audio",
+   "outline": "svg/outline/volume-3.svg",
+   "fill": "svg/fill/volume-3.svg"
+  },
+  {
+   "name": "volume-down",
+   "category": "Audio",
+   "outline": "svg/outline/volume-down.svg",
+   "fill": "svg/fill/volume-down.svg"
+  },
+  {
+   "name": "volume-up",
+   "category": "Audio",
+   "outline": "svg/outline/volume-up.svg",
+   "fill": "svg/fill/volume-up.svg"
+  },
+  {
+   "name": "headphones",
+   "category": "Audio",
+   "outline": "svg/outline/headphones.svg",
+   "fill": "svg/fill/headphones.svg"
+  },
+  {
+   "name": "headphones-off",
+   "category": "Audio",
+   "outline": "svg/outline/headphones-off.svg",
+   "fill": "svg/fill/headphones-off.svg"
+  },
+  {
+   "name": "earbuds",
+   "category": "Audio",
+   "outline": "svg/outline/earbuds.svg",
+   "fill": "svg/fill/earbuds.svg"
+  },
+  {
+   "name": "headset",
+   "category": "Audio",
+   "outline": "svg/outline/headset.svg",
+   "fill": "svg/fill/headset.svg"
+  },
+  {
+   "name": "microphone",
+   "category": "Audio",
+   "outline": "svg/outline/microphone.svg",
+   "fill": "svg/fill/microphone.svg"
+  },
+  {
+   "name": "microphone-off",
+   "category": "Audio",
+   "outline": "svg/outline/microphone-off.svg",
+   "fill": "svg/fill/microphone-off.svg"
+  },
+  {
+   "name": "music-note",
+   "category": "Audio",
+   "outline": "svg/outline/music-note.svg",
+   "fill": "svg/fill/music-note.svg"
+  },
+  {
+   "name": "music-note-single",
+   "category": "Audio",
+   "outline": "svg/outline/music-note-single.svg",
+   "fill": "svg/fill/music-note-single.svg"
+  },
+  {
+   "name": "waveform",
+   "category": "Audio",
+   "outline": "svg/outline/waveform.svg",
+   "fill": "svg/fill/waveform.svg"
+  },
+  {
+   "name": "equalizer",
+   "category": "Audio",
+   "outline": "svg/outline/equalizer.svg",
+   "fill": "svg/fill/equalizer.svg"
+  },
+  {
+   "name": "speaker",
+   "category": "Audio",
+   "outline": "svg/outline/speaker.svg",
+   "fill": "svg/fill/speaker.svg"
+  },
+  {
+   "name": "speaker-wave",
+   "category": "Audio",
+   "outline": "svg/outline/speaker-wave.svg",
+   "fill": "svg/fill/speaker-wave.svg"
+  },
+  {
+   "name": "radio",
+   "category": "Audio",
+   "outline": "svg/outline/radio.svg",
+   "fill": "svg/fill/radio.svg"
+  },
+  {
+   "name": "podcast",
+   "category": "Audio",
+   "outline": "svg/outline/podcast.svg",
+   "fill": "svg/fill/podcast.svg"
+  },
+  {
+   "name": "audio-input",
+   "category": "Audio",
+   "outline": "svg/outline/audio-input.svg",
+   "fill": "svg/fill/audio-input.svg"
+  },
+  {
+   "name": "metronome",
+   "category": "Audio",
+   "outline": "svg/outline/metronome.svg",
+   "fill": "svg/fill/metronome.svg"
+  },
+  {
+   "name": "piano-keys",
+   "category": "Audio",
+   "outline": "svg/outline/piano-keys.svg",
+   "fill": "svg/fill/piano-keys.svg"
+  },
+  {
+   "name": "tuning-fork",
+   "category": "Audio",
+   "outline": "svg/outline/tuning-fork.svg",
+   "fill": "svg/fill/tuning-fork.svg"
+  },
+  {
+   "name": "sound-off",
+   "category": "Audio",
+   "outline": "svg/outline/sound-off.svg",
+   "fill": "svg/fill/sound-off.svg"
+  },
+  {
+   "name": "play",
+   "category": "Media",
+   "outline": "svg/outline/play.svg",
+   "fill": "svg/fill/play.svg"
+  },
+  {
+   "name": "pause",
+   "category": "Media",
+   "outline": "svg/outline/pause.svg",
+   "fill": "svg/fill/pause.svg"
+  },
+  {
+   "name": "stop",
+   "category": "Media",
+   "outline": "svg/outline/stop.svg",
+   "fill": "svg/fill/stop.svg"
+  },
+  {
+   "name": "record",
+   "category": "Media",
+   "outline": "svg/outline/record.svg",
+   "fill": "svg/fill/record.svg"
+  },
+  {
+   "name": "play-pause",
+   "category": "Media",
+   "outline": "svg/outline/play-pause.svg",
+   "fill": "svg/fill/play-pause.svg"
+  },
+  {
+   "name": "forward",
+   "category": "Media",
+   "outline": "svg/outline/forward.svg",
+   "fill": "svg/fill/forward.svg"
+  },
+  {
+   "name": "backward",
+   "category": "Media",
+   "outline": "svg/outline/backward.svg",
+   "fill": "svg/fill/backward.svg"
+  },
+  {
+   "name": "skip-forward",
+   "category": "Media",
+   "outline": "svg/outline/skip-forward.svg",
+   "fill": "svg/fill/skip-forward.svg"
+  },
+  {
+   "name": "skip-back",
+   "category": "Media",
+   "outline": "svg/outline/skip-back.svg",
+   "fill": "svg/fill/skip-back.svg"
+  },
+  {
+   "name": "next-track",
+   "category": "Media",
+   "outline": "svg/outline/next-track.svg",
+   "fill": "svg/fill/next-track.svg"
+  },
+  {
+   "name": "prev-track",
+   "category": "Media",
+   "outline": "svg/outline/prev-track.svg",
+   "fill": "svg/fill/prev-track.svg"
+  },
+  {
+   "name": "play-circle",
+   "category": "Media",
+   "outline": "svg/outline/play-circle.svg",
+   "fill": "svg/fill/play-circle.svg"
+  },
+  {
+   "name": "pause-circle",
+   "category": "Media",
+   "outline": "svg/outline/pause-circle.svg",
+   "fill": "svg/fill/pause-circle.svg"
+  },
+  {
+   "name": "stop-circle",
+   "category": "Media",
+   "outline": "svg/outline/stop-circle.svg",
+   "fill": "svg/fill/stop-circle.svg"
+  },
+  {
+   "name": "record-circle",
+   "category": "Media",
+   "outline": "svg/outline/record-circle.svg",
+   "fill": "svg/fill/record-circle.svg"
+  },
+  {
+   "name": "shuffle",
+   "category": "Media",
+   "outline": "svg/outline/shuffle.svg",
+   "fill": "svg/fill/shuffle.svg"
+  },
+  {
+   "name": "repeat",
+   "category": "Media",
+   "outline": "svg/outline/repeat.svg",
+   "fill": "svg/fill/repeat.svg"
+  },
+  {
+   "name": "repeat-one",
+   "category": "Media",
+   "outline": "svg/outline/repeat-one.svg",
+   "fill": "svg/fill/repeat-one.svg"
+  },
+  {
+   "name": "eject",
+   "category": "Media",
+   "outline": "svg/outline/eject.svg",
+   "fill": "svg/fill/eject.svg"
+  },
+  {
+   "name": "queue",
+   "category": "Media",
+   "outline": "svg/outline/queue.svg",
+   "fill": "svg/fill/queue.svg"
+  },
+  {
+   "name": "playlist",
+   "category": "Media",
+   "outline": "svg/outline/playlist.svg",
+   "fill": "svg/fill/playlist.svg"
+  },
+  {
+   "name": "airplay",
+   "category": "Media",
+   "outline": "svg/outline/airplay.svg",
+   "fill": "svg/fill/airplay.svg"
+  },
+  {
+   "name": "speed",
+   "category": "Media",
+   "outline": "svg/outline/speed.svg",
+   "fill": "svg/fill/speed.svg"
+  },
+  {
+   "name": "captions",
+   "category": "Media",
+   "outline": "svg/outline/captions.svg",
+   "fill": "svg/fill/captions.svg"
+  },
+  {
+   "name": "picture-in-picture",
+   "category": "Media",
+   "outline": "svg/outline/picture-in-picture.svg",
+   "fill": "svg/fill/picture-in-picture.svg"
+  },
+  {
+   "name": "film",
+   "category": "Media",
+   "outline": "svg/outline/film.svg",
+   "fill": "svg/fill/film.svg"
+  },
+  {
+   "name": "loop",
+   "category": "Media",
+   "outline": "svg/outline/loop.svg",
+   "fill": "svg/fill/loop.svg"
+  },
+  {
+   "name": "laptop",
+   "category": "Devices",
+   "outline": "svg/outline/laptop.svg",
+   "fill": "svg/fill/laptop.svg"
+  },
+  {
+   "name": "desktop",
+   "category": "Devices",
+   "outline": "svg/outline/desktop.svg",
+   "fill": "svg/fill/desktop.svg"
+  },
+  {
+   "name": "monitor",
+   "category": "Devices",
+   "outline": "svg/outline/monitor.svg",
+   "fill": "svg/fill/monitor.svg"
+  },
+  {
+   "name": "phone",
+   "category": "Devices",
+   "outline": "svg/outline/phone.svg",
+   "fill": "svg/fill/phone.svg"
+  },
+  {
+   "name": "tablet",
+   "category": "Devices",
+   "outline": "svg/outline/tablet.svg",
+   "fill": "svg/fill/tablet.svg"
+  },
+  {
+   "name": "watch",
+   "category": "Devices",
+   "outline": "svg/outline/watch.svg",
+   "fill": "svg/fill/watch.svg"
+  },
+  {
+   "name": "keyboard",
+   "category": "Devices",
+   "outline": "svg/outline/keyboard.svg",
+   "fill": "svg/fill/keyboard.svg"
+  },
+  {
+   "name": "mouse",
+   "category": "Devices",
+   "outline": "svg/outline/mouse.svg",
+   "fill": "svg/fill/mouse.svg"
+  },
+  {
+   "name": "trackpad",
+   "category": "Devices",
+   "outline": "svg/outline/trackpad.svg",
+   "fill": "svg/fill/trackpad.svg"
+  },
+  {
+   "name": "gamepad",
+   "category": "Devices",
+   "outline": "svg/outline/gamepad.svg",
+   "fill": "svg/fill/gamepad.svg"
+  },
+  {
+   "name": "printer",
+   "category": "Devices",
+   "outline": "svg/outline/printer.svg",
+   "fill": "svg/fill/printer.svg"
+  },
+  {
+   "name": "camera",
+   "category": "Devices",
+   "outline": "svg/outline/camera.svg",
+   "fill": "svg/fill/camera.svg"
+  },
+  {
+   "name": "video-camera",
+   "category": "Devices",
+   "outline": "svg/outline/video-camera.svg",
+   "fill": "svg/fill/video-camera.svg"
+  },
+  {
+   "name": "video-camera-off",
+   "category": "Devices",
+   "outline": "svg/outline/video-camera-off.svg",
+   "fill": "svg/fill/video-camera-off.svg"
+  },
+  {
+   "name": "webcam",
+   "category": "Devices",
+   "outline": "svg/outline/webcam.svg",
+   "fill": "svg/fill/webcam.svg"
+  },
+  {
+   "name": "tv",
+   "category": "Devices",
+   "outline": "svg/outline/tv.svg",
+   "fill": "svg/fill/tv.svg"
+  },
+  {
+   "name": "hard-drive",
+   "category": "Devices",
+   "outline": "svg/outline/hard-drive.svg",
+   "fill": "svg/fill/hard-drive.svg"
+  },
+  {
+   "name": "ssd",
+   "category": "Devices",
+   "outline": "svg/outline/ssd.svg",
+   "fill": "svg/fill/ssd.svg"
+  },
+  {
+   "name": "usb-drive",
+   "category": "Devices",
+   "outline": "svg/outline/usb-drive.svg",
+   "fill": "svg/fill/usb-drive.svg"
+  },
+  {
+   "name": "sd-card",
+   "category": "Devices",
+   "outline": "svg/outline/sd-card.svg",
+   "fill": "svg/fill/sd-card.svg"
+  },
+  {
+   "name": "cpu",
+   "category": "Devices",
+   "outline": "svg/outline/cpu.svg",
+   "fill": "svg/fill/cpu.svg"
+  },
+  {
+   "name": "memory",
+   "category": "Devices",
+   "outline": "svg/outline/memory.svg",
+   "fill": "svg/fill/memory.svg"
+  },
+  {
+   "name": "server",
+   "category": "Devices",
+   "outline": "svg/outline/server.svg",
+   "fill": "svg/fill/server.svg"
+  },
+  {
+   "name": "router",
+   "category": "Devices",
+   "outline": "svg/outline/router.svg",
+   "fill": "svg/fill/router.svg"
+  },
+  {
+   "name": "stylus",
+   "category": "Devices",
+   "outline": "svg/outline/stylus.svg",
+   "fill": "svg/fill/stylus.svg"
+  },
+  {
+   "name": "smart-speaker",
+   "category": "Devices",
+   "outline": "svg/outline/smart-speaker.svg",
+   "fill": "svg/fill/smart-speaker.svg"
+  },
+  {
+   "name": "remote",
+   "category": "Devices",
+   "outline": "svg/outline/remote.svg",
+   "fill": "svg/fill/remote.svg"
+  },
+  {
+   "name": "display-brightness",
+   "category": "Devices",
+   "outline": "svg/outline/display-brightness.svg",
+   "fill": "svg/fill/display-brightness.svg"
+  },
+  {
+   "name": "battery-device",
+   "category": "Devices",
+   "outline": "svg/outline/battery-device.svg",
+   "fill": "svg/fill/battery-device.svg"
+  },
+  {
+   "name": "vr-headset",
+   "category": "Devices",
+   "outline": "svg/outline/vr-headset.svg",
+   "fill": "svg/fill/vr-headset.svg"
+  },
+  {
+   "name": "gear",
+   "category": "System",
+   "outline": "svg/outline/gear.svg",
+   "fill": "svg/fill/gear.svg"
+  },
+  {
+   "name": "sliders",
+   "category": "System",
+   "outline": "svg/outline/sliders.svg",
+   "fill": "svg/fill/sliders.svg"
+  },
+  {
+   "name": "toggle-on",
+   "category": "System",
+   "outline": "svg/outline/toggle-on.svg",
+   "fill": "svg/fill/toggle-on.svg"
+  },
+  {
+   "name": "toggle-off",
+   "category": "System",
+   "outline": "svg/outline/toggle-off.svg",
+   "fill": "svg/fill/toggle-off.svg"
+  },
+  {
+   "name": "brightness-low",
+   "category": "System",
+   "outline": "svg/outline/brightness-low.svg",
+   "fill": "svg/fill/brightness-low.svg"
+  },
+  {
+   "name": "brightness-high",
+   "category": "System",
+   "outline": "svg/outline/brightness-high.svg",
+   "fill": "svg/fill/brightness-high.svg"
+  },
+  {
+   "name": "dark-mode",
+   "category": "System",
+   "outline": "svg/outline/dark-mode.svg",
+   "fill": "svg/fill/dark-mode.svg"
+  },
+  {
+   "name": "night-shift",
+   "category": "System",
+   "outline": "svg/outline/night-shift.svg",
+   "fill": "svg/fill/night-shift.svg"
+  },
+  {
+   "name": "do-not-disturb",
+   "category": "System",
+   "outline": "svg/outline/do-not-disturb.svg",
+   "fill": "svg/fill/do-not-disturb.svg"
+  },
+  {
+   "name": "focus",
+   "category": "System",
+   "outline": "svg/outline/focus.svg",
+   "fill": "svg/fill/focus.svg"
+  },
+  {
+   "name": "lock",
+   "category": "System",
+   "outline": "svg/outline/lock.svg",
+   "fill": "svg/fill/lock.svg"
+  },
+  {
+   "name": "unlock",
+   "category": "System",
+   "outline": "svg/outline/unlock.svg",
+   "fill": "svg/fill/unlock.svg"
+  },
+  {
+   "name": "lock-rotation",
+   "category": "System",
+   "outline": "svg/outline/lock-rotation.svg",
+   "fill": "svg/fill/lock-rotation.svg"
+  },
+  {
+   "name": "key",
+   "category": "System",
+   "outline": "svg/outline/key.svg",
+   "fill": "svg/fill/key.svg"
+  },
+  {
+   "name": "shield",
+   "category": "System",
+   "outline": "svg/outline/shield.svg",
+   "fill": "svg/fill/shield.svg"
+  },
+  {
+   "name": "shield-check",
+   "category": "System",
+   "outline": "svg/outline/shield-check.svg",
+   "fill": "svg/fill/shield-check.svg"
+  },
+  {
+   "name": "shield-off",
+   "category": "System",
+   "outline": "svg/outline/shield-off.svg",
+   "fill": "svg/fill/shield-off.svg"
+  },
+  {
+   "name": "shield-exclamation",
+   "category": "System",
+   "outline": "svg/outline/shield-exclamation.svg",
+   "fill": "svg/fill/shield-exclamation.svg"
+  },
+  {
+   "name": "fingerprint",
+   "category": "System",
+   "outline": "svg/outline/fingerprint.svg",
+   "fill": "svg/fill/fingerprint.svg"
+  },
+  {
+   "name": "face-scan",
+   "category": "System",
+   "outline": "svg/outline/face-scan.svg",
+   "fill": "svg/fill/face-scan.svg"
+  },
+  {
+   "name": "eye",
+   "category": "System",
+   "outline": "svg/outline/eye.svg",
+   "fill": "svg/fill/eye.svg"
+  },
+  {
+   "name": "eye-off",
+   "category": "System",
+   "outline": "svg/outline/eye-off.svg",
+   "fill": "svg/fill/eye-off.svg"
+  },
+  {
+   "name": "bell",
+   "category": "System",
+   "outline": "svg/outline/bell.svg",
+   "fill": "svg/fill/bell.svg"
+  },
+  {
+   "name": "bell-off",
+   "category": "System",
+   "outline": "svg/outline/bell-off.svg",
+   "fill": "svg/fill/bell-off.svg"
+  },
+  {
+   "name": "bell-badge",
+   "category": "System",
+   "outline": "svg/outline/bell-badge.svg",
+   "fill": "svg/fill/bell-badge.svg"
+  },
+  {
+   "name": "bell-ring",
+   "category": "System",
+   "outline": "svg/outline/bell-ring.svg",
+   "fill": "svg/fill/bell-ring.svg"
+  },
+  {
+   "name": "clock",
+   "category": "System",
+   "outline": "svg/outline/clock.svg",
+   "fill": "svg/fill/clock.svg"
+  },
+  {
+   "name": "alarm",
+   "category": "System",
+   "outline": "svg/outline/alarm.svg",
+   "fill": "svg/fill/alarm.svg"
+  },
+  {
+   "name": "timer",
+   "category": "System",
+   "outline": "svg/outline/timer.svg",
+   "fill": "svg/fill/timer.svg"
+  },
+  {
+   "name": "stopwatch",
+   "category": "System",
+   "outline": "svg/outline/stopwatch.svg",
+   "fill": "svg/fill/stopwatch.svg"
+  },
+  {
+   "name": "hourglass",
+   "category": "System",
+   "outline": "svg/outline/hourglass.svg",
+   "fill": "svg/fill/hourglass.svg"
+  },
+  {
+   "name": "calendar",
+   "category": "System",
+   "outline": "svg/outline/calendar.svg",
+   "fill": "svg/fill/calendar.svg"
+  },
+  {
+   "name": "calendar-check",
+   "category": "System",
+   "outline": "svg/outline/calendar-check.svg",
+   "fill": "svg/fill/calendar-check.svg"
+  },
+  {
+   "name": "location",
+   "category": "System",
+   "outline": "svg/outline/location.svg",
+   "fill": "svg/fill/location.svg"
+  },
+  {
+   "name": "location-arrow",
+   "category": "System",
+   "outline": "svg/outline/location-arrow.svg",
+   "fill": "svg/fill/location-arrow.svg"
+  },
+  {
+   "name": "compass",
+   "category": "System",
+   "outline": "svg/outline/compass.svg",
+   "fill": "svg/fill/compass.svg"
+  },
+  {
+   "name": "map",
+   "category": "System",
+   "outline": "svg/outline/map.svg",
+   "fill": "svg/fill/map.svg"
+  },
+  {
+   "name": "user",
+   "category": "System",
+   "outline": "svg/outline/user.svg",
+   "fill": "svg/fill/user.svg"
+  },
+  {
+   "name": "user-circle",
+   "category": "System",
+   "outline": "svg/outline/user-circle.svg",
+   "fill": "svg/fill/user-circle.svg"
+  },
+  {
+   "name": "users",
+   "category": "System",
+   "outline": "svg/outline/users.svg",
+   "fill": "svg/fill/users.svg"
+  },
+  {
+   "name": "user-add",
+   "category": "System",
+   "outline": "svg/outline/user-add.svg",
+   "fill": "svg/fill/user-add.svg"
+  },
+  {
+   "name": "user-remove",
+   "category": "System",
+   "outline": "svg/outline/user-remove.svg",
+   "fill": "svg/fill/user-remove.svg"
+  },
+  {
+   "name": "user-check",
+   "category": "System",
+   "outline": "svg/outline/user-check.svg",
+   "fill": "svg/fill/user-check.svg"
+  },
+  {
+   "name": "accessibility",
+   "category": "System",
+   "outline": "svg/outline/accessibility.svg",
+   "fill": "svg/fill/accessibility.svg"
+  },
+  {
+   "name": "screen-record",
+   "category": "System",
+   "outline": "svg/outline/screen-record.svg",
+   "fill": "svg/fill/screen-record.svg"
+  },
+  {
+   "name": "screenshot",
+   "category": "System",
+   "outline": "svg/outline/screenshot.svg",
+   "fill": "svg/fill/screenshot.svg"
+  },
+  {
+   "name": "control-center",
+   "category": "System",
+   "outline": "svg/outline/control-center.svg",
+   "fill": "svg/fill/control-center.svg"
+  },
+  {
+   "name": "command",
+   "category": "System",
+   "outline": "svg/outline/command.svg",
+   "fill": "svg/fill/command.svg"
+  },
+  {
+   "name": "option-key",
+   "category": "System",
+   "outline": "svg/outline/option-key.svg",
+   "fill": "svg/fill/option-key.svg"
+  },
+  {
+   "name": "shift-key",
+   "category": "System",
+   "outline": "svg/outline/shift-key.svg",
+   "fill": "svg/fill/shift-key.svg"
+  },
+  {
+   "name": "control-key",
+   "category": "System",
+   "outline": "svg/outline/control-key.svg",
+   "fill": "svg/fill/control-key.svg"
+  },
+  {
+   "name": "escape-key",
+   "category": "System",
+   "outline": "svg/outline/escape-key.svg",
+   "fill": "svg/fill/escape-key.svg"
+  },
+  {
+   "name": "return-key",
+   "category": "System",
+   "outline": "svg/outline/return-key.svg",
+   "fill": "svg/fill/return-key.svg"
+  },
+  {
+   "name": "delete-key",
+   "category": "System",
+   "outline": "svg/outline/delete-key.svg",
+   "fill": "svg/fill/delete-key.svg"
+  },
+  {
+   "name": "tab-key",
+   "category": "System",
+   "outline": "svg/outline/tab-key.svg",
+   "fill": "svg/fill/tab-key.svg"
+  },
+  {
+   "name": "space-key",
+   "category": "System",
+   "outline": "svg/outline/space-key.svg",
+   "fill": "svg/fill/space-key.svg"
+  },
+  {
+   "name": "app-grid",
+   "category": "System",
+   "outline": "svg/outline/app-grid.svg",
+   "fill": "svg/fill/app-grid.svg"
+  },
+  {
+   "name": "dock",
+   "category": "System",
+   "outline": "svg/outline/dock.svg",
+   "fill": "svg/fill/dock.svg"
+  },
+  {
+   "name": "menu-bar",
+   "category": "System",
+   "outline": "svg/outline/menu-bar.svg",
+   "fill": "svg/fill/menu-bar.svg"
+  },
+  {
+   "name": "notification",
+   "category": "System",
+   "outline": "svg/outline/notification.svg",
+   "fill": "svg/fill/notification.svg"
+  },
+  {
+   "name": "cursor",
+   "category": "System",
+   "outline": "svg/outline/cursor.svg",
+   "fill": "svg/fill/cursor.svg"
+  },
+  {
+   "name": "hand-pointer",
+   "category": "System",
+   "outline": "svg/outline/hand-pointer.svg",
+   "fill": "svg/fill/hand-pointer.svg"
+  },
+  {
+   "name": "hand-raised",
+   "category": "System",
+   "outline": "svg/outline/hand-raised.svg",
+   "fill": "svg/fill/hand-raised.svg"
+  },
+  {
+   "name": "sidebar-left",
+   "category": "System",
+   "outline": "svg/outline/sidebar-left.svg",
+   "fill": "svg/fill/sidebar-left.svg"
+  },
+  {
+   "name": "sidebar-right",
+   "category": "System",
+   "outline": "svg/outline/sidebar-right.svg",
+   "fill": "svg/fill/sidebar-right.svg"
+  },
+  {
+   "name": "window",
+   "category": "System",
+   "outline": "svg/outline/window.svg",
+   "fill": "svg/fill/window.svg"
+  },
+  {
+   "name": "split-view",
+   "category": "System",
+   "outline": "svg/outline/split-view.svg",
+   "fill": "svg/fill/split-view.svg"
+  },
+  {
+   "name": "terminal",
+   "category": "System",
+   "outline": "svg/outline/terminal.svg",
+   "fill": "svg/fill/terminal.svg"
+  },
+  {
+   "name": "code",
+   "category": "System",
+   "outline": "svg/outline/code.svg",
+   "fill": "svg/fill/code.svg"
+  },
+  {
+   "name": "bug",
+   "category": "System",
+   "outline": "svg/outline/bug.svg",
+   "fill": "svg/fill/bug.svg"
+  },
+  {
+   "name": "activity",
+   "category": "System",
+   "outline": "svg/outline/activity.svg",
+   "fill": "svg/fill/activity.svg"
+  },
+  {
+   "name": "gauge",
+   "category": "System",
+   "outline": "svg/outline/gauge.svg",
+   "fill": "svg/fill/gauge.svg"
+  },
+  {
+   "name": "file",
+   "category": "Files",
+   "outline": "svg/outline/file.svg",
+   "fill": "svg/fill/file.svg"
+  },
+  {
+   "name": "file-text",
+   "category": "Files",
+   "outline": "svg/outline/file-text.svg",
+   "fill": "svg/fill/file-text.svg"
+  },
+  {
+   "name": "file-code",
+   "category": "Files",
+   "outline": "svg/outline/file-code.svg",
+   "fill": "svg/fill/file-code.svg"
+  },
+  {
+   "name": "file-image",
+   "category": "Files",
+   "outline": "svg/outline/file-image.svg",
+   "fill": "svg/fill/file-image.svg"
+  },
+  {
+   "name": "file-audio",
+   "category": "Files",
+   "outline": "svg/outline/file-audio.svg",
+   "fill": "svg/fill/file-audio.svg"
+  },
+  {
+   "name": "file-video",
+   "category": "Files",
+   "outline": "svg/outline/file-video.svg",
+   "fill": "svg/fill/file-video.svg"
+  },
+  {
+   "name": "file-zip",
+   "category": "Files",
+   "outline": "svg/outline/file-zip.svg",
+   "fill": "svg/fill/file-zip.svg"
+  },
+  {
+   "name": "file-add",
+   "category": "Files",
+   "outline": "svg/outline/file-add.svg",
+   "fill": "svg/fill/file-add.svg"
+  },
+  {
+   "name": "file-remove",
+   "category": "Files",
+   "outline": "svg/outline/file-remove.svg",
+   "fill": "svg/fill/file-remove.svg"
+  },
+  {
+   "name": "file-check",
+   "category": "Files",
+   "outline": "svg/outline/file-check.svg",
+   "fill": "svg/fill/file-check.svg"
+  },
+  {
+   "name": "file-x",
+   "category": "Files",
+   "outline": "svg/outline/file-x.svg",
+   "fill": "svg/fill/file-x.svg"
+  },
+  {
+   "name": "file-lock",
+   "category": "Files",
+   "outline": "svg/outline/file-lock.svg",
+   "fill": "svg/fill/file-lock.svg"
+  },
+  {
+   "name": "file-search",
+   "category": "Files",
+   "outline": "svg/outline/file-search.svg",
+   "fill": "svg/fill/file-search.svg"
+  },
+  {
+   "name": "file-chart",
+   "category": "Files",
+   "outline": "svg/outline/file-chart.svg",
+   "fill": "svg/fill/file-chart.svg"
+  },
+  {
+   "name": "file-spreadsheet",
+   "category": "Files",
+   "outline": "svg/outline/file-spreadsheet.svg",
+   "fill": "svg/fill/file-spreadsheet.svg"
+  },
+  {
+   "name": "files",
+   "category": "Files",
+   "outline": "svg/outline/files.svg",
+   "fill": "svg/fill/files.svg"
+  },
+  {
+   "name": "folder",
+   "category": "Files",
+   "outline": "svg/outline/folder.svg",
+   "fill": "svg/fill/folder.svg"
+  },
+  {
+   "name": "folder-open",
+   "category": "Files",
+   "outline": "svg/outline/folder-open.svg",
+   "fill": "svg/fill/folder-open.svg"
+  },
+  {
+   "name": "folder-add",
+   "category": "Files",
+   "outline": "svg/outline/folder-add.svg",
+   "fill": "svg/fill/folder-add.svg"
+  },
+  {
+   "name": "folder-remove",
+   "category": "Files",
+   "outline": "svg/outline/folder-remove.svg",
+   "fill": "svg/fill/folder-remove.svg"
+  },
+  {
+   "name": "folder-user",
+   "category": "Files",
+   "outline": "svg/outline/folder-user.svg",
+   "fill": "svg/fill/folder-user.svg"
+  },
+  {
+   "name": "folder-lock",
+   "category": "Files",
+   "outline": "svg/outline/folder-lock.svg",
+   "fill": "svg/fill/folder-lock.svg"
+  },
+  {
+   "name": "folder-download",
+   "category": "Files",
+   "outline": "svg/outline/folder-download.svg",
+   "fill": "svg/fill/folder-download.svg"
+  },
+  {
+   "name": "folder-star",
+   "category": "Files",
+   "outline": "svg/outline/folder-star.svg",
+   "fill": "svg/fill/folder-star.svg"
+  },
+  {
+   "name": "archive",
+   "category": "Files",
+   "outline": "svg/outline/archive.svg",
+   "fill": "svg/fill/archive.svg"
+  },
+  {
+   "name": "copy",
+   "category": "Files",
+   "outline": "svg/outline/copy.svg",
+   "fill": "svg/fill/copy.svg"
+  },
+  {
+   "name": "clipboard",
+   "category": "Files",
+   "outline": "svg/outline/clipboard.svg",
+   "fill": "svg/fill/clipboard.svg"
+  },
+  {
+   "name": "clipboard-check",
+   "category": "Files",
+   "outline": "svg/outline/clipboard-check.svg",
+   "fill": "svg/fill/clipboard-check.svg"
+  },
+  {
+   "name": "trash",
+   "category": "Files",
+   "outline": "svg/outline/trash.svg",
+   "fill": "svg/fill/trash.svg"
+  },
+  {
+   "name": "trash-full",
+   "category": "Files",
+   "outline": "svg/outline/trash-full.svg",
+   "fill": "svg/fill/trash-full.svg"
+  },
+  {
+   "name": "trash-restore",
+   "category": "Files",
+   "outline": "svg/outline/trash-restore.svg",
+   "fill": "svg/fill/trash-restore.svg"
+  },
+  {
+   "name": "inbox",
+   "category": "Files",
+   "outline": "svg/outline/inbox.svg",
+   "fill": "svg/fill/inbox.svg"
+  },
+  {
+   "name": "tray-download",
+   "category": "Files",
+   "outline": "svg/outline/tray-download.svg",
+   "fill": "svg/fill/tray-download.svg"
+  },
+  {
+   "name": "tray-upload",
+   "category": "Files",
+   "outline": "svg/outline/tray-upload.svg",
+   "fill": "svg/fill/tray-upload.svg"
+  },
+  {
+   "name": "download",
+   "category": "Files",
+   "outline": "svg/outline/download.svg",
+   "fill": "svg/fill/download.svg"
+  },
+  {
+   "name": "upload",
+   "category": "Files",
+   "outline": "svg/outline/upload.svg",
+   "fill": "svg/fill/upload.svg"
+  },
+  {
+   "name": "save",
+   "category": "Files",
+   "outline": "svg/outline/save.svg",
+   "fill": "svg/fill/save.svg"
+  },
+  {
+   "name": "paperclip",
+   "category": "Files",
+   "outline": "svg/outline/paperclip.svg",
+   "fill": "svg/fill/paperclip.svg"
+  },
+  {
+   "name": "bookmark",
+   "category": "Files",
+   "outline": "svg/outline/bookmark.svg",
+   "fill": "svg/fill/bookmark.svg"
+  },
+  {
+   "name": "bookmark-fill",
+   "category": "Files",
+   "outline": "svg/outline/bookmark-fill.svg",
+   "fill": "svg/fill/bookmark-fill.svg"
+  },
+  {
+   "name": "tag",
+   "category": "Files",
+   "outline": "svg/outline/tag.svg",
+   "fill": "svg/fill/tag.svg"
+  },
+  {
+   "name": "database",
+   "category": "Files",
+   "outline": "svg/outline/database.svg",
+   "fill": "svg/fill/database.svg"
+  },
+  {
+   "name": "cloud",
+   "category": "Files",
+   "outline": "svg/outline/cloud.svg",
+   "fill": "svg/fill/cloud.svg"
+  },
+  {
+   "name": "cloud-upload",
+   "category": "Files",
+   "outline": "svg/outline/cloud-upload.svg",
+   "fill": "svg/fill/cloud-upload.svg"
+  },
+  {
+   "name": "cloud-download",
+   "category": "Files",
+   "outline": "svg/outline/cloud-download.svg",
+   "fill": "svg/fill/cloud-download.svg"
+  },
+  {
+   "name": "cloud-check",
+   "category": "Files",
+   "outline": "svg/outline/cloud-check.svg",
+   "fill": "svg/fill/cloud-check.svg"
+  },
+  {
+   "name": "cloud-off",
+   "category": "Files",
+   "outline": "svg/outline/cloud-off.svg",
+   "fill": "svg/fill/cloud-off.svg"
+  },
+  {
+   "name": "cloud-sync",
+   "category": "Files",
+   "outline": "svg/outline/cloud-sync.svg",
+   "fill": "svg/fill/cloud-sync.svg"
+  },
+  {
+   "name": "disk",
+   "category": "Files",
+   "outline": "svg/outline/disk.svg",
+   "fill": "svg/fill/disk.svg"
+  },
+  {
+   "name": "box",
+   "category": "Files",
+   "outline": "svg/outline/box.svg",
+   "fill": "svg/fill/box.svg"
+  },
+  {
+   "name": "pencil",
+   "category": "Editing",
+   "outline": "svg/outline/pencil.svg",
+   "fill": "svg/fill/pencil.svg"
+  },
+  {
+   "name": "pen-line",
+   "category": "Editing",
+   "outline": "svg/outline/pen-line.svg",
+   "fill": "svg/fill/pen-line.svg"
+  },
+  {
+   "name": "eraser",
+   "category": "Editing",
+   "outline": "svg/outline/eraser.svg",
+   "fill": "svg/fill/eraser.svg"
+  },
+  {
+   "name": "scissors",
+   "category": "Editing",
+   "outline": "svg/outline/scissors.svg",
+   "fill": "svg/fill/scissors.svg"
+  },
+  {
+   "name": "paste",
+   "category": "Editing",
+   "outline": "svg/outline/paste.svg",
+   "fill": "svg/fill/paste.svg"
+  },
+  {
+   "name": "undo",
+   "category": "Editing",
+   "outline": "svg/outline/undo.svg",
+   "fill": "svg/fill/undo.svg"
+  },
+  {
+   "name": "redo",
+   "category": "Editing",
+   "outline": "svg/outline/redo.svg",
+   "fill": "svg/fill/redo.svg"
+  },
+  {
+   "name": "bold",
+   "category": "Editing",
+   "outline": "svg/outline/bold.svg",
+   "fill": "svg/fill/bold.svg"
+  },
+  {
+   "name": "italic",
+   "category": "Editing",
+   "outline": "svg/outline/italic.svg",
+   "fill": "svg/fill/italic.svg"
+  },
+  {
+   "name": "underline",
+   "category": "Editing",
+   "outline": "svg/outline/underline.svg",
+   "fill": "svg/fill/underline.svg"
+  },
+  {
+   "name": "strikethrough",
+   "category": "Editing",
+   "outline": "svg/outline/strikethrough.svg",
+   "fill": "svg/fill/strikethrough.svg"
+  },
+  {
+   "name": "text-size",
+   "category": "Editing",
+   "outline": "svg/outline/text-size.svg",
+   "fill": "svg/fill/text-size.svg"
+  },
+  {
+   "name": "text-cursor",
+   "category": "Editing",
+   "outline": "svg/outline/text-cursor.svg",
+   "fill": "svg/fill/text-cursor.svg"
+  },
+  {
+   "name": "align-left",
+   "category": "Editing",
+   "outline": "svg/outline/align-left.svg",
+   "fill": "svg/fill/align-left.svg"
+  },
+  {
+   "name": "align-center",
+   "category": "Editing",
+   "outline": "svg/outline/align-center.svg",
+   "fill": "svg/fill/align-center.svg"
+  },
+  {
+   "name": "align-right",
+   "category": "Editing",
+   "outline": "svg/outline/align-right.svg",
+   "fill": "svg/fill/align-right.svg"
+  },
+  {
+   "name": "align-justify",
+   "category": "Editing",
+   "outline": "svg/outline/align-justify.svg",
+   "fill": "svg/fill/align-justify.svg"
+  },
+  {
+   "name": "list-bullet",
+   "category": "Editing",
+   "outline": "svg/outline/list-bullet.svg",
+   "fill": "svg/fill/list-bullet.svg"
+  },
+  {
+   "name": "list-number",
+   "category": "Editing",
+   "outline": "svg/outline/list-number.svg",
+   "fill": "svg/fill/list-number.svg"
+  },
+  {
+   "name": "checklist",
+   "category": "Editing",
+   "outline": "svg/outline/checklist.svg",
+   "fill": "svg/fill/checklist.svg"
+  },
+  {
+   "name": "indent",
+   "category": "Editing",
+   "outline": "svg/outline/indent.svg",
+   "fill": "svg/fill/indent.svg"
+  },
+  {
+   "name": "outdent",
+   "category": "Editing",
+   "outline": "svg/outline/outdent.svg",
+   "fill": "svg/fill/outdent.svg"
+  },
+  {
+   "name": "quote",
+   "category": "Editing",
+   "outline": "svg/outline/quote.svg",
+   "fill": "svg/fill/quote.svg"
+  },
+  {
+   "name": "crop",
+   "category": "Editing",
+   "outline": "svg/outline/crop.svg",
+   "fill": "svg/fill/crop.svg"
+  },
+  {
+   "name": "rotate-left",
+   "category": "Editing",
+   "outline": "svg/outline/rotate-left.svg",
+   "fill": "svg/fill/rotate-left.svg"
+  },
+  {
+   "name": "rotate-right",
+   "category": "Editing",
+   "outline": "svg/outline/rotate-right.svg",
+   "fill": "svg/fill/rotate-right.svg"
+  },
+  {
+   "name": "flip-horizontal",
+   "category": "Editing",
+   "outline": "svg/outline/flip-horizontal.svg",
+   "fill": "svg/fill/flip-horizontal.svg"
+  },
+  {
+   "name": "flip-vertical",
+   "category": "Editing",
+   "outline": "svg/outline/flip-vertical.svg",
+   "fill": "svg/fill/flip-vertical.svg"
+  },
+  {
+   "name": "zoom-in",
+   "category": "Editing",
+   "outline": "svg/outline/zoom-in.svg",
+   "fill": "svg/fill/zoom-in.svg"
+  },
+  {
+   "name": "zoom-out",
+   "category": "Editing",
+   "outline": "svg/outline/zoom-out.svg",
+   "fill": "svg/fill/zoom-out.svg"
+  },
+  {
+   "name": "search",
+   "category": "Editing",
+   "outline": "svg/outline/search.svg",
+   "fill": "svg/fill/search.svg"
+  },
+  {
+   "name": "filter",
+   "category": "Editing",
+   "outline": "svg/outline/filter.svg",
+   "fill": "svg/fill/filter.svg"
+  },
+  {
+   "name": "filter-lines",
+   "category": "Editing",
+   "outline": "svg/outline/filter-lines.svg",
+   "fill": "svg/fill/filter-lines.svg"
+  },
+  {
+   "name": "sort-ascending",
+   "category": "Editing",
+   "outline": "svg/outline/sort-ascending.svg",
+   "fill": "svg/fill/sort-ascending.svg"
+  },
+  {
+   "name": "sort-descending",
+   "category": "Editing",
+   "outline": "svg/outline/sort-descending.svg",
+   "fill": "svg/fill/sort-descending.svg"
+  },
+  {
+   "name": "highlighter",
+   "category": "Editing",
+   "outline": "svg/outline/highlighter.svg",
+   "fill": "svg/fill/highlighter.svg"
+  },
+  {
+   "name": "brush",
+   "category": "Editing",
+   "outline": "svg/outline/brush.svg",
+   "fill": "svg/fill/brush.svg"
+  },
+  {
+   "name": "palette",
+   "category": "Editing",
+   "outline": "svg/outline/palette.svg",
+   "fill": "svg/fill/palette.svg"
+  },
+  {
+   "name": "eyedropper",
+   "category": "Editing",
+   "outline": "svg/outline/eyedropper.svg",
+   "fill": "svg/fill/eyedropper.svg"
+  },
+  {
+   "name": "wand",
+   "category": "Editing",
+   "outline": "svg/outline/wand.svg",
+   "fill": "svg/fill/wand.svg"
+  },
+  {
+   "name": "ruler",
+   "category": "Editing",
+   "outline": "svg/outline/ruler.svg",
+   "fill": "svg/fill/ruler.svg"
+  },
+  {
+   "name": "layers",
+   "category": "Editing",
+   "outline": "svg/outline/layers.svg",
+   "fill": "svg/fill/layers.svg"
+  },
+  {
+   "name": "selection",
+   "category": "Editing",
+   "outline": "svg/outline/selection.svg",
+   "fill": "svg/fill/selection.svg"
+  },
+  {
+   "name": "grid",
+   "category": "Editing",
+   "outline": "svg/outline/grid.svg",
+   "fill": "svg/fill/grid.svg"
+  },
+  {
+   "name": "columns",
+   "category": "Editing",
+   "outline": "svg/outline/columns.svg",
+   "fill": "svg/fill/columns.svg"
+  },
+  {
+   "name": "rows",
+   "category": "Editing",
+   "outline": "svg/outline/rows.svg",
+   "fill": "svg/fill/rows.svg"
+  },
+  {
+   "name": "table",
+   "category": "Editing",
+   "outline": "svg/outline/table.svg",
+   "fill": "svg/fill/table.svg"
+  },
+  {
+   "name": "image",
+   "category": "Editing",
+   "outline": "svg/outline/image.svg",
+   "fill": "svg/fill/image.svg"
+  },
+  {
+   "name": "images",
+   "category": "Editing",
+   "outline": "svg/outline/images.svg",
+   "fill": "svg/fill/images.svg"
+  },
+  {
+   "name": "aperture",
+   "category": "Editing",
+   "outline": "svg/outline/aperture.svg",
+   "fill": "svg/fill/aperture.svg"
+  },
+  {
+   "name": "adjust",
+   "category": "Editing",
+   "outline": "svg/outline/adjust.svg",
+   "fill": "svg/fill/adjust.svg"
+  },
+  {
+   "name": "text-box",
+   "category": "Editing",
+   "outline": "svg/outline/text-box.svg",
+   "fill": "svg/fill/text-box.svg"
+  },
+  {
+   "name": "signature",
+   "category": "Editing",
+   "outline": "svg/outline/signature.svg",
+   "fill": "svg/fill/signature.svg"
+  },
+  {
+   "name": "lasso",
+   "category": "Editing",
+   "outline": "svg/outline/lasso.svg",
+   "fill": "svg/fill/lasso.svg"
+  },
+  {
+   "name": "shapes",
+   "category": "Editing",
+   "outline": "svg/outline/shapes.svg",
+   "fill": "svg/fill/shapes.svg"
+  },
+  {
+   "name": "cube",
+   "category": "Editing",
+   "outline": "svg/outline/cube.svg",
+   "fill": "svg/fill/cube.svg"
+  },
+  {
+   "name": "pen-nib",
+   "category": "Editing",
+   "outline": "svg/outline/pen-nib.svg",
+   "fill": "svg/fill/pen-nib.svg"
+  },
+  {
+   "name": "plus",
+   "category": "Interface",
+   "outline": "svg/outline/plus.svg",
+   "fill": "svg/fill/plus.svg"
+  },
+  {
+   "name": "minus",
+   "category": "Interface",
+   "outline": "svg/outline/minus.svg",
+   "fill": "svg/fill/minus.svg"
+  },
+  {
+   "name": "close",
+   "category": "Interface",
+   "outline": "svg/outline/close.svg",
+   "fill": "svg/fill/close.svg"
+  },
+  {
+   "name": "check",
+   "category": "Interface",
+   "outline": "svg/outline/check.svg",
+   "fill": "svg/fill/check.svg"
+  },
+  {
+   "name": "plus-circle",
+   "category": "Interface",
+   "outline": "svg/outline/plus-circle.svg",
+   "fill": "svg/fill/plus-circle.svg"
+  },
+  {
+   "name": "minus-circle",
+   "category": "Interface",
+   "outline": "svg/outline/minus-circle.svg",
+   "fill": "svg/fill/minus-circle.svg"
+  },
+  {
+   "name": "x-circle",
+   "category": "Interface",
+   "outline": "svg/outline/x-circle.svg",
+   "fill": "svg/fill/x-circle.svg"
+  },
+  {
+   "name": "check-circle",
+   "category": "Interface",
+   "outline": "svg/outline/check-circle.svg",
+   "fill": "svg/fill/check-circle.svg"
+  },
+  {
+   "name": "plus-square",
+   "category": "Interface",
+   "outline": "svg/outline/plus-square.svg",
+   "fill": "svg/fill/plus-square.svg"
+  },
+  {
+   "name": "check-square",
+   "category": "Interface",
+   "outline": "svg/outline/check-square.svg",
+   "fill": "svg/fill/check-square.svg"
+  },
+  {
+   "name": "info",
+   "category": "Interface",
+   "outline": "svg/outline/info.svg",
+   "fill": "svg/fill/info.svg"
+  },
+  {
+   "name": "help",
+   "category": "Interface",
+   "outline": "svg/outline/help.svg",
+   "fill": "svg/fill/help.svg"
+  },
+  {
+   "name": "warning",
+   "category": "Interface",
+   "outline": "svg/outline/warning.svg",
+   "fill": "svg/fill/warning.svg"
+  },
+  {
+   "name": "error",
+   "category": "Interface",
+   "outline": "svg/outline/error.svg",
+   "fill": "svg/fill/error.svg"
+  },
+  {
+   "name": "alert-octagon",
+   "category": "Interface",
+   "outline": "svg/outline/alert-octagon.svg",
+   "fill": "svg/fill/alert-octagon.svg"
+  },
+  {
+   "name": "ban",
+   "category": "Interface",
+   "outline": "svg/outline/ban.svg",
+   "fill": "svg/fill/ban.svg"
+  },
+  {
+   "name": "more-horizontal",
+   "category": "Interface",
+   "outline": "svg/outline/more-horizontal.svg",
+   "fill": "svg/fill/more-horizontal.svg"
+  },
+  {
+   "name": "more-vertical",
+   "category": "Interface",
+   "outline": "svg/outline/more-vertical.svg",
+   "fill": "svg/fill/more-vertical.svg"
+  },
+  {
+   "name": "more-circle",
+   "category": "Interface",
+   "outline": "svg/outline/more-circle.svg",
+   "fill": "svg/fill/more-circle.svg"
+  },
+  {
+   "name": "menu",
+   "category": "Interface",
+   "outline": "svg/outline/menu.svg",
+   "fill": "svg/fill/menu.svg"
+  },
+  {
+   "name": "home",
+   "category": "Interface",
+   "outline": "svg/outline/home.svg",
+   "fill": "svg/fill/home.svg"
+  },
+  {
+   "name": "refresh",
+   "category": "Interface",
+   "outline": "svg/outline/refresh.svg",
+   "fill": "svg/fill/refresh.svg"
+  },
+  {
+   "name": "sync",
+   "category": "Interface",
+   "outline": "svg/outline/sync.svg",
+   "fill": "svg/fill/sync.svg"
+  },
+  {
+   "name": "share",
+   "category": "Interface",
+   "outline": "svg/outline/share.svg",
+   "fill": "svg/fill/share.svg"
+  },
+  {
+   "name": "share-nodes",
+   "category": "Interface",
+   "outline": "svg/outline/share-nodes.svg",
+   "fill": "svg/fill/share-nodes.svg"
+  },
+  {
+   "name": "external-link",
+   "category": "Interface",
+   "outline": "svg/outline/external-link.svg",
+   "fill": "svg/fill/external-link.svg"
+  },
+  {
+   "name": "maximize",
+   "category": "Interface",
+   "outline": "svg/outline/maximize.svg",
+   "fill": "svg/fill/maximize.svg"
+  },
+  {
+   "name": "minimize",
+   "category": "Interface",
+   "outline": "svg/outline/minimize.svg",
+   "fill": "svg/fill/minimize.svg"
+  },
+  {
+   "name": "fullscreen",
+   "category": "Interface",
+   "outline": "svg/outline/fullscreen.svg",
+   "fill": "svg/fill/fullscreen.svg"
+  },
+  {
+   "name": "exit-fullscreen",
+   "category": "Interface",
+   "outline": "svg/outline/exit-fullscreen.svg",
+   "fill": "svg/fill/exit-fullscreen.svg"
+  },
+  {
+   "name": "star",
+   "category": "Interface",
+   "outline": "svg/outline/star.svg",
+   "fill": "svg/fill/star.svg"
+  },
+  {
+   "name": "star-fill",
+   "category": "Interface",
+   "outline": "svg/outline/star-fill.svg",
+   "fill": "svg/fill/star-fill.svg"
+  },
+  {
+   "name": "star-half",
+   "category": "Interface",
+   "outline": "svg/outline/star-half.svg",
+   "fill": "svg/fill/star-half.svg"
+  },
+  {
+   "name": "heart",
+   "category": "Interface",
+   "outline": "svg/outline/heart.svg",
+   "fill": "svg/fill/heart.svg"
+  },
+  {
+   "name": "heart-fill",
+   "category": "Interface",
+   "outline": "svg/outline/heart-fill.svg",
+   "fill": "svg/fill/heart-fill.svg"
+  },
+  {
+   "name": "flag",
+   "category": "Interface",
+   "outline": "svg/outline/flag.svg",
+   "fill": "svg/fill/flag.svg"
+  },
+  {
+   "name": "pin",
+   "category": "Interface",
+   "outline": "svg/outline/pin.svg",
+   "fill": "svg/fill/pin.svg"
+  },
+  {
+   "name": "thumbs-up",
+   "category": "Interface",
+   "outline": "svg/outline/thumbs-up.svg",
+   "fill": "svg/fill/thumbs-up.svg"
+  },
+  {
+   "name": "thumbs-down",
+   "category": "Interface",
+   "outline": "svg/outline/thumbs-down.svg",
+   "fill": "svg/fill/thumbs-down.svg"
+  },
+  {
+   "name": "sparkle",
+   "category": "Interface",
+   "outline": "svg/outline/sparkle.svg",
+   "fill": "svg/fill/sparkle.svg"
+  },
+  {
+   "name": "lightbulb",
+   "category": "Interface",
+   "outline": "svg/outline/lightbulb.svg",
+   "fill": "svg/fill/lightbulb.svg"
+  },
+  {
+   "name": "puzzle",
+   "category": "Interface",
+   "outline": "svg/outline/puzzle.svg",
+   "fill": "svg/fill/puzzle.svg"
+  },
+  {
+   "name": "drag-handle",
+   "category": "Interface",
+   "outline": "svg/outline/drag-handle.svg",
+   "fill": "svg/fill/drag-handle.svg"
+  },
+  {
+   "name": "loader",
+   "category": "Interface",
+   "outline": "svg/outline/loader.svg",
+   "fill": "svg/fill/loader.svg"
+  },
+  {
+   "name": "radio-on",
+   "category": "Interface",
+   "outline": "svg/outline/radio-on.svg",
+   "fill": "svg/fill/radio-on.svg"
+  },
+  {
+   "name": "radio-off",
+   "category": "Interface",
+   "outline": "svg/outline/radio-off.svg",
+   "fill": "svg/fill/radio-off.svg"
+  },
+  {
+   "name": "checkbox-on",
+   "category": "Interface",
+   "outline": "svg/outline/checkbox-on.svg",
+   "fill": "svg/fill/checkbox-on.svg"
+  },
+  {
+   "name": "checkbox-off",
+   "category": "Interface",
+   "outline": "svg/outline/checkbox-off.svg",
+   "fill": "svg/fill/checkbox-off.svg"
+  },
+  {
+   "name": "checkbox-mixed",
+   "category": "Interface",
+   "outline": "svg/outline/checkbox-mixed.svg",
+   "fill": "svg/fill/checkbox-mixed.svg"
+  },
+  {
+   "name": "badge-dot",
+   "category": "Interface",
+   "outline": "svg/outline/badge-dot.svg",
+   "fill": "svg/fill/badge-dot.svg"
+  },
+  {
+   "name": "crown",
+   "category": "Interface",
+   "outline": "svg/outline/crown.svg",
+   "fill": "svg/fill/crown.svg"
+  },
+  {
+   "name": "trophy",
+   "category": "Interface",
+   "outline": "svg/outline/trophy.svg",
+   "fill": "svg/fill/trophy.svg"
+  },
+  {
+   "name": "target",
+   "category": "Interface",
+   "outline": "svg/outline/target.svg",
+   "fill": "svg/fill/target.svg"
+  },
+  {
+   "name": "history",
+   "category": "Interface",
+   "outline": "svg/outline/history.svg",
+   "fill": "svg/fill/history.svg"
+  },
+  {
+   "name": "pin-map",
+   "category": "Interface",
+   "outline": "svg/outline/pin-map.svg",
+   "fill": "svg/fill/pin-map.svg"
+  },
+  {
+   "name": "arrow-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-right.svg",
+   "fill": "svg/fill/arrow-right.svg"
+  },
+  {
+   "name": "arrow-down",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-down.svg",
+   "fill": "svg/fill/arrow-down.svg"
+  },
+  {
+   "name": "arrow-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-left.svg",
+   "fill": "svg/fill/arrow-left.svg"
+  },
+  {
+   "name": "arrow-up",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-up.svg",
+   "fill": "svg/fill/arrow-up.svg"
+  },
+  {
+   "name": "arrow-up-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-up-right.svg",
+   "fill": "svg/fill/arrow-up-right.svg"
+  },
+  {
+   "name": "arrow-down-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-down-right.svg",
+   "fill": "svg/fill/arrow-down-right.svg"
+  },
+  {
+   "name": "arrow-down-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-down-left.svg",
+   "fill": "svg/fill/arrow-down-left.svg"
+  },
+  {
+   "name": "arrow-up-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-up-left.svg",
+   "fill": "svg/fill/arrow-up-left.svg"
+  },
+  {
+   "name": "chevron-right",
+   "category": "Arrows",
+   "outline": "svg/outline/chevron-right.svg",
+   "fill": "svg/fill/chevron-right.svg"
+  },
+  {
+   "name": "chevron-down",
+   "category": "Arrows",
+   "outline": "svg/outline/chevron-down.svg",
+   "fill": "svg/fill/chevron-down.svg"
+  },
+  {
+   "name": "chevron-left",
+   "category": "Arrows",
+   "outline": "svg/outline/chevron-left.svg",
+   "fill": "svg/fill/chevron-left.svg"
+  },
+  {
+   "name": "chevron-up",
+   "category": "Arrows",
+   "outline": "svg/outline/chevron-up.svg",
+   "fill": "svg/fill/chevron-up.svg"
+  },
+  {
+   "name": "chevrons-right",
+   "category": "Arrows",
+   "outline": "svg/outline/chevrons-right.svg",
+   "fill": "svg/fill/chevrons-right.svg"
+  },
+  {
+   "name": "chevrons-down",
+   "category": "Arrows",
+   "outline": "svg/outline/chevrons-down.svg",
+   "fill": "svg/fill/chevrons-down.svg"
+  },
+  {
+   "name": "chevrons-left",
+   "category": "Arrows",
+   "outline": "svg/outline/chevrons-left.svg",
+   "fill": "svg/fill/chevrons-left.svg"
+  },
+  {
+   "name": "chevrons-up",
+   "category": "Arrows",
+   "outline": "svg/outline/chevrons-up.svg",
+   "fill": "svg/fill/chevrons-up.svg"
+  },
+  {
+   "name": "chevron-up-down",
+   "category": "Arrows",
+   "outline": "svg/outline/chevron-up-down.svg",
+   "fill": "svg/fill/chevron-up-down.svg"
+  },
+  {
+   "name": "arrow-circle-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-circle-right.svg",
+   "fill": "svg/fill/arrow-circle-right.svg"
+  },
+  {
+   "name": "arrow-circle-down",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-circle-down.svg",
+   "fill": "svg/fill/arrow-circle-down.svg"
+  },
+  {
+   "name": "arrow-circle-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-circle-left.svg",
+   "fill": "svg/fill/arrow-circle-left.svg"
+  },
+  {
+   "name": "arrow-circle-up",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-circle-up.svg",
+   "fill": "svg/fill/arrow-circle-up.svg"
+  },
+  {
+   "name": "caret-down",
+   "category": "Arrows",
+   "outline": "svg/outline/caret-down.svg",
+   "fill": "svg/fill/caret-down.svg"
+  },
+  {
+   "name": "caret-left",
+   "category": "Arrows",
+   "outline": "svg/outline/caret-left.svg",
+   "fill": "svg/fill/caret-left.svg"
+  },
+  {
+   "name": "caret-up",
+   "category": "Arrows",
+   "outline": "svg/outline/caret-up.svg",
+   "fill": "svg/fill/caret-up.svg"
+  },
+  {
+   "name": "caret-right",
+   "category": "Arrows",
+   "outline": "svg/outline/caret-right.svg",
+   "fill": "svg/fill/caret-right.svg"
+  },
+  {
+   "name": "arrow-turn-up",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-turn-up.svg",
+   "fill": "svg/fill/arrow-turn-up.svg"
+  },
+  {
+   "name": "arrow-turn-down",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-turn-down.svg",
+   "fill": "svg/fill/arrow-turn-down.svg"
+  },
+  {
+   "name": "arrow-uturn-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-uturn-left.svg",
+   "fill": "svg/fill/arrow-uturn-left.svg"
+  },
+  {
+   "name": "arrow-uturn-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-uturn-right.svg",
+   "fill": "svg/fill/arrow-uturn-right.svg"
+  },
+  {
+   "name": "arrows-move",
+   "category": "Arrows",
+   "outline": "svg/outline/arrows-move.svg",
+   "fill": "svg/fill/arrows-move.svg"
+  },
+  {
+   "name": "arrows-swap-horizontal",
+   "category": "Arrows",
+   "outline": "svg/outline/arrows-swap-horizontal.svg",
+   "fill": "svg/fill/arrows-swap-horizontal.svg"
+  },
+  {
+   "name": "arrows-swap-vertical",
+   "category": "Arrows",
+   "outline": "svg/outline/arrows-swap-vertical.svg",
+   "fill": "svg/fill/arrows-swap-vertical.svg"
+  },
+  {
+   "name": "arrows-expand",
+   "category": "Arrows",
+   "outline": "svg/outline/arrows-expand.svg",
+   "fill": "svg/fill/arrows-expand.svg"
+  },
+  {
+   "name": "trend-up",
+   "category": "Arrows",
+   "outline": "svg/outline/trend-up.svg",
+   "fill": "svg/fill/trend-up.svg"
+  },
+  {
+   "name": "trend-down",
+   "category": "Arrows",
+   "outline": "svg/outline/trend-down.svg",
+   "fill": "svg/fill/trend-down.svg"
+  },
+  {
+   "name": "arrow-to-top",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-to-top.svg",
+   "fill": "svg/fill/arrow-to-top.svg"
+  },
+  {
+   "name": "arrow-to-bottom",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-to-bottom.svg",
+   "fill": "svg/fill/arrow-to-bottom.svg"
+  },
+  {
+   "name": "arrow-to-left",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-to-left.svg",
+   "fill": "svg/fill/arrow-to-left.svg"
+  },
+  {
+   "name": "arrow-to-right",
+   "category": "Arrows",
+   "outline": "svg/outline/arrow-to-right.svg",
+   "fill": "svg/fill/arrow-to-right.svg"
+  },
+  {
+   "name": "rotate-cw",
+   "category": "Arrows",
+   "outline": "svg/outline/rotate-cw.svg",
+   "fill": "svg/fill/rotate-cw.svg"
+  },
+  {
+   "name": "rotate-ccw",
+   "category": "Arrows",
+   "outline": "svg/outline/rotate-ccw.svg",
+   "fill": "svg/fill/rotate-ccw.svg"
+  },
+  {
+   "name": "mail",
+   "category": "Communication",
+   "outline": "svg/outline/mail.svg",
+   "fill": "svg/fill/mail.svg"
+  },
+  {
+   "name": "mail-open",
+   "category": "Communication",
+   "outline": "svg/outline/mail-open.svg",
+   "fill": "svg/fill/mail-open.svg"
+  },
+  {
+   "name": "mail-unread",
+   "category": "Communication",
+   "outline": "svg/outline/mail-unread.svg",
+   "fill": "svg/fill/mail-unread.svg"
+  },
+  {
+   "name": "send",
+   "category": "Communication",
+   "outline": "svg/outline/send.svg",
+   "fill": "svg/fill/send.svg"
+  },
+  {
+   "name": "chat",
+   "category": "Communication",
+   "outline": "svg/outline/chat.svg",
+   "fill": "svg/fill/chat.svg"
+  },
+  {
+   "name": "chat-dots",
+   "category": "Communication",
+   "outline": "svg/outline/chat-dots.svg",
+   "fill": "svg/fill/chat-dots.svg"
+  },
+  {
+   "name": "chat-lines",
+   "category": "Communication",
+   "outline": "svg/outline/chat-lines.svg",
+   "fill": "svg/fill/chat-lines.svg"
+  },
+  {
+   "name": "chats",
+   "category": "Communication",
+   "outline": "svg/outline/chats.svg",
+   "fill": "svg/fill/chats.svg"
+  },
+  {
+   "name": "phone-call",
+   "category": "Communication",
+   "outline": "svg/outline/phone-call.svg",
+   "fill": "svg/fill/phone-call.svg"
+  },
+  {
+   "name": "phone-incoming",
+   "category": "Communication",
+   "outline": "svg/outline/phone-incoming.svg",
+   "fill": "svg/fill/phone-incoming.svg"
+  },
+  {
+   "name": "phone-outgoing",
+   "category": "Communication",
+   "outline": "svg/outline/phone-outgoing.svg",
+   "fill": "svg/fill/phone-outgoing.svg"
+  },
+  {
+   "name": "phone-missed",
+   "category": "Communication",
+   "outline": "svg/outline/phone-missed.svg",
+   "fill": "svg/fill/phone-missed.svg"
+  },
+  {
+   "name": "phone-off",
+   "category": "Communication",
+   "outline": "svg/outline/phone-off.svg",
+   "fill": "svg/fill/phone-off.svg"
+  },
+  {
+   "name": "video-call",
+   "category": "Communication",
+   "outline": "svg/outline/video-call.svg",
+   "fill": "svg/fill/video-call.svg"
+  },
+  {
+   "name": "at-sign",
+   "category": "Communication",
+   "outline": "svg/outline/at-sign.svg",
+   "fill": "svg/fill/at-sign.svg"
+  },
+  {
+   "name": "contact-card",
+   "category": "Communication",
+   "outline": "svg/outline/contact-card.svg",
+   "fill": "svg/fill/contact-card.svg"
+  },
+  {
+   "name": "address-book",
+   "category": "Communication",
+   "outline": "svg/outline/address-book.svg",
+   "fill": "svg/fill/address-book.svg"
+  },
+  {
+   "name": "megaphone",
+   "category": "Communication",
+   "outline": "svg/outline/megaphone.svg",
+   "fill": "svg/fill/megaphone.svg"
+  },
+  {
+   "name": "voicemail",
+   "category": "Communication",
+   "outline": "svg/outline/voicemail.svg",
+   "fill": "svg/fill/voicemail.svg"
+  },
+  {
+   "name": "rss",
+   "category": "Communication",
+   "outline": "svg/outline/rss.svg",
+   "fill": "svg/fill/rss.svg"
+  },
+  {
+   "name": "comment-reply",
+   "category": "Communication",
+   "outline": "svg/outline/comment-reply.svg",
+   "fill": "svg/fill/comment-reply.svg"
+  },
+  {
+   "name": "translate",
+   "category": "Communication",
+   "outline": "svg/outline/translate.svg",
+   "fill": "svg/fill/translate.svg"
+  },
+  {
+   "name": "qr-code",
+   "category": "Communication",
+   "outline": "svg/outline/qr-code.svg",
+   "fill": "svg/fill/qr-code.svg"
+  },
+  {
+   "name": "sun",
+   "category": "Weather",
+   "outline": "svg/outline/sun.svg",
+   "fill": "svg/fill/sun.svg"
+  },
+  {
+   "name": "moon",
+   "category": "Weather",
+   "outline": "svg/outline/moon.svg",
+   "fill": "svg/fill/moon.svg"
+  },
+  {
+   "name": "moon-stars",
+   "category": "Weather",
+   "outline": "svg/outline/moon-stars.svg",
+   "fill": "svg/fill/moon-stars.svg"
+  },
+  {
+   "name": "cloud-sun",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-sun.svg",
+   "fill": "svg/fill/cloud-sun.svg"
+  },
+  {
+   "name": "cloud-moon",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-moon.svg",
+   "fill": "svg/fill/cloud-moon.svg"
+  },
+  {
+   "name": "cloud-rain",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-rain.svg",
+   "fill": "svg/fill/cloud-rain.svg"
+  },
+  {
+   "name": "cloud-drizzle",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-drizzle.svg",
+   "fill": "svg/fill/cloud-drizzle.svg"
+  },
+  {
+   "name": "cloud-heavy-rain",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-heavy-rain.svg",
+   "fill": "svg/fill/cloud-heavy-rain.svg"
+  },
+  {
+   "name": "cloud-snow",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-snow.svg",
+   "fill": "svg/fill/cloud-snow.svg"
+  },
+  {
+   "name": "cloud-lightning",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-lightning.svg",
+   "fill": "svg/fill/cloud-lightning.svg"
+  },
+  {
+   "name": "cloud-fog",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-fog.svg",
+   "fill": "svg/fill/cloud-fog.svg"
+  },
+  {
+   "name": "cloud-hail",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-hail.svg",
+   "fill": "svg/fill/cloud-hail.svg"
+  },
+  {
+   "name": "cloud-sun-rain",
+   "category": "Weather",
+   "outline": "svg/outline/cloud-sun-rain.svg",
+   "fill": "svg/fill/cloud-sun-rain.svg"
+  },
+  {
+   "name": "clouds",
+   "category": "Weather",
+   "outline": "svg/outline/clouds.svg",
+   "fill": "svg/fill/clouds.svg"
+  },
+  {
+   "name": "wind",
+   "category": "Weather",
+   "outline": "svg/outline/wind.svg",
+   "fill": "svg/fill/wind.svg"
+  },
+  {
+   "name": "snowflake",
+   "category": "Weather",
+   "outline": "svg/outline/snowflake.svg",
+   "fill": "svg/fill/snowflake.svg"
+  },
+  {
+   "name": "umbrella",
+   "category": "Weather",
+   "outline": "svg/outline/umbrella.svg",
+   "fill": "svg/fill/umbrella.svg"
+  },
+  {
+   "name": "thermometer",
+   "category": "Weather",
+   "outline": "svg/outline/thermometer.svg",
+   "fill": "svg/fill/thermometer.svg"
+  },
+  {
+   "name": "thermometer-high",
+   "category": "Weather",
+   "outline": "svg/outline/thermometer-high.svg",
+   "fill": "svg/fill/thermometer-high.svg"
+  },
+  {
+   "name": "thermometer-low",
+   "category": "Weather",
+   "outline": "svg/outline/thermometer-low.svg",
+   "fill": "svg/fill/thermometer-low.svg"
+  },
+  {
+   "name": "droplet",
+   "category": "Weather",
+   "outline": "svg/outline/droplet.svg",
+   "fill": "svg/fill/droplet.svg"
+  },
+  {
+   "name": "humidity",
+   "category": "Weather",
+   "outline": "svg/outline/humidity.svg",
+   "fill": "svg/fill/humidity.svg"
+  },
+  {
+   "name": "sunrise",
+   "category": "Weather",
+   "outline": "svg/outline/sunrise.svg",
+   "fill": "svg/fill/sunrise.svg"
+  },
+  {
+   "name": "sunset",
+   "category": "Weather",
+   "outline": "svg/outline/sunset.svg",
+   "fill": "svg/fill/sunset.svg"
+  },
+  {
+   "name": "rainbow",
+   "category": "Weather",
+   "outline": "svg/outline/rainbow.svg",
+   "fill": "svg/fill/rainbow.svg"
+  },
+  {
+   "name": "tornado",
+   "category": "Weather",
+   "outline": "svg/outline/tornado.svg",
+   "fill": "svg/fill/tornado.svg"
+  },
+  {
+   "name": "hurricane",
+   "category": "Weather",
+   "outline": "svg/outline/hurricane.svg",
+   "fill": "svg/fill/hurricane.svg"
+  },
+  {
+   "name": "haze",
+   "category": "Weather",
+   "outline": "svg/outline/haze.svg",
+   "fill": "svg/fill/haze.svg"
+  },
+  {
+   "name": "sparkles",
+   "category": "Weather",
+   "outline": "svg/outline/sparkles.svg",
+   "fill": "svg/fill/sparkles.svg"
+  },
+  {
+   "name": "leaf",
+   "category": "Weather",
+   "outline": "svg/outline/leaf.svg",
+   "fill": "svg/fill/leaf.svg"
+  },
+  {
+   "name": "flame",
+   "category": "Weather",
+   "outline": "svg/outline/flame.svg",
+   "fill": "svg/fill/flame.svg"
+  },
+  {
+   "name": "mountain",
+   "category": "Weather",
+   "outline": "svg/outline/mountain.svg",
+   "fill": "svg/fill/mountain.svg"
+  },
+  {
+   "name": "air-quality",
+   "category": "Weather",
+   "outline": "svg/outline/air-quality.svg",
+   "fill": "svg/fill/air-quality.svg"
+  },
+  {
+   "name": "cart",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/cart.svg",
+   "fill": "svg/fill/cart.svg"
+  },
+  {
+   "name": "bag",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/bag.svg",
+   "fill": "svg/fill/bag.svg"
+  },
+  {
+   "name": "credit-card",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/credit-card.svg",
+   "fill": "svg/fill/credit-card.svg"
+  },
+  {
+   "name": "wallet",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/wallet.svg",
+   "fill": "svg/fill/wallet.svg"
+  },
+  {
+   "name": "gift",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/gift.svg",
+   "fill": "svg/fill/gift.svg"
+  },
+  {
+   "name": "receipt",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/receipt.svg",
+   "fill": "svg/fill/receipt.svg"
+  },
+  {
+   "name": "barcode",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/barcode.svg",
+   "fill": "svg/fill/barcode.svg"
+  },
+  {
+   "name": "storefront",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/storefront.svg",
+   "fill": "svg/fill/storefront.svg"
+  },
+  {
+   "name": "building",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/building.svg",
+   "fill": "svg/fill/building.svg"
+  },
+  {
+   "name": "hospital-cross",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/hospital-cross.svg",
+   "fill": "svg/fill/hospital-cross.svg"
+  },
+  {
+   "name": "car",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/car.svg",
+   "fill": "svg/fill/car.svg"
+  },
+  {
+   "name": "bus",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/bus.svg",
+   "fill": "svg/fill/bus.svg"
+  },
+  {
+   "name": "train",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/train.svg",
+   "fill": "svg/fill/train.svg"
+  },
+  {
+   "name": "bicycle",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/bicycle.svg",
+   "fill": "svg/fill/bicycle.svg"
+  },
+  {
+   "name": "walk",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/walk.svg",
+   "fill": "svg/fill/walk.svg"
+  },
+  {
+   "name": "anchor",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/anchor.svg",
+   "fill": "svg/fill/anchor.svg"
+  },
+  {
+   "name": "coffee",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/coffee.svg",
+   "fill": "svg/fill/coffee.svg"
+  },
+  {
+   "name": "fork-knife",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/fork-knife.svg",
+   "fill": "svg/fill/fork-knife.svg"
+  },
+  {
+   "name": "briefcase",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/briefcase.svg",
+   "fill": "svg/fill/briefcase.svg"
+  },
+  {
+   "name": "book",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/book.svg",
+   "fill": "svg/fill/book.svg"
+  },
+  {
+   "name": "book-open",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/book-open.svg",
+   "fill": "svg/fill/book-open.svg"
+  },
+  {
+   "name": "newspaper",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/newspaper.svg",
+   "fill": "svg/fill/newspaper.svg"
+  },
+  {
+   "name": "graduation-cap",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/graduation-cap.svg",
+   "fill": "svg/fill/graduation-cap.svg"
+  },
+  {
+   "name": "ticket",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/ticket.svg",
+   "fill": "svg/fill/ticket.svg"
+  },
+  {
+   "name": "dollar",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/dollar.svg",
+   "fill": "svg/fill/dollar.svg"
+  },
+  {
+   "name": "percent",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/percent.svg",
+   "fill": "svg/fill/percent.svg"
+  },
+  {
+   "name": "calculator",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/calculator.svg",
+   "fill": "svg/fill/calculator.svg"
+  },
+  {
+   "name": "chart-bar",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/chart-bar.svg",
+   "fill": "svg/fill/chart-bar.svg"
+  },
+  {
+   "name": "chart-line",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/chart-line.svg",
+   "fill": "svg/fill/chart-line.svg"
+  },
+  {
+   "name": "chart-pie",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/chart-pie.svg",
+   "fill": "svg/fill/chart-pie.svg"
+  },
+  {
+   "name": "plug",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/plug.svg",
+   "fill": "svg/fill/plug.svg"
+  },
+  {
+   "name": "wrench",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/wrench.svg",
+   "fill": "svg/fill/wrench.svg"
+  },
+  {
+   "name": "hammer",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/hammer.svg",
+   "fill": "svg/fill/hammer.svg"
+  },
+  {
+   "name": "toolbox",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/toolbox.svg",
+   "fill": "svg/fill/toolbox.svg"
+  },
+  {
+   "name": "paw",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/paw.svg",
+   "fill": "svg/fill/paw.svg"
+  },
+  {
+   "name": "heart-pulse",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/heart-pulse.svg",
+   "fill": "svg/fill/heart-pulse.svg"
+  },
+  {
+   "name": "pill",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/pill.svg",
+   "fill": "svg/fill/pill.svg"
+  },
+  {
+   "name": "first-aid",
+   "category": "Commerce & Places",
+   "outline": "svg/outline/first-aid.svg",
+   "fill": "svg/fill/first-aid.svg"
+  }
+ ]
+}

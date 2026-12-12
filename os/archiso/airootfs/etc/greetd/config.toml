@@ -1,0 +1,12 @@
+# Velocity OS's login screen (velocity-compositor --greeter with velocity-greeter); the live medium logs its
+# user in once at boot (initial_session), and logging out comes back to the login screen.
+[terminal]
+vt = 1
+
+[default_session]
+command = "/opt/velocityos/bin/velocityos-greeter"
+user = "greeter"
+
+[initial_session]
+command = "/opt/velocityos/bin/velocityos-session"
+user = "velocity"

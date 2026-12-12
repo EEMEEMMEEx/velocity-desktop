@@ -1,0 +1,12 @@
+# Velocity OS: the release number is CMakeLists.txt's project VERSION, its name src/sphere/version.h's
+NAME="Velocity OS"
+PRETTY_NAME="Velocity OS Kyoto"
+ID=velocityos
+ID_LIKE=arch
+VERSION="0.1.0 (Kyoto)"
+VERSION_ID=0.1.0
+VERSION_CODENAME=kyoto
+BUILD_ID=rolling
+ANSI_COLOR="1"
+HOME_URL="https://github.com/arizkami/lacos"
+LOGO=velocityos

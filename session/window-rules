@@ -1,0 +1,11 @@
+# velocity-compositor: traffic lights over the buttons of apps that draw their own titlebar.
+# One app per line (its Wayland app id or X11 class); measured in logical pixels from the window's top-left:
+#   cover=x,y,w,h   the app's own buttons, painted over in its titlebar colour (x < 0: from the right edge)
+#   lights=x,y      centre of the first traffic light (they are 22 px apart)
+#   sample=x,y      where the titlebar colour is read from the app's pixels; bg=#rrggbb when it cannot be
+# Your own: ~/.config/velocityos/window-rules (read first).
+# Claude: its buttons sit in a darker 113x44 box at the top-left (#191919, Electron's, sized for its
+# own buttons) and its toolbar starts at x = 133. The whole box takes the titlebar's colour (#1f1f1f,
+# read right of the box), so what is left after the lights reads as titlebar, not as an empty plate;
+# the top-left 12x12 stays the app's (the window's rounded corner)
+com.anthropic.Claude  cover=12,0,102,12  cover=0,12,114,32  lights=21.5,21.5  sample=120,4  bg=#1f1f1f

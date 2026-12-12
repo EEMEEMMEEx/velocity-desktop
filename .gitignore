@@ -1,0 +1,18 @@
+build/
+*.log
+# personal-use icon themes and downloaded wallpapers: never distribute
+/icons/
+/wallpapers/
+
+build-release/
+# fonts fetched by scripts/get-fonts.sh (Google Fonts, OFL)
+data/fonts/
+
+# Blender scenes and renders made by tools/wallpaper
+tools/wallpaper/out/
+
+# Velocity OS ISO builds (os/build.sh)
+os/out/
+
+# Python bytecode
+__pycache__/

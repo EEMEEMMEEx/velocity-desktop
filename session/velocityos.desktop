@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Velocity OS
+Comment=Velocity Shell Desktop
+Comment[th]=เดสก์ท็อป Velocity Shell
+Exec=@PREFIX@/bin/velocityos-session
+TryExec=@PREFIX@/bin/velocityos-session
+Type=Application
+DesktopNames=VelocityOS

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Velocity OS's login screen: what greetd runs as its default_session (session/greetd/config.toml):
+# velocity-compositor in greeter mode with velocity-greeter in it. When someone logs in, velocity-greeter asks
+# greetd to start the Velocity OS session, fades to black and exits; the compositor ends with it and greetd
+# starts velocityos-session, whose shell fades in from black.
+#
+# The keyboard layout is the system's (localectl / /etc/vconsole.conf / /etc/default/keyboard), the
+# greeter's settings are /etc/velocityos/greeter.conf (session/greetd/greeter.conf), and the log is
+# $XDG_RUNTIME_DIR/velocityos-greeter.log (greetd's greeter account, e.g. /run/user/<uid>/).
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+# the system's keyboard layout, as the console and the installer set it
+layout="" variant="" options=""
+if command -v localectl >/dev/null; then
+  while IFS=: read -r k v; do
+    v="$(echo "$v" | xargs)"
+    case "$(echo "$k" | xargs)" in
+      "X11 Layout") layout="$v" ;;
+      "X11 Variant") variant="$v" ;;
+      "X11 Options") options="$v" ;;
+    esac
+  done < <(localectl status 2>/dev/null)
+fi
+if [ -z "$layout" ] && [ -r /etc/default/keyboard ]; then
+  # shellcheck disable=SC1091
+  . /etc/default/keyboard
+  layout="${XKBLAYOUT:-}" variant="${XKBVARIANT:-}" options="${XKBOPTIONS:-}"
+fi
+[ -n "$layout" ] && export XKB_DEFAULT_LAYOUT="$layout"
+[ -n "$variant" ] && export XKB_DEFAULT_VARIANT="$variant"
+[ -n "$options" ] && export XKB_DEFAULT_OPTIONS="$options"
+
+export XDG_SESSION_TYPE=wayland
+# (greetd's PAM session normally gives the greeter account /run/user/<uid>; Wayland needs some place)
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
+  XDG_RUNTIME_DIR="$(mktemp -d /tmp/velocityos-greeter-XXXXXX)" && export XDG_RUNTIME_DIR
+fi
+export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+# fonts and symbols come from the install (Inter, Google Sans, Noto)
+export XDG_DATA_DIRS="$(dirname "$HERE")/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+LOG="${XDG_RUNTIME_DIR:-/tmp}/velocityos-greeter.log"
+[ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
+exec >>"$LOG" 2>&1
+echo "[velocityos-greeter] $(date '+%F %T') keyboard ${layout:-us}${variant:+ ($variant)}"
+exec "$HERE/velocity-compositor" --greeter ${VELOCITYOS_GREETER_COMPOSITOR_ARGS:-} -s "exec \"$HERE/velocity-greeter\""

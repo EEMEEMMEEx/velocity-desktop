@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.velocity
+Exec=@PREFIX@/bin/velocity-files --portal

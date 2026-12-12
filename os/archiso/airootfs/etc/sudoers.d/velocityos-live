@@ -1,0 +1,2 @@
+# live medium: administrators need no password (the live user's is "velocity")
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL

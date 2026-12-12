@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Velocity OS
+Comment=Velocity OS windows: dark titlebars, traffic-light controls
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Velocity OS

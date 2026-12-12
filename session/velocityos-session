@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+# Velocity OS session: what the display manager (GDM, SDDM...) starts when you pick
+# "Velocity OS" on the login screen (via /usr/share/wayland-sessions/velocityos.desktop).
+#
+# The compositor is Velocity OS's own, velocity-compositor (wlroots; window animations, blur behind
+# glass, window frames; docs/compositor-plan.md) when it was built and installed, else labwc,
+# else Weston. If velocity-compositor fails at start, the session carries on with labwc. With either
+# wlroots compositor velocity-shell runs as layer-shell panels, sees every app's windows
+# (wlr-foreign-toplevel: dock, menu bar with the app's own menus), takes the keyboard for its
+# prompts, and velocity-displays sets up the screens (fractional scales, live changes). With Weston,
+# velocity-shell is its desktop-shell client. The compositor's configuration is
+# written at every login from your settings (keyboard layouts, touchpad, cursor).
+#
+# Logs: ~/.local/state/velocityos/session.log (the previous one: session.log.old)
+# Overrides: VELOCITYOS_COMPOSITOR=labwc|weston|velocity in ~/.config/velocityos/session.conf
+# (VELOCITYOS_FORCE_COMPOSITOR=... in the environment, for tests);
+# tests: VELOCITYOS_WESTON_ARGS="--backend=headless ...", VELOCITYOS_SHELL_ARGS="--screenshot ...".
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PREFIX="$(dirname "$HERE")"
+
+# GSettings' distribution defaults are per desktop ([org.gnome.desktop.interface:ubuntu] gives
+# Ubuntu its Yaru theme, cursor and fonts); keep them by naming the distribution after us
+distro="$(. /etc/os-release 2>/dev/null; echo "${ID:-}")"
+if [ -n "$distro" ] && grep -qs "^\[.*:$distro\]" /usr/share/glib-2.0/schemas/*.override; then
+  export XDG_CURRENT_DESKTOP="VelocityOS:$distro"
+else
+  export XDG_CURRENT_DESKTOP=VelocityOS
+fi
+export XDG_SESSION_DESKTOP=velocityos
+export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+export DESKTOP_SESSION=velocityos
+# toolkits: Wayland first
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export SDL_VIDEODRIVER="wayland,x11"
+export _JAVA_AWT_WM_NONREPARENTING=1
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+# our portals.conf (xdg-desktop-portal/velocityos-portals.conf) and anything else we ship
+case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+  *":$PREFIX/share:"*) ;;
+  *) export XDG_DATA_DIRS="$PREFIX/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac
+
+# VELOCITYOS_COMPOSITOR in the environment is the last session's (it is handed to systemd's activation
+# environment, which outlives the session), not a choice: only session.conf picks the compositor
+unset VELOCITYOS_COMPOSITOR
+# the same for the graphics mode velocity-compositor picked last time (it decides again, or session.conf does)
+unset VELOCITY_GRAPHICS
+# your overrides, e.g. VELOCITYOS_SCALE=1 (Weston scales by whole numbers: 1 = 2880x1800, 2 = 1440x900)
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+# Velocity OS was called SphereOS: its settings (~/.config/sphereos) come along the first time, with
+# session.conf's variables renamed (SPHERE_* → VELOCITY_*). The old folder stays, untouched.
+if [ ! -e "$CFG/velocityos" ] && [ -d "$CFG/sphereos" ]; then
+  cp -a "$CFG/sphereos" "$CFG/velocityos" &&
+    sed -i 's/SPHEREOS_/VELOCITYOS_/g; s/SPHERE_/VELOCITY_/g; s/COMPOSITOR=sphere$/COMPOSITOR=velocity/' \
+      "$CFG/velocityos/session.conf" 2>/dev/null
+  echo "[velocityos-session] settings carried over from $CFG/sphereos"
+fi
+CONF="$CFG/velocityos/session.conf"
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+# VELOCITY_GRAPHICS=lite in session.conf: no blur anywhere (GPUs that can't keep up; velocity-compositor
+# also finds that out by itself), =full: never turned off. VELOCITY_MAIN_DISPLAY=HDMI-A-1: the main
+# display when displays.conf names none.
+[ -n "${VELOCITY_GRAPHICS:-}" ] && export VELOCITY_GRAPHICS
+# WLR_RENDERER=gles2|vulkan|pixman in session.conf (System Settings > Displays > Renderer): what
+# velocity-compositor draws with; only gles2 has the backdrop blur
+[ -n "${WLR_RENDERER:-}" ] && export WLR_RENDERER
+[ -n "${VELOCITY_MAIN_DISPLAY:-}" ] && export VELOCITY_MAIN_DISPLAY
+
+# VirtualBox/VMware expose a DRM node but no usable EGL/Vulkan (VMSVGA without
+# 3D acceleration): the GL renderer then fails and the session exits to a text
+# login. Force wlroots' pixman renderer there unless one was picked explicitly.
+if [ -z "${WLR_RENDERER:-}" ]; then
+  case "$(systemd-detect-virt 2>/dev/null || true)" in
+    oracle|vmware)
+      export WLR_RENDERER=pixman
+      export WLR_RENDERER_ALLOW_SOFTWARE=1
+      export WLR_NO_HARDWARE_CURSORS=1
+      export LIBGL_ALWAYS_SOFTWARE=1
+      export GALLIUM_DRIVER=llvmpipe
+      export GSK_RENDERER=cairo
+      ;;
+  esac
+fi
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/velocityos"
+mkdir -p "$STATE"
+[ -f "$STATE/session.log" ] && mv -f "$STATE/session.log" "$STATE/session.log.old"
+LOG="$STATE/session.log"
+exec >>"$LOG" 2>&1
+echo "[velocityos-session] $(date '+%F %T') starting (prefix $PREFIX, desktop $XDG_CURRENT_DESKTOP)"
+cd "$HOME" || true
+# Desktop, Documents, Downloads...: xdg-user-dirs' user unit waits for graphical-session-pre.target,
+# which this session doesn't start (it makes only the missing ones, in the account's language)
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update || true
+
+RUN="${XDG_RUNTIME_DIR:-/tmp}/velocityos"
+mkdir -p "$RUN"
+INI="$RUN/weston.ini"
+[ -f "$RUN/weston.log" ] && mv -f "$RUN/weston.log" "$RUN/weston.log.old"
+
+# ---- read the user's settings (GNOME's schemas; harmless when missing)
+# one value: strip quotes and GVariant type prefixes ("uint32 500" -> 500)
+gs() { gsettings get "$1" "$2" 2>/dev/null | awk '{print $NF}' | sed -e "s/^'//" -e "s/'$//" ; }
+layouts=""; variants=""
+src="$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null || true)"
+for id in $(printf '%s\n' "$src" | grep -o "('xkb', '[^']*')" | sed -e "s/('xkb', '//" -e "s/')//"); do
+  l="${id%%+*}"; v=""; [ "$id" != "$l" ] && v="${id#*+}"
+  layouts="${layouts:+$layouts,}$l"; variants="${variants:+$variants,}$v"
+done
+[ -n "$layouts" ] || layouts="us"
+options="$(gsettings get org.gnome.desktop.input-sources xkb-options 2>/dev/null | sed 's/^@as //' | tr -d "[]' " || true)"
+case "$layouts" in
+  *,*) case "$options" in *grp:*) ;; *) options="${options:+$options,}grp:win_space_toggle" ;; esac ;;  # Super+Space, as on GNOME
+esac
+tap="$(gs org.gnome.desktop.peripherals.touchpad tap-to-click)"; [ "$tap" = true ] || tap=false
+natural="$(gs org.gnome.desktop.peripherals.touchpad natural-scroll)"; [ "$natural" = false ] || natural=true
+cursor="$(gs org.gnome.desktop.interface cursor-theme)"; [ -n "$cursor" ] || cursor=Adwaita
+csize="$(gs org.gnome.desktop.interface cursor-size)"; [ -n "$csize" ] || csize=24
+delay="$(gs org.gnome.desktop.peripherals.keyboard delay )"; [ -n "$delay" ] || delay=500
+interval="$(gs org.gnome.desktop.peripherals.keyboard repeat-interval)"; [ -n "$interval" ] || interval=30
+case "$csize$delay$interval" in *[!0-9]*) csize=24; delay=500; interval=30 ;; esac
+rate=$(( 1000 / (interval > 0 ? interval : 30) ))
+# Language & Region > Region: its formats (dates, numbers, money, units, paper) for every app, when that
+# locale is generated here (System Settings offers to generate it)
+region="$(gs org.gnome.system.locale region)"
+norm() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '-'; }
+if [ -n "$region" ] && locale -a 2>/dev/null | while read -r l; do norm "$l"; echo; done | grep -qxF "$(norm "$region")"; then
+  export LC_TIME="$region" LC_NUMERIC="$region" LC_MONETARY="$region" LC_MEASUREMENT="$region" LC_PAPER="$region"
+  echo "[velocityos-session] region formats: $region"
+fi
+export XCURSOR_THEME="$cursor" XCURSOR_SIZE="$csize"
+
+COMP="${VELOCITYOS_FORCE_COMPOSITOR:-${VELOCITYOS_COMPOSITOR:-}}"
+[ "$COMP" = sphere ] && COMP=velocity   # its name before Velocity OS
+if [ -z "$COMP" ]; then
+  if [ -x "$HERE/velocity-compositor" ]; then COMP=velocity
+  elif command -v labwc >/dev/null; then COMP=labwc
+  else COMP=weston; fi
+fi
+export VELOCITYOS_COMPOSITOR="$COMP"
+# Electron apps (VS Code, Discord, Obsidian...) and Chromium export their menus for the menu bar only
+# on X11: VELOCITYOS_ELECTRON_MENUS=1 in session.conf runs Electron apps under XWayland (menus in the
+# menu bar, but blurry at fractional scales); by default they run on Wayland (sharp, menus in the window)
+if [ "${VELOCITYOS_ELECTRON_MENUS:-0}" = 1 ]; then export ELECTRON_OZONE_PLATFORM_HINT=x11; fi
+
+# sudo -A and other askpass users get Velocity OS's password prompt
+export SUDO_ASKPASS="$HERE/velocityos-askpass"
+
+# ---- other apps' windows look like Velocity OS's (VELOCITYOS_WINDOW_STYLE=app in session.conf: leave them be)
+# titlebars labwc draws (Qt, X11 apps...): the Velocity OS labwc theme; GTK 3/4 and libadwaita apps
+# (they draw their own): the Velocity OS GTK theme, traffic lights on the left. The button order is
+# GNOME's button-layout setting, given for this session only by a dconf layer under yours
+# (a layout you set yourself still wins; GNOME keeps its own).
+LABWC_THEME=VelocityOS
+if [ "${VELOCITYOS_WINDOW_STYLE:-velocityos}" != app ]; then
+  if [ -d "$PREFIX/share/themes/VelocityOS" ]; then
+    if [ "$(gs org.gnome.desktop.interface color-scheme)" = prefer-light ]; then export GTK_THEME=VelocityOS
+    else export GTK_THEME=VelocityOS:dark; fi
+  fi
+  if command -v dconf >/dev/null; then
+    mkdir -p "$RUN/dconf/db.d"
+    printf "[org/gnome/desktop/wm/preferences]\nbutton-layout='close,minimize,maximize:'\n" > "$RUN/dconf/db.d/00-velocityos"
+    if dconf compile "$RUN/dconf/velocityos" "$RUN/dconf/db.d" 2>/dev/null; then
+      printf "user-db:user\nfile-db:%s\n" "$RUN/dconf/velocityos" > "$RUN/dconf/profile"
+      export DCONF_PROFILE="$RUN/dconf/profile"
+    fi
+  fi
+else
+  LABWC_THEME=
+fi
+# GTK 3 apps' message dialogs ("Save changes?", Electron's message boxes) come up as Velocity OS alerts
+# (the shell draws them; VELOCITY_GTK_DIALOGS=0 in session.conf leaves them GTK's), and GTK's file
+# choosers go through the portal, as Files panels, where the app allows it
+GTK_DIALOGS_MODULE="$PREFIX/libexec/velocityos/libvelocity-gtk-dialogs.so"
+if [ "${VELOCITY_GTK_DIALOGS:-1}" != 0 ] && [ -f "$GTK_DIALOGS_MODULE" ]; then
+  export GTK_MODULES="${GTK_MODULES:+$GTK_MODULES:}$GTK_DIALOGS_MODULE"
+fi
+export GTK_USE_PORTAL=1
+echo "[velocityos-session] window style: GTK_THEME=${GTK_THEME:-} DCONF_PROFILE=${DCONF_PROFILE:-}"
+echo "[velocityos-session] compositor: $COMP"
+
+# ================================================================ velocity-compositor
+# Velocity OS's own compositor (wlroots): window open / close / minimize (genie) / zoom animations, real
+# blur behind the shell's glass, window frames with traffic lights for apps that let the
+# compositor draw them, and over the buttons of apps listed in window-rules (Electron apps that draw
+# their own titlebar). VELOCITYOS_COMPOSITOR=labwc in session.conf goes back to labwc.
+if [ "$COMP" = velocity ] && [ -x "$HERE/velocity-compositor" ]; then
+  SC="$RUN/compositor"
+  mkdir -p "$SC"
+  send="$HERE/velocity-shell --send"
+  cat > "$SC/keys" <<KEYS
+A-Tab switcher
+A-S-Tab switcher-back
+W-Tab mission-control
+A-F4 close
+W-w close
+W-q close
+W-m minimize
+W-h minimize
+W-Up maximize
+W-Down unmaximize
+W-Left snap-left
+W-Right snap-right
+W-S-Left display-left
+W-S-Right display-right
+W-S-Up display-up
+W-S-Down display-down
+C-W-S-Right display-next
+W-f fullscreen
+C-W-f fullscreen
+Super_L release exec $send launchpad
+F4 exec $send launchpad
+A-space exec $send spotlight
+F3 mission-control
+C-Up mission-control
+W-t exec $HERE/velocity-terminal
+W-e exec $HERE/velocity-files
+C-S-Escape exec tuxmanager
+A-W-Escape exec $HERE/velocity-forcequit
+Print screenshot screen
+W-S-3 screenshot screen
+C-W-S-3 screenshot screen
+W-S-4 screenshot area
+C-W-S-4 screenshot area
+W-S-5 screenshot
+XF86AudioRaiseVolume exec $send volume-up
+XF86AudioLowerVolume exec $send volume-down
+XF86AudioMute exec $send volume-mute
+XF86MonBrightnessUp exec $send brightness-up
+XF86MonBrightnessDown exec $send brightness-down
+KEYS
+  export XKB_DEFAULT_LAYOUT="$layouts"
+  [ -n "${variants//,/}" ] && export XKB_DEFAULT_VARIANT="$variants"
+  [ -n "$options" ] && export XKB_DEFAULT_OPTIONS="$options"
+  export VELOCITY_KEY_RATE="$rate" VELOCITY_KEY_DELAY="$delay" VELOCITY_TAP="$tap" VELOCITY_NATURAL_SCROLL="$natural"
+  echo "[velocityos-session] velocity-compositor, keys in $SC/keys"
+  # not exec: if it can't start (no GPU / DRM access, a crash at start), labwc takes over below
+  # instead of the login screen coming back
+  started=$SECONDS
+  # shellcheck disable=SC2086
+  "$HERE/velocity-compositor" --keys "$SC/keys" ${VELOCITYOS_COMPOSITOR_ARGS:-} \
+    -s "\"$HERE/velocity-displays\" apply; exec \"$HERE/velocityos-shell-loop\""
+  status=$?
+  if [ "$status" = 0 ] || [ $((SECONDS - started)) -ge 15 ] || ! command -v labwc >/dev/null; then
+    echo "[velocityos-session] velocity-compositor ended (status $status)"
+    exit "$status"
+  fi
+  echo "[velocityos-session] velocity-compositor failed at start (status $status); using labwc"
+  COMP=labwc
+  export VELOCITYOS_COMPOSITOR=labwc
+fi
+[ "$COMP" = velocity ] && COMP=labwc   # not installed: the usual session
+
+# ================================================================ labwc
+if [ "$COMP" = labwc ]; then
+  LAB="$RUN/labwc"
+  mkdir -p "$LAB"
+  send="$HERE/velocity-shell --send"
+  yn() { [ "$1" = true ] && echo yes || echo no; }
+  cat > "$LAB/rc.xml" <<XML
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <reuseOutputMode>yes</reuseOutputMode>
+  </core>
+  <placement><policy>cascade</policy></placement>
+  <theme>
+    <name>$LABWC_THEME</name>
+    <cornerRadius>10</cornerRadius>
+    <dropShadows>yes</dropShadows>
+    <titlebar><layout>close,iconify,max:</layout><showTitle>yes</showTitle></titlebar>
+    <font place="ActiveWindow"><name>sans</name><size>10</size><weight>bold</weight></font>
+    <font place="InactiveWindow"><name>sans</name><size>10</size><weight>bold</weight></font>
+  </theme>
+  <focus><followMouse>no</followMouse><raiseOnFocus>no</raiseOnFocus></focus>
+  <snapping><range inner="10" outer="10" /><topMaximize>yes</topMaximize></snapping>
+  <windowSwitcher preview="yes" outlines="yes"><osd show="yes" /></windowSwitcher>
+  <keyboard>
+    <repeatRate>$rate</repeatRate>
+    <repeatDelay>$delay</repeatDelay>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow"/></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="W-w"><action name="Close"/></keybind>
+    <keybind key="W-m"><action name="Iconify"/></keybind>
+    <keybind key="W-h"><action name="Iconify"/></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize"/></keybind>
+    <keybind key="W-Down"><action name="UnMaximize"/></keybind>
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left"/></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right"/></keybind>
+    <keybind key="W-f"><action name="ToggleFullscreen"/></keybind>
+    <keybind key="Super_L" onRelease="yes"><action name="Execute" command="$send launchpad"/></keybind>
+    <keybind key="F4"><action name="Execute" command="$send launchpad"/></keybind>
+    <keybind key="A-space"><action name="Execute" command="$send spotlight"/></keybind>
+    <keybind key="F3"><action name="Execute" command="$send mission-control"/></keybind>
+    <keybind key="C-Up"><action name="Execute" command="$send mission-control"/></keybind>
+    <keybind key="W-Tab"><action name="Execute" command="$send mission-control"/></keybind>
+    <keybind key="W-t"><action name="Execute" command="$HERE/velocity-terminal"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="$HERE/velocity-files"/></keybind>
+    <keybind key="C-S-Escape"><action name="Execute" command="tuxmanager"/></keybind>
+    <keybind key="A-W-Escape"><action name="Execute" command="$HERE/velocity-forcequit"/></keybind>
+    <keybind key="Print"><action name="Execute" command="$HERE/velocity-screenshot"/></keybind>
+    <keybind key="W-S-3"><action name="Execute" command="$HERE/velocity-screenshot"/></keybind>
+    <keybind key="W-S-4"><action name="Execute" command="$HERE/velocity-screenshot"/></keybind>
+    <keybind key="W-S-5"><action name="Execute" command="$HERE/velocity-screenshot"/></keybind>
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="$send volume-up"/></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute" command="$send volume-down"/></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute" command="$send volume-mute"/></keybind>
+    <keybind key="XF86MonBrightnessUp"><action name="Execute" command="$send brightness-up"/></keybind>
+    <keybind key="XF86MonBrightnessDown"><action name="Execute" command="$send brightness-down"/></keybind>
+  </keyboard>
+  <mouse>
+    <default />
+    <!-- the desktop is Velocity OS's: no labwc menus on it -->
+    <context name="Root">
+      <mousebind button="Left" action="Press"><action name="None"/></mousebind>
+      <mousebind button="Right" action="Press"><action name="None"/></mousebind>
+      <mousebind button="Middle" action="Press"><action name="None"/></mousebind>
+    </context>
+  </mouse>
+  <libinput>
+    <device category="touchpad">
+      <tap>$(yn "$tap")</tap>
+      <naturalScroll>$(yn "$natural")</naturalScroll>
+    </device>
+  </libinput>
+</labwc_config>
+XML
+  {
+    echo "XKB_DEFAULT_LAYOUT=$layouts"
+    [ -n "${variants//,/}" ] && echo "XKB_DEFAULT_VARIANT=$variants"
+    [ -n "$options" ] && echo "XKB_DEFAULT_OPTIONS=$options"
+    echo "XCURSOR_THEME=$cursor"
+    echo "XCURSOR_SIZE=$csize"
+    echo "XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"
+  } > "$LAB/environment"
+  echo "<openbox_menu></openbox_menu>" > "$LAB/menu.xml"
+  # labwc runs this once it is up: screens, then the shell (restarted if it crashes)
+  cat > "$LAB/autostart" <<AUTO
+"$HERE/velocity-displays" apply
+"$HERE/velocityos-shell-loop" &
+AUTO
+  echo "[velocityos-session] labwc config in $LAB"
+  # shellcheck disable=SC2086
+  exec labwc -C "$LAB" ${VELOCITYOS_LABWC_ARGS:-}
+fi
+
+# ================================================================ Weston
+SHELL_BIN="$HERE/velocityos-shell-start"
+{
+  echo "[core]"
+  echo "idle-time=900"
+  echo "require-input=false"
+  for lib in /usr/lib/*/libweston-*/xwayland.so /usr/lib/libweston-*/xwayland.so; do
+    [ -e "$lib" ] && { echo "xwayland=true"; break; }
+  done
+  echo
+  echo "[shell]"
+  echo "client=$SHELL_BIN ${VELOCITYOS_SHELL_ARGS:-}"
+  echo "panel-position=top"
+  echo "locking=false"
+  echo "animation=zoom"
+  echo "close-animation=fade"
+  echo "startup-animation=fade"
+  echo "focus-animation=none"
+  echo "cursor-theme=$cursor"
+  echo "cursor-size=$csize"
+  echo
+  echo "[input-method]"
+  echo "path="            # no on-screen keyboard (weston-keyboard)
+  echo
+  echo "[keyboard]"
+  echo "keymap_layout=$layouts"
+  [ -n "${variants//,/}" ] && echo "keymap_variant=$variants"
+  [ -n "$options" ] && echo "keymap_options=$options"
+  echo "repeat-rate=$rate"
+  echo "repeat-delay=$delay"
+  echo
+  echo "[libinput]"
+  echo "enable-tap=$tap"
+  echo "natural-scroll=$natural"
+  # displays: System Settings > Displays saves ~/.config/velocityos/displays.conf
+  # ("eDP-1 mode=1920x1200@60 modeline=... scale=1 transform=normal"); otherwise
+  # HiDPI by whole numbers, 2x from 2560 px wide (e.g. 2880x1800 -> 1440x900)
+  DCONF="${XDG_CONFIG_HOME:-$HOME/.config}/velocityos/displays.conf"
+  for d in /sys/class/drm/card*-*; do
+    [ -r "$d/status" ] && [ "$(cat "$d/status")" = connected ] || continue
+    name="${d##*/}"; name="${name#card*-}"
+    w="$(head -1 "$d/modes" 2>/dev/null | cut -dx -f1)"
+    mode=""; modeline=""; scale=""; transform=""
+    if [ -r "$DCONF" ]; then
+      line="$(grep -m1 "^$name " "$DCONF" || true)"
+      for kv in $line; do
+        case "$kv" in
+          mode=*) mode="${kv#mode=}" ;;
+          modeline=*) modeline="${kv#modeline=}"; modeline="${modeline//,/ }" ;;
+          scale=*) scale="${kv#scale=}" ;;
+          transform=*) transform="${kv#transform=}" ;;
+        esac
+      done
+    fi
+    case "$scale" in ''|*[!0-9]*) scale="" ;; esac
+    [ -z "$scale" ] && [ -n "${VELOCITYOS_SCALE:-}" ] && scale="$VELOCITYOS_SCALE"
+    if [ -z "$scale" ]; then scale=1; [ "${w:-0}" -ge 2560 ] && scale=2; fi
+    echo
+    echo "[output]"
+    echo "name=$name"
+    if [ -n "$modeline" ]; then echo "mode=$modeline"; elif [ -n "$mode" ]; then echo "mode=$mode"; fi
+    echo "scale=$scale"
+    [ -n "$transform" ] && echo "transform=$transform"
+  done
+} > "$INI"
+echo "[velocityos-session] weston.ini:"; sed 's/^/    /' "$INI"
+
+# shellcheck disable=SC2086
+exec weston --shell=desktop --config="$INI" --log="$RUN/weston.log" ${VELOCITYOS_WESTON_ARGS:-}

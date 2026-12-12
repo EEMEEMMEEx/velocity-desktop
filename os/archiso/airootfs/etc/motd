@@ -1,0 +1,7 @@
+Welcome to Velocity OS (Arch Linux based).
+
+  The desktop runs on tty1 (greetd); this console is for maintenance.
+  Live user: velocity, password: velocity (an administrator).
+  Install to a disk: velocityos-install  (archinstall, with the Velocity OS desktop added)
+  Wi-Fi: nmcli device wifi connect <name> password <password>
+

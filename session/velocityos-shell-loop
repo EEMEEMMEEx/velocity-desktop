@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# labwc / velocity-compositor session: keeps velocity-shell running. A crash restarts it; five quick
+# failures in a row end the session (back to the login screen) instead of
+# leaving you with an empty screen.
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+fails=0
+# once at login: a new account's Setup Assistant (the installer and /etc/skel leave setup-pending), or on
+# the live medium the installer, which opens by itself
+if [ -z "${VELOCITYOS_ENV_DONE:-}" ]; then
+  conf="${XDG_CONFIG_HOME:-$HOME/.config}/velocityos"
+  if [ -e "$conf/setup-pending" ] && [ -x "$HERE/velocity-setup" ]; then
+    (sleep 2; exec "$HERE/velocity-setup") &
+  elif [ -d /run/archiso/bootmnt ] && [ -x "$HERE/velocity-installer" ]; then
+    (sleep 3; exec "$HERE/velocity-installer") &
+  fi
+fi
+while :; do
+  start=$(date +%s)
+  "$HERE/velocityos-shell-start"
+  rc=$?
+  export VELOCITYOS_ENV_DONE=1   # environment and login items: once per session
+  unset VELOCITY_LOGIN_INTRO     # the fade-in from the login screen, too (not again after a crash)
+  if [ $(( $(date +%s) - start )) -lt 10 ]; then fails=$((fails + 1)); else fails=0; fi
+  echo "[velocityos-shell-loop] velocity-shell exited ($rc)"
+  if [ "$fails" -ge 5 ]; then
+    echo "[velocityos-shell-loop] velocity-shell keeps failing; ending the session"
+    if [ -n "${VELOCITY_COMPOSITOR_PID:-}" ]; then kill "$VELOCITY_COMPOSITOR_PID" 2>/dev/null; else labwc --exit 2>/dev/null; fi
+    exit 1
+  fi
+  sleep 1
+done

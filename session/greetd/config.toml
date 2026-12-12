@@ -1,0 +1,13 @@
+# greetd with Velocity OS's login screen: scripts/install.sh --greeter writes it to /etc/greetd/config.toml
+# (@PREFIX@ = the install prefix); then enable greetd.service instead of GDM / SDDM / LightDM.
+# The "greeter" account must exist (greetd's packages create it) and may use the GPU and input:
+# it is in the "video" and "input" groups, or logind gives the seat to its session (the usual case).
+
+[terminal]
+# the VT greetd and the sessions it starts run on
+vt = 1
+
+[default_session]
+# the login screen (velocity-compositor --greeter with velocity-greeter in it)
+command = "@PREFIX@/bin/velocityos-greeter"
+user = "greeter"

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The README's screenshots (screenshots/*.png): the desktop only (shell and apps), on a headless
+# velocity-compositor, so nothing appears on your screen. A scratch home and config: the default
+# wallpaper (data/wallpapers/resonance-glass.jpg, the project's own), generic folders, fake disks.
+# The Velocity OS installer and Setup Assistant (os/) are not in them.
+#   tools/headless/readme-shots.sh [out-dir] [name...]     (default: screenshots/, every picture)
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="$(cd "${1:-$ROOT/screenshots}" && pwd)"; shift || true
+ONLY=" ${*:-} "
+B="$ROOT/build"
+W=$(mktemp -d)
+mkdir -p "$W/home" "$W/config/velocityos" "$W/cache"
+for d in Desktop Documents Downloads Music Pictures Public Templates Videos Projects; do mkdir -p "$W/home/$d"; done
+printf 'Velocity Shell Desktop\n' > "$W/home/Documents/Notes.txt"
+cp "$ROOT/art/brand/velocity-os/png/app-tile/black/velocity-app-tile-512.png" "$W/home/Pictures/Velocity.png"
+cp "$ROOT/data/wallpapers/resonance-glass.jpg" "$W/home/Pictures/Resonance Glass.jpg"
+# nothing of this computer's: a neutral account and prompt, Velocity OS's logo, and only the project's own
+# apps (the data folders hold no other .desktop files; VELOCITY_XDG_STRICT leaves out flatpak and snap)
+printf '%s\n' "PS1='\[\e[1;34m\]\w\[\e[0m\] \$ '" 'cd ~; ls' > "$W/home/.bashrc"
+printf '. ~/.bashrc\n' > "$W/home/.bash_profile"   # Terminal starts a login shell
+mkdir -p "$W/share" "$W/data"
+for d in /usr/share/*; do [ "${d##*/}" = applications ] || ln -s "$d" "$W/share/${d##*/}"; done
+export HOME="$W/home" USER=velocity LOGNAME=velocity XDG_CONFIG_HOME="$W/config" XDG_CACHE_HOME="$W/cache"
+export XDG_DATA_HOME="$W/data" SHOT_DATA_DIRS="$W/share" VELOCITY_XDG_STRICT=1 GSETTINGS_BACKEND=memory
+export SIZE=1440x900 VELOCITY_DISTRO=velocityos VELOCITY_FAKE_DISKS=1 VELOCITY_FAKE_DRIVES=1 VELOCITY_NO_DISKS=1
+unset VELOCITY_GRAPHICS WLR_RENDERER VELOCITY_LANG VELOCITY_APPEARANCE
+SEND="$B/velocity-shell --send"
+
+# shot NAME "apps" "actions" [env...]: apps start in the scratch home; actions run before the picture
+shot() {
+  local name="$1" apps="$2" actions="$3"; shift 3
+  case "$ONLY" in "  ") ;; *" $name "*) ;; *) return ;; esac
+  env "$@" ACTIONS="$actions" dbus-run-session -- "$ROOT/tools/headless/comp-shot.sh" "$OUT/$name.png" \
+    "cd $HOME; $apps" 4 >/dev/null 2>&1
+  echo "screenshot: $OUT/$name.png"
+}
+# Files up and left, Terminal down and right: Files first (so Terminal opens on top), then Super+drag
+TWO="$B/velocity-files & sleep 2.5; $B/velocity-terminal & sleep 1; wait"
+ARRANGE='$VIN hold super move 720 360 down wait 80 move 800 420 wait 50 move 1035 588 wait 50 up release super; sleep 0.3; $VIN hold super move 700 300 down wait 80 move 640 260 wait 50 move 550 247 wait 50 up release super; sleep 0.3; $VIN move 1200 720 click; sleep 0.4'
+
+shot desktop         "$TWO" "$ARRANGE"
+shot desktop-dark    "$TWO" "$ARRANGE" VELOCITY_APPEARANCE=dark
+shot menu            "$TWO" "$ARRANGE; \$VIN move 500 480 click; sleep 0.5; \$VIN move ${VIEW_X:-194} 12 click; sleep 0.6"
+shot control-center  "$TWO" "$ARRANGE; \$VIN move ${CC_X:-1313} 12 click; sleep 0.8"
+shot notifications   "$TWO" "$ARRANGE; \$VIN move ${CLOCK_X:-1380} 12 click; sleep 0.8"
+shot launchpad       "sleep 1" "$SEND launchpad; sleep 1.2"
+shot spotlight       "$TWO" "$ARRANGE; $SEND spotlight; sleep 0.6; \$VIN key t key e key r key m; sleep 0.8"
+shot mission-control "$TWO" "$ARRANGE; $SEND mission-control; sleep 1.2"
+shot settings        "$B/velocity-settings dock & sleep 2; wait" "sleep 0.5"
+shot thai            "$B/velocity-settings accessibility & sleep 2; wait" "sleep 0.5" VELOCITY_LANG=th
+# Preview, then Calculator over it, dragged to the right
+shot apps            "$B/velocity-preview '$HOME/Pictures/Resonance Glass.jpg' & sleep 2.5; $B/velocity-calculator & sleep 1.5; wait" \
+                     '$VIN hold super move 720 450 down wait 80 move 900 470 wait 50 move 1180 500 wait 50 up release super; sleep 0.5'
+shot diskutil        "$B/velocity-diskutil & sleep 2; wait" "sleep 0.5"
+rm -rf "$W"

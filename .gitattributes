@@ -1,0 +1,14 @@
+# This is a Linux desktop project: every text file is checked out with LF.
+# Without this, a Windows checkout (core.autocrlf=true) gives shell scripts
+# CRLF shebangs ("bash\r"), which silently kills the session at login.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

@@ -1,0 +1,29 @@
+# wlroots 0.19 for velocity-compositor, which is written against it (Arch itself has moved on to 0.20).
+# Installs beside wlroots0.20: versioned headers, library and pkg-config name (wlroots-0.19).
+pkgname=wlroots0.19
+pkgver=0.19.3
+pkgrel=1
+pkgdesc='Modular Wayland compositor library (0.19 series, for velocity-compositor)'
+url='https://gitlab.freedesktop.org/wlroots/wlroots'
+arch=(x86_64)
+license=(MIT)
+depends=(glibc hwdata lcms2 libdisplay-info libdrm libglvnd libinput libliftoff libxcb libxkbcommon
+         opengl-driver pixman seatd systemd-libs vulkan-icd-loader wayland xcb-util-errors
+         xcb-util-renderutil xcb-util-wm)
+makedepends=(glslang meson ninja systemd vulkan-headers wayland-protocols xorg-xwayland)
+optdepends=('xorg-xwayland: X11 apps')
+provides=(libwlroots-0.19.so)
+source=("https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$pkgver/downloads/wlroots-$pkgver.tar.gz"{,.sig})
+sha256sums=('5d02693175e5afd9af5f10e3e4976d6e9249dc39a90eb17d23fa5f54b125ccc5'
+            'SKIP')
+validpgpkeys=('34FF9526CFEF0E97A340E2E40FDE7BE0E88F5E48')   # Simon Ser
+
+build() {
+  arch-meson "wlroots-$pkgver" build -Dexamples=false
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 "wlroots-$pkgver/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

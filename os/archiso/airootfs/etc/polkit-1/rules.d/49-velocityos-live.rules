@@ -1,0 +1,4 @@
+// live medium: administrators are not asked for their password (installed systems ask as usual)
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("wheel")) return polkit.Result.YES;
+});

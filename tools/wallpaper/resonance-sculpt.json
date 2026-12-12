@@ -1,0 +1,17 @@
+{
+  "task": "Correct the over-simplified geometry",
+  "reference": "Original Resonance Glass scene",
+  "restore_original_geometry": true,
+  "problem": "The previous refinement turned a complex 3D glass sculpture into flat parallel ribbons.",
+  "art_direction": {"concept": "Controlled chaos", "style": "Sculptural optical glass", "dimensionality": "Strong three-dimensional depth", "movement": "Organic and expressive", "complexity": "Moderate"},
+  "geometry": {
+    "preserve_original_sculptural_identity": true, "allow_projected_curve_crossings": true, "allow_loops": true, "allow_asymmetric_curvature": true,
+    "allow_gradual_twisting": true, "allow_multiple_flow_directions": true, "prevent_physical_mesh_intersections": true, "remove_only_visually_disruptive_curves": true,
+    "reduce_original_complexity_percent": 15, "vary_curve_width": true, "vary_curve_depth": true, "vary_curve_orientation": true,
+    "avoid_parallel_ribbons": true, "avoid_uniform_spacing": true, "avoid_flat_composition": true
+  },
+  "composition": {"primary_form": "Large twisting glass sculpture", "secondary_forms": "Organic orbiting glass ribbons", "negative_space_target": 0.20, "depth_layers": 3, "symmetry": false, "visual_balance": "Asymmetric", "preserve_original_camera_character": true},
+  "materials": {"preserve_original_blue_orange_palette": true, "restore_glass_volume": true, "preserve_internal_refraction": true, "reduce_metallic_appearance": true, "avoid_neon_edge_lines": true, "avoid_flat_reflective_strips": true},
+  "execution": {"use_original_scene_as_base": true, "do_not_rebuild_all_curves": true, "make_incremental_changes": true, "generate_three_preview_variations": true, "preserve_original_scene_backup": true},
+  "negative_prompt": ["Parallel lines", "Highway light trails", "Fiber optic cables", "Flat metallic ribbons", "Uniform sine waves", "Generic corporate wallpaper", "Excessive minimalism"]
+}

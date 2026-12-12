@@ -1,0 +1,83 @@
+# Velocity OS: th (preview). Glossary: docs/i18n.md
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: src/apps/preview/main.cpp
+msgid "Show in Files"
+msgstr "แสดงในตัวจัดการไฟล์"
+
+#: src/apps/preview/main.cpp
+msgid "Hide Sidebar"
+msgstr "ซ่อนแถบด้านข้าง"
+
+#: src/apps/preview/main.cpp
+msgid "Show Sidebar"
+msgstr "แสดงแถบด้านข้าง"
+
+#: src/apps/preview/main.cpp
+msgid "Zoom to Fit"
+msgstr "ซูมให้พอดี"
+
+#: src/apps/preview/main.cpp
+msgid "Previous"
+msgstr "ก่อนหน้า"
+
+# the menu
+#: src/apps/preview/main.cpp
+msgid "Tools"
+msgstr "เครื่องมือ"
+
+#: src/apps/preview/main.cpp
+msgid "Rotate Left"
+msgstr "หมุนไปทางซ้าย"
+
+#: src/apps/preview/main.cpp
+msgid "Rotate Right"
+msgstr "หมุนไปทางขวา"
+
+#: src/apps/preview/main.cpp
+msgid "Hide Inspector"
+msgstr "ซ่อนตัวตรวจสอบ"
+
+#: src/apps/preview/main.cpp
+msgid "Show Inspector"
+msgstr "แสดงตัวตรวจสอบ"
+
+#: src/apps/preview/main.cpp
+msgid "“%1” couldn't be opened."
+msgstr "ไม่สามารถเปิด “%1” ได้"
+
+#: src/apps/preview/main.cpp
+msgid "It may be damaged, or in a format Preview doesn't know."
+msgstr "ไฟล์อาจเสียหาย หรืออยู่ในรูปแบบที่ดูตัวอย่างไม่รู้จัก"
+
+#: src/apps/preview/main.cpp
+msgid "No Picture Open"
+msgstr "ไม่มีรูปภาพที่เปิดอยู่"
+
+#: src/apps/preview/main.cpp
+msgid "Drop pictures here to see them."
+msgstr "ลากรูปภาพมาวางที่นี่เพื่อดู"
+
+#: src/apps/preview/main.cpp
+msgid "Choose File > Open…, or drop pictures here."
+msgstr "เลือก ไฟล์ > เปิด… หรือลากรูปภาพมาวางที่นี่"
+
+#: src/apps/preview/main.cpp
+msgid "%1 × %2 pixels"
+msgstr "%1 × %2 พิกเซล"
+
+#: src/apps/preview/main.cpp
+msgid "Rotation:"
+msgstr "การหมุน:"
+
+# the view is turned, the file is not
+#: src/apps/preview/main.cpp
+msgid "%1° (not saved)"
+msgstr "%1° (ไม่ได้บันทึก)"
+
+# a file's kind when the system has no name for it
+#: src/apps/preview/pictures.cpp
+msgid "Picture"
+msgstr "รูปภาพ"
