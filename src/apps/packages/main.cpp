@@ -35,7 +35,7 @@ namespace {
 constexpr int kW = 600, kH = 480;
 constexpr float kTop = 44, kPad = 24, kFootH = 64, kHeadH = 96;
 const Color kGreen = Color::rgb(40, 180, 80), kOrange = Color::rgb(230, 130, 0), kRed = Color::rgb(255, 59, 48);
-const Color kAccentHot = Color::rgb(30, 120, 255), kRedHot = Color::rgb(255, 90, 80);
+const Color kRedHot = Color::rgb(255, 90, 80);
 
 const char* fake() {
     const char* f = getenv("VELOCITY_FAKE_APT");
@@ -937,7 +937,7 @@ void Packages::build(ui::Node& root, bool focused) {
         bool hot = hover() == b.hit && b.enabled;
         n.onPaint([this, &R, b, hot, focused](const Rect& f) {
             Color bg = !b.enabled ? fg(0.08f)
-                     : b.primary && focused ? (hot ? kAccentHot : kAccent)
+                     : b.primary && focused ? (hot ? accentHot() : kAccent)
                      : b.danger ? (hot ? kRedHot.alpha(0.2f) : fg(0.10f))
                                 : fg(hot ? 0.20f : 0.12f);
             R.rect(f, 8, bg);

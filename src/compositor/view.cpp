@@ -139,6 +139,7 @@ void View::updateForeign() {
     if (!ftl) return;
     wlr_foreign_toplevel_handle_v1_set_title(ftl, title().c_str());
     wlr_foreign_toplevel_handle_v1_set_app_id(ftl, appId().c_str());
+    s->captureRetitled(this);
 }
 
 void View::updateOutput() {
@@ -188,6 +189,7 @@ void View::onMap() {
     deco.raiseOver();
     sync();
     ftl = wlr_foreign_toplevel_handle_v1_create(s->ftlMgr);
+    s->captureMapped(this);
     updateForeign();
     updateOutput();
     if (lastOutput) wlr_foreign_toplevel_handle_v1_output_enter(ftl, lastOutput->out);
@@ -232,6 +234,7 @@ void View::onUnmap() {
     s->shotForget(this);
     s->fullBarForget(this);
     s->animClose(this);   // a snapshot before the tree goes
+    s->captureUnmapped(this);
     mapped = false;
     wlr_scene_node_set_enabled(&tree->node, false);
     if (s->grabView == this) {

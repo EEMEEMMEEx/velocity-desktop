@@ -413,6 +413,10 @@ struct Server {
     // org_kde_kwin_appmenu (appmenu.cpp): apps' dbusmenu addresses, for the shell
     std::string appmenuFile;
     void setupAppmenu();
+    void setupCapture();                     // screen sharing: screens drawn upright, windows (capture.cpp)
+    void captureMapped(View* v);             // a window to list for sharing (ext-foreign-toplevel-list)
+    void captureRetitled(View* v);
+    void captureUnmapped(View* v);           // its listing and any sharing of it end
     void runAction(const std::string& action, const std::string& arg);
     void processMotion(uint32_t timeMs);
     // ---- touch screens (input.cpp). Apps that bind wl_touch get the touches; the compositor's own

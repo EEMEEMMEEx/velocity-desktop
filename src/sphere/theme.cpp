@@ -90,6 +90,23 @@ GlassStyle liquidGlass() {
     return g;
 }
 
+Color accentHot() {
+    return Color{kAccent.r + (1 - kAccent.r) * 0.12f, kAccent.g + (1 - kAccent.g) * 0.12f, kAccent.b + (1 - kAccent.b) * 0.12f, kAccent.a};
+}
+
+// the controls' and the menus' accent: blue as it always was, any other a shade deeper for the menus' white text
+static void applyAccent() {
+    std::string a = sys::gsString("org.gnome.desktop.interface", "accent-color", "blue");
+    if (a.empty() || a == "blue") {
+        kAccent = Color{0.04f, 0.42f, 0.92f, 1};
+        kMenuAccent = Color::rgb(0, 100, 224);
+        return;
+    }
+    Color c = accentColor();
+    kAccent = c;
+    kMenuAccent = Color{c.r * 0.88f, c.g * 0.88f, c.b * 0.88f, 1};
+}
+
 Color accentColor() {
     static const std::pair<const char*, Color> cols[] = {
         {"blue", Color::rgb(10, 122, 255)}, {"purple", Color::rgb(175, 82, 222)}, {"pink", Color::rgb(255, 55, 95)},
@@ -126,6 +143,7 @@ gfx::GlassTuning glassTuningFor(int style, float opacity, bool accent, bool edge
 }
 
 void applyGlass(const Settings& s) {
+    applyAccent();
     gfx::setGlassTuning(glassTuningFor((int)s.num("glass.style"), s.num("glass.opacity"), s.flag("glass.accent"), s.flag("glass.edges")));
 }
 
@@ -270,22 +288,32 @@ void spinner(gfx::Renderer& r, const Rect& f, Color c, double t) {
     }
 }
 
-gfx::Texture Icons::themeIcon(gfx::Renderer& r, const std::string& file, float px) const {
-    if (file.empty()) return {};
+std::string Icons::themeIconFile(const std::string& file, float px) const {
+    if (file.empty() || symDir_.empty()) return "";
     // Velocity Shell Desktop's own app icons (data/appicons, next to the symbols, from art/icons/glass-desktop):
     // "-dark" in Dark Mode, "-small" (simplified) when drawn at 32 px or less
-    if (!symDir_.empty()) {
-        const std::string b = symDir_ + "/../appicons/" + file;
-        const bool small = px > 0 && px <= 32.f;
-        const bool dark = isDark();
-        for (const char* v : {small && dark ? "-small-dark" : nullptr, dark ? "-dark" : nullptr,
-                              small && !dark ? "-small" : nullptr, ""}) {
-            if (!v) continue;
-            std::string p = b + v + ".png";
-            if (access(p.c_str(), R_OK) == 0) return r.loadImage(p);
+    const bool small = px > 0 && px <= 32.f;
+    const bool dark = isDark();
+    std::string key = file + (small ? "|s" : "|") + (dark ? "d" : "");
+    if (auto it = themeFiles_.find(key); it != themeFiles_.end()) return it->second;   // (no file checks each frame)
+    std::string found;
+    const std::string b = symDir_ + "/../appicons/" + file;
+    for (const char* v : {small && dark ? "-small-dark" : nullptr, dark ? "-dark" : nullptr,
+                          small && !dark ? "-small" : nullptr, ""}) {
+        if (!v) continue;
+        std::string p = b + v + ".png";
+        if (access(p.c_str(), R_OK) == 0) {
+            found = p;
+            break;
         }
     }
-    return {};
+    themeFiles_[key] = found;
+    return found;
+}
+
+gfx::Texture Icons::themeIcon(gfx::Renderer& r, const std::string& file, float px) const {
+    std::string p = themeIconFile(file, px);
+    return p.empty() ? gfx::Texture{} : r.loadImage(p);
 }
 
 std::string Icons::findSymbols() {

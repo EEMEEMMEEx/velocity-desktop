@@ -155,7 +155,8 @@ if(WLROOTS_FOUND)
   # the server headers wlroots' own headers include
   foreach(p "xdg-shell|stable/xdg-shell/xdg-shell.xml" "cursor-shape-v1|staging/cursor-shape/cursor-shape-v1.xml"
             "tablet-v2|stable/tablet/tablet-v2.xml" "pointer-constraints-unstable-v1|unstable/pointer-constraints/pointer-constraints-unstable-v1.xml"
-            "wlr-layer-shell-unstable-v1|@/protocols/wlr-layer-shell-unstable-v1.xml")
+            "wlr-layer-shell-unstable-v1|@/protocols/wlr-layer-shell-unstable-v1.xml"
+            "ext-image-copy-capture-v1|staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml")
     string(REPLACE "|" ";" pp "${p}")
     list(GET pp 0 name)
     list(GET pp 1 xml)
@@ -175,6 +176,19 @@ if(WLROOTS_FOUND)
     COMMAND ${WAYLAND_SCANNER} private-code ${EBE_XML} ${SPROTO_DIR}/ext-background-effect-v1-protocol.c
     DEPENDS ${EBE_XML} VERBATIM)
   list(APPEND SPROTO_HDRS ${SPROTO_DIR}/ext-background-effect-v1-protocol.h ${SPROTO_DIR}/ext-background-effect-v1-protocol.c)
+  # screens for screen sharing, drawn upright (capture.cpp): the output source's manager
+  set(EICS_XML ${WAYLAND_PROTOCOLS_DIR}/staging/ext-image-capture-source/ext-image-capture-source-v1.xml)
+  add_custom_command(OUTPUT ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.h ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.c
+    COMMAND ${WAYLAND_SCANNER} server-header ${EICS_XML} ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.h
+    COMMAND ${WAYLAND_SCANNER} private-code ${EICS_XML} ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.c
+    DEPENDS ${EICS_XML} VERBATIM)
+  # (its toplevel source refers to ext-foreign-toplevel-list's handle)
+  set(EFTL_XML ${WAYLAND_PROTOCOLS_DIR}/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml)
+  add_custom_command(OUTPUT ${SPROTO_DIR}/ext-foreign-toplevel-list-v1-protocol.c
+    COMMAND ${WAYLAND_SCANNER} private-code ${EFTL_XML} ${SPROTO_DIR}/ext-foreign-toplevel-list-v1-protocol.c
+    DEPENDS ${EFTL_XML} VERBATIM)
+  list(APPEND SPROTO_HDRS ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.h ${SPROTO_DIR}/ext-image-capture-source-v1-protocol.c
+       ${SPROTO_DIR}/ext-foreign-toplevel-list-v1-protocol.c)
   # KDE's appmenu (vendored from plasma-wayland-protocols, LGPL-2.1+): which dbusmenu belongs to a
   # window; Chrome, Brave, Electron and Firefox on Wayland announce their menu bars with it
   set(KAM_XML ${CMAKE_SOURCE_DIR}/protocols/kde-appmenu.xml)
@@ -184,7 +198,7 @@ if(WLROOTS_FOUND)
     DEPENDS ${KAM_XML} VERBATIM)
   list(APPEND SPROTO_HDRS ${SPROTO_DIR}/kde-appmenu-protocol.h ${SPROTO_DIR}/kde-appmenu-protocol.c)
   add_executable(velocity-compositor src/compositor/main.cpp src/compositor/output.cpp src/compositor/view.cpp
-                 src/compositor/input.cpp src/compositor/deco.cpp src/compositor/blur.cpp src/compositor/anim.cpp src/compositor/appmenu.cpp src/compositor/overview.cpp src/compositor/screenshot.cpp src/compositor/gesture.cpp
+                 src/compositor/input.cpp src/compositor/deco.cpp src/compositor/blur.cpp src/compositor/anim.cpp src/compositor/appmenu.cpp src/compositor/overview.cpp src/compositor/screenshot.cpp src/compositor/gesture.cpp src/compositor/capture.cpp
                  src/sphere/i18n.cpp ${CATALOG_HDR} ${SPROTO_HDRS})
   target_include_directories(velocity-compositor PRIVATE ${SPROTO_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/generated)
   target_link_libraries(velocity-compositor PRIVATE PkgConfig::WLROOTS m)

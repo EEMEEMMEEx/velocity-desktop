@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <algorithm>
 #include <csignal>
 #include <cstring>
 #include <filesystem>
@@ -65,9 +66,10 @@ std::string selfExeDir() {
     return std::filesystem::read_symlink("/proc/self/exe", ec).parent_path().string();
 }
 
+// the screens' pictures: PREFIX<output name>.png (velocity-screenshot --each)
 std::string thumbPath() {
     const char* rt = getenv("XDG_RUNTIME_DIR");
-    return std::string(rt && *rt ? rt : "/tmp") + "/velocity-share-" + std::to_string(getpid()) + ".png";
+    return std::string(rt && *rt ? rt : "/tmp") + "/velocity-share-" + std::to_string(getpid()) + "-";
 }
 
 // xdg-desktop-portal-wlr's processes (ours): ending them ends every cast
@@ -85,6 +87,23 @@ std::vector<int> portalPids() {
         if (!ec2 && exe.filename() == "xdg-desktop-portal-wlr") out.push_back(atoi(n.c_str()));
     }
     return out;
+}
+
+// pw-dump's JSON: is a stream of xdg-desktop-portal-wlr's running (an app takes frames). Its node:
+// node.name "xdg-desktop-portal-wlr", media.name "xdpw-stream-…"; the state comes before the props
+bool portalStreamRunning(const std::string& dump) {
+    for (const char* key : {"\"media.name\": \"xdpw-stream-", "\"node.name\": \"xdg-desktop-portal-wlr\"",
+                            "\"node.name\": \"xdpw-stream-"}) {
+        const size_t len = strlen(key);
+        for (size_t at = dump.find(key); at != std::string::npos; at = dump.find(key, at + len)) {
+            size_t node = dump.rfind("PipeWire:Interface:Node", at);
+            if (node == std::string::npos) continue;
+            size_t st = dump.find("\"state\": \"", node);
+            if (st == std::string::npos || st > at) continue;
+            if (dump.compare(st + 10, 8, "running\"") == 0) return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -136,6 +155,25 @@ void Shell::pickScreen(Client& c, const std::vector<std::string>& lines) {
         c.conn->send({"pick-screen", "cancel"});
         return;
     }
+    // the screens as they stand on the desk, left to right (the portal lists them in its own order)
+    auto where = [this](const SharePicker::Source& s) {
+        for (auto& o : dpy_.outputs())
+            if (o.name == s.name) return std::make_pair(o.x, o.y);
+        return std::make_pair(1 << 30, 0);
+    };
+    std::stable_sort(share_.sources.begin(), share_.sources.end(), [&](const auto& a, const auto& b) {
+        if (a.window != b.window) return !a.window;
+        return !a.window && where(a) < where(b);
+    });
+    // two screens of the same model: their connectors tell them apart
+    std::vector<bool> same(share_.sources.size());
+    for (size_t i = 0; i < share_.sources.size(); i++)
+        for (size_t j = 0; j < share_.sources.size(); j++)
+            if (i != j && !share_.sources[i].window && !share_.sources[j].window &&
+                share_.sources[i].caption == share_.sources[j].caption)
+                same[i] = true;
+    for (size_t i = 0; i < share_.sources.size(); i++)
+        if (same[i]) share_.sources[i].caption += " (" + share_.sources[i].name + ")";
     // who asks: the portal doesn't say, but it is the app that was just clicked ("Share screen")
     if (Client* a = activeClient()) {
         share_.app = a->name.empty() ? a->appId : a->name;
@@ -146,20 +184,22 @@ void Shell::pickScreen(Client& c, const std::vector<std::string>& lines) {
         share_.icon = inf.icon;
     }
     if (share_.app.empty()) share_.app = tr("An app");
-    // a picture of the screens for the tiles, taken before the sheet covers them
+    // a picture of each screen for its tile, taken before the sheet covers them
     share_.thumb = thumbPath();
     auto done = std::make_shared<std::atomic<bool>>(false);
     shareThumbDone_ = done;
     std::string path = share_.thumb, exe = selfExeDir() + "/velocity-screenshot";
     for (auto& v : views_)
-        if (v.r) v.r->dropImage(path);
+        if (v.r)
+            for (auto& s : share_.sources)
+                if (!s.window) v.r->dropImage(path + s.name + ".png");
     std::thread([done, path, exe] {
         pid_t pid = fork();
         if (pid == 0) {
             int nul = open("/dev/null", O_WRONLY);
             if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
-            execl(exe.c_str(), exe.c_str(), path.c_str(), (char*)nullptr);
-            execlp("velocity-screenshot", "velocity-screenshot", path.c_str(), (char*)nullptr);
+            execl(exe.c_str(), exe.c_str(), "--each", path.c_str(), (char*)nullptr);
+            execlp("velocity-screenshot", "velocity-screenshot", "--each", path.c_str(), (char*)nullptr);
             _exit(127);
         }
         if (pid > 0)
@@ -223,9 +263,12 @@ void Shell::sharingState(const std::string& state) {
         sharing_.icon = sharePending_[1];
         // "Your screen" stays English: the menu bar's indicator compares it (and words it itself)
         sharing_.what = sharePending_[2].empty() ? "Your screen" : sharePending_[2];
-        sharing_.checked = now();
+        sharing_.checked = sharing_.since = now();
+        shareIdle_ = 0;
+        sharePaused_ = Sharing{};
     } else if (state == "stop") {
         sharing_ = Sharing{};
+        sharePaused_ = Sharing{};
         for (auto& p : sharePending_) p.clear();
         if (dockMenuFor_ == "status:share") dockMenuFor_.clear();
     }
@@ -257,9 +300,44 @@ std::string screenCastProblem() {
 }
 
 void Shell::checkSharing() {
-    if (!sharing_.active || now() - sharing_.checked < 2) return;
-    sharing_.checked = now();
-    if (portalPids().empty()) sharingState("stop");
+    if (shareProbe_ && shareProbe_->load() >= 0) {   // PipeWire answered
+        int running = shareProbe_->load();
+        shareProbe_.reset();
+        if (running == 1) {
+            shareIdle_ = 0;
+            if (!sharing_.active && sharePaused_.active) {   // the app shares again
+                sharing_ = sharePaused_;
+                sharing_.since = now();
+                sharePaused_ = Sharing{};
+                redrawAll();
+            }
+        } else if (running == 0 && sharing_.active && now() - sharing_.since > 5 && ++shareIdle_ >= 2) {
+            sharePaused_ = sharing_;   // the app stopped sharing (its session stays): no indicator
+            sharing_ = Sharing{};
+            if (dockMenuFor_ == "status:share") dockMenuFor_.clear();
+            redrawAll();
+        }
+    }
+    if (!sharing_.active && !sharePaused_.active) return;
+    if (now() - shareCheckAt_ < 2) return;   // every 2 s
+    shareCheckAt_ = now();
+    if (portalPids().empty()) {   // exec_after doesn't run when the portal dies
+        sharingState("stop");
+        return;
+    }
+    if (shareProbe_) return;
+    auto probe = std::make_shared<std::atomic<int>>(-1);
+    shareProbe_ = probe;
+    std::thread([probe] {
+        std::string dump;
+        if (FILE* f = popen("pw-dump 2>/dev/null", "r")) {
+            char buf[65536];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0) dump.append(buf, n);
+            pclose(f);
+        }
+        probe->store(dump.empty() ? 2 : portalStreamRunning(dump) ? 1 : 0);
+    }).detach();
 }
 
 } // namespace shell

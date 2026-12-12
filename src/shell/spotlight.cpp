@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <thread>
 #include <filesystem>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -242,27 +243,59 @@ void Shell::closeSpotlight() {
 }
 
 // The files Spotlight finds: names under the home folder, 5 levels deep at
-// most, hidden folders skipped, capped in count and time so opening stays instant.
+// most, hidden folders skipped, capped in count and time. Walked on a thread: Spotlight opens at
+// once and the files join the results when the walk is done (takeFileIndex).
 void Shell::indexFiles() {
-    spFiles_.clear();
+    if (spIndexDone_) return;   // a walk is under way
     spIndexed_ = now();
-    std::error_code ec;
-    auto t0 = std::chrono::steady_clock::now();
-    fs::recursive_directory_iterator it(sysinfo::homeDir(), fs::directory_options::skip_permission_denied, ec), end;
-    for (; !ec && it != end; it.increment(ec)) {
-        std::string name = it->path().filename().string();
-        if (name.empty() || name[0] == '.' || name == "snap" || name == "node_modules") {
-            if (it->is_directory(ec)) it.disable_recursion_pending();
-            continue;
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    auto out = std::make_shared<std::vector<std::string>>();
+    spIndexDone_ = done;
+    spIndexOut_ = out;
+    std::string home = sysinfo::homeDir();
+    std::thread([done, out, home] {
+        std::error_code ec;
+        auto t0 = std::chrono::steady_clock::now();
+        fs::recursive_directory_iterator it(home, fs::directory_options::skip_permission_denied, ec), end;
+        for (; !ec && it != end; it.increment(ec)) {
+            std::string name = it->path().filename().string();
+            if (name.empty() || name[0] == '.' || name == "snap" || name == "node_modules") {
+                if (it->is_directory(ec)) it.disable_recursion_pending();
+                continue;
+            }
+            if (it.depth() >= 4) it.disable_recursion_pending();
+            out->push_back(it->path().string());
+            if (out->size() >= 6000 || std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(400)) break;
         }
-        if (it.depth() >= 4) it.disable_recursion_pending();
-        spFiles_.push_back(it->path().string());
-        if (spFiles_.size() >= 6000 || std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(120)) break;
-    }
+        done->store(true);
+    }).detach();
+}
+
+void Shell::takeFileIndex() {
+    if (!spIndexDone_ || !spIndexDone_->load()) return;
+    spFiles_.swap(*spIndexOut_);
+    spIndexDone_.reset();
+    spIndexOut_.reset();
+    spFilesGen_++;
+    redrawAll();
 }
 
 // ------------------------------------------------------------------ results
 std::vector<Shell::SpResult> Shell::spotlightResults() const {
+    // what they depend on: the query, the mode, the file index, the apps, the clipboard
+    std::string key = spQuery_ + '\x1f' + std::to_string(spMode_) + '\x1f' + std::to_string(spFilesGen_) + '\x1f' +
+                      std::to_string(apps::all().size());
+    if (spMode_ == 3)
+        key += '\x1f' + std::to_string(clips_.items().size()) + '\x1f' +
+               (clips_.items().empty() ? std::string() : std::to_string(clips_.items().front().id)) + '\x1f' + spClip_;
+    if (key != spCacheKey_) {
+        spCache_ = computeSpotlightResults();
+        spCacheKey_ = key;
+    }
+    return spCache_;
+}
+
+std::vector<Shell::SpResult> Shell::computeSpotlightResults() const {
     std::vector<SpResult> out;
     std::string q = lower(spQuery_);
     while (!q.empty() && q.back() == ' ') q.pop_back();
@@ -476,6 +509,8 @@ void Shell::spotlightKey(const platform::InputEvent& e) {
 
 // ------------------------------------------------------------------ drawing
 void Shell::drawSpotlight() {
+    takeFileIndex();
+    if (spIndexDone_ && spOpen_) animating_ = true;   // the files are on their way: frames until they land
     float dt = frameDt_;
     bool open = spOpen_;
     auto res = open ? spotlightResults() : std::vector<SpResult>{};
@@ -657,10 +692,13 @@ void Shell::drawSpotlight() {
             if (panel) hits.push_back({"sp:row:" + std::to_string(i), row});
             Rect ic{row.x + 10, row.cy() - 14, 28, 28};
             if (r.kind == SpResult::App) {
-                drawPadIcon(ic, apps::all()[r.app]);
+                drawPadIcon(ic, apps::all()[r.app], true);
             } else if (r.kind == SpResult::Folder || r.kind == SpResult::File) {
-                gfx::Texture t = r.kind == SpResult::Folder ? themeIcon("folder default") : gfx::Texture{};
-                if (t) R().image(ic.inset(-2), t.id, 0);
+                gfx::Texture t;
+                if (r.kind == SpResult::Folder)
+                    if (std::string p = icons_.themeIconFile("folder default"); !p.empty())
+                        t = padPicture(p, (int)std::lround(32 * R().scale()) * 3 / 2, true);
+                if (t && t.w > 0) R().image(ic.inset(-2), t.id, 0);
                 else symbol(ic.inset(3), r.icon, r.kind == SpResult::Folder ? Color::rgb(100, 178, 255) : fg(0.75f), 105);
             } else {
                 // settings, actions, calculator, clipboard: a symbol on a tile

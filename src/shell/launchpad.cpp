@@ -124,7 +124,15 @@ std::vector<std::pair<std::string, std::vector<int>>> Shell::launchpadSections()
 }
 
 // ------------------------------------------------------------------ drawing
-void Shell::drawPadIcon(const Rect& f, const apps::App& a) {
+gfx::Texture Shell::padPicture(const std::string& path, int px, bool async) {
+    if (!async) return R().loadImage(path, px, px, true);
+    if (R().takeDecoded()) animating_ = true;   // (it arrives on a later frame)
+    gfx::Texture t = R().loadImageAsync(path, px, px, true);
+    if (!t && R().decoding()) animating_ = true;
+    return t;
+}
+
+void Shell::drawPadIcon(const Rect& f, const apps::App& a, bool async) {
     if (a.id == "sphere:mission-control") {   // drawn: the windows-overview glyph on a blue tile
         Rect tile = f.inset(f.w * 0.06f);
         float rad = tile.w * 0.225f;
@@ -134,11 +142,21 @@ void Shell::drawPadIcon(const Rect& f, const apps::App& a) {
         symbol(tile.inset(tile.w * 0.2f), "rectangle.3.group", Color::white(), 112);
         return;
     }
-    if (!a.themeFile.empty())
-        if (gfx::Texture t = themeIcon(a.themeFile)) {
-            R().image(f.inset(-f.w * 0.06f), t.id, 0);   // the tile: ~88 % of the cell
+    if (!a.themeFile.empty()) {
+        Rect tf = f.inset(-f.w * 0.06f);   // the tile: ~88 % of the cell
+        if (!async) {
+            if (gfx::Texture t = themeIcon(a.themeFile)) {
+                R().image(tf, t.id, 0);
+                return;
+            }
+        } else if (std::string p = icons_.themeIconFile(a.themeFile); !p.empty()) {
+            int want = (int)std::lround(tf.w * R().scale()), px = 16;
+            while (px < want && px < 1024) px = px % 3 == 0 ? px * 4 / 3 : px * 3 / 2;
+            if (gfx::Texture t = padPicture(p, px, true); t && t.w > 0) R().image(tf, t.id, 0);
+            else R().rect(f.inset(f.w * 0.06f), f.w * 0.2f, fg(0.10f));   // on its way
             return;
         }
+    }
     if (a.sphere)   // our own apps: their drawn tile
         if (const AppDesc* d = findApp(a.sphereAppId)) {
             appIcon(f, d->procIcon, "");   // the tile is 88 % of the box, as the theme icons
@@ -156,7 +174,9 @@ void Shell::drawPadIcon(const Rect& f, const apps::App& a) {
         // a few sizes only (Launchpad zooms in and out): see Shell::appIcon
         int want = (int)std::lround(in.w * R().scale()), px = 16;
         while (px < want && px < 1024) px = px % 3 == 0 ? px * 4 / 3 : px * 3 / 2;
-        if (gfx::Texture t = R().loadImage(a.iconPath, px, px, true)) {
+        gfx::Texture t = padPicture(a.iconPath, px, async);
+        if (async && !t && R().decoding()) return;   // on its way: the tile alone for now
+        if (t && t.w > 0) {
             float s = std::min(in.w / t.w, in.h / t.h);
             float w = t.w * s, h = t.h * s;
             R().image({in.cx() - w / 2, in.cy() - h / 2, w, h}, t.id, 0);

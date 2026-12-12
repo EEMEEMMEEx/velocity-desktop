@@ -18,7 +18,7 @@ namespace {
 
 constexpr int kW = 420, kH = 440;
 constexpr float kRowH = 30, kPad = 20, kTop = 44;
-const Color kRed = Color::rgb(255, 59, 48), kRedHot = Color::rgb(255, 90, 80), kAccentHot = Color::rgb(30, 120, 255);
+const Color kRed = Color::rgb(255, 59, 48), kRedHot = Color::rgb(255, 90, 80);
 
 class ForceQuit : public App {
 public:
@@ -249,7 +249,7 @@ void ForceQuit::build(ui::Node& root, bool focused) {
     if (can) b.hit("force");
     bool hot = hover() == "force";
     b.onPaint([this, &R, can, hot, focused, btn](const Rect& f) {
-        Color bg = !can ? fg(0.08f) : focused ? (hot ? kAccentHot : kAccent) : fg(0.16f);
+        Color bg = !can ? fg(0.08f) : focused ? (hot ? accentHot() : kAccent) : fg(0.16f);
         R.rect(f, 8, bg);
         float tw = ts().measure(Medium, 13, btn);
         ts().draw(R, Medium, 13, f.cx() - tw / 2, f.cy() - 8, btn,

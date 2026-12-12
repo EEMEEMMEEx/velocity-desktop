@@ -745,22 +745,45 @@ void Renderer::glassBlobs(const std::vector<Blob>& in, float k, const GlassStyle
     flush();
     if (seeThrough_) {
         for (auto& b : blobs) erase(b.r, b.radius);
-        // blur region: the union, sampled at pixel centres row by row (surface-local)
-        auto D = [&](float px, float py) {
-            float d = sdRound(px, py, blobs[0]);
-            for (size_t i = 1; i < blobs.size(); i++) d = sminf(d, sdRound(px, py, blobs[i]), k);
-            return d;
-        };
+        // blur region: the union, row by row (surface-local). Every frame while it animates, so cheap:
+        // per row only the shapes near it (a shape further than 1.5 k away can't change the union
+        // there), sampled every 4 px with each crossing found to the pixel by bisection.
         int ya = (int)std::floor(y0), yb = (int)std::ceil(y1), xa = (int)std::floor(x0), xb = (int)std::ceil(x1);
         std::vector<std::pair<int, int>> prev;
         std::vector<size_t> prevIdx;
+        std::vector<const Blob*> near;
         for (int y = ya; y < yb; y++) {
+            const float cy = y + 0.5f;
+            near.clear();
+            for (auto& b : blobs)
+                if (cy > b.r.y - 1.5f * k - 1 && cy < b.r.bottom() + 1.5f * k + 1) near.push_back(&b);
             std::vector<std::pair<int, int>> spans;
-            int run = -1;
-            for (int x = xa; x <= xb; x++) {
-                bool in = x < xb && D(x + 0.5f, y + 0.5f) < 0;
-                if (in && run < 0) run = x;
-                else if (!in && run >= 0) { spans.push_back({run, x}); run = -1; }
+            if (!near.empty()) {
+                auto in = [&](int x) {
+                    float d = sdRound(x + 0.5f, cy, *near[0]);
+                    for (size_t i = 1; i < near.size(); i++) d = sminf(d, sdRound(x + 0.5f, cy, *near[i]), k);
+                    return d < 0;
+                };
+                const int step = 4;
+                int run = -1, p = xa;
+                bool was = in(p);
+                if (was) run = p;
+                while (p < xb - 1) {
+                    int q = std::min(p + step, xb - 1);
+                    bool now = in(q);
+                    if (now != was) {   // the first pixel in (p, q] that is `now`
+                        int lo = p, hi = q;
+                        while (hi - lo > 1) {
+                            int mid = (lo + hi) / 2;
+                            (in(mid) == now ? hi : lo) = mid;
+                        }
+                        if (now) run = hi;
+                        else { spans.push_back({run, hi}); run = -1; }
+                        was = now;
+                    }
+                    p = q;
+                }
+                if (run >= 0) spans.push_back({run, xb});
             }
             std::vector<size_t> idx;
             for (auto& sp : spans) {

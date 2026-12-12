@@ -1063,13 +1063,16 @@ void Shell::drawSharePicker() {
                          trf("Choose what %1 can see. It sees everything shown there until you stop sharing.", app), textW);
     float headH = std::max(iconS, title.size() * 17.f + 4 + msg.size() * 15.f);
 
-    // the screen picture: one tile per screen (several screens: the picture is all of them side by side)
-    gfx::Texture shot;
-    if (share_.thumbReady && !share_.thumb.empty()) shot = r.loadImage(share_.thumb, 640, 400, true);
+    // one tile per screen, with that screen's picture
+    std::vector<gfx::Texture> shots(share_.sources.size());
+    float aspect = 0;
+    if (share_.thumbReady && !share_.thumb.empty())
+        for (int i : screens)
+            if ((shots[i] = r.loadImage(share_.thumb + share_.sources[i].name + ".png", 640, 400, true)))
+                aspect = std::max(aspect, (float)shots[i].h / std::max(1, shots[i].w));
+    if (aspect <= 0) aspect = 0.5625f;
     int cols = screens.size() <= 1 ? 1 : 2;
     float tileW = cols == 1 ? 300 : (AW - 2 * pad - 18) / 2;
-    float aspect = shot ? (float)shot.h / std::max(1, shot.w) : 0.625f;
-    if (screens.size() > 1 && shot) aspect = (float)shot.h / std::max(1.f, shot.w / (float)screens.size());
     float tileH = std::round(tileW * aspect);
     int rows = ((int)screens.size() + cols - 1) / cols;
     float screensH = screens.empty() ? 0 : 22 + rows * (tileH + 8 + 30);
@@ -1112,19 +1115,20 @@ void Shell::drawSharePicker() {
             const auto& src = share_.sources[i];
             Rect t{gx + (k % cols) * (tileW + 18), y + (k / cols) * (tileH + 38), tileW, tileH};
             bool sel = i == share_.sel, hov = hover_ == "share:src:" + std::to_string(i);
-            if (sel) r.rect(t.inset(-4), 12, accent);
-            else if (hov) r.rect(t.inset(-4), 12, fg(0.18f));
             r.rect(t, 8, Color::black(0.35f));
-            if (shot) {
-                if (screens.size() == 1) r.image(t, shot.id, 8);
-                else {   // no cropping in the renderer: the whole picture, contained
-                    float k2 = std::min(t.w / shot.w, t.h / shot.h);
-                    r.image({t.cx() - shot.w * k2 / 2, t.cy() - shot.h * k2 / 2, shot.w * k2, shot.h * k2}, shot.id, 0);
-                }
+            const gfx::Texture& shot = shots[i];
+            if (shot) {   // contained: a screen of another shape sits in the middle
+                float k2 = std::min(t.w / shot.w, t.h / shot.h);
+                Rect im{t.cx() - shot.w * k2 / 2, t.cy() - shot.h * k2 / 2, shot.w * k2, shot.h * k2};
+                r.image(im, shot.id, 6);
+            } else if (share_.thumbReady) {
+                symbol(Rect{t.cx() - 22, t.cy() - 18, 44, 36}, "display", fg(0.45f), 0);
             } else {
                 symbol(Rect{t.cx() - 22, t.cy() - 18, 44, 36}, "display", fg(0.45f), 0);
                 animating_ = true;   // the picture is on its way
             }
+            if (sel) r.rectBorder(t.inset(-4), 12, Color::black(0), 3, accent);   // a ring: the picture stays as it is
+            else if (hov) r.rectBorder(t.inset(-4), 12, Color::black(0), 3, fg(0.25f));
             Rect cap{t.x - 10, t.bottom() + 8, t.w + 20, 22};
             const std::string& caption = tr(src.caption);   // a screen: "Built-in Display" (screenshare.cpp)
             float cw = std::min(cap.w, ts_.measure(Medium, 12, caption) + 18);

@@ -4524,7 +4524,8 @@ void SystemSettings::click(const std::string& part, bool) {
         S::gsSetString(IFACE, "color-scheme", part.substr(7));
     } else if (part.rfind("accent:", 0) == 0) {
         S::gsSetString(IFACE, "accent-color", part.substr(7));
-        if (settings().flag("glass.accent")) saveSettings();   // glass that leans to the accent: everyone again
+        saveSettings();           // the shell and the other apps take the accent again
+        applyGlass(settings());   // this window too, now
     } else if (part.rfind("glass:", 0) == 0) {   // Appearance: the glass's style
         settings().set("glass.style", (float)atoi(part.c_str() + 6));
         saveSettings();

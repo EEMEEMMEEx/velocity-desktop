@@ -143,6 +143,7 @@ struct Sharing {
     bool active = false;
     std::string app, icon, what;     // "Google Chrome", its icon, "Built-in Display"
     float checked = 0;
+    float since = 0;                 // when it started (its stream takes a moment to run)
 };
 
 struct DockAnim {
@@ -228,7 +229,11 @@ private:
     // "150%" in red while the volume is past 100% ("" otherwise)
     std::string overVolumeText() const;
     void drawLaunchpad();
-    void drawPadIcon(const Rect& f, const sphere::apps::App& a);
+    // async: pictures not decoded yet are decoded on a thread, a plain tile meanwhile (Spotlight's
+    // rows: a frame never waits for a file); Launchpad has them all at once
+    void drawPadIcon(const Rect& f, const sphere::apps::App& a, bool async = false);
+    // the icon picture at about px pixels: right now, or (async) once it is decoded
+    gfx::Texture padPicture(const std::string& path, int px, bool async);
     float menuWidth(const std::vector<MenuEntry>& entries, float minW);
     void drawPopupMenu(const std::vector<MenuEntry>& entries, float x, float y, const std::string& prefix, float minW);
     void symbol(const Rect& box, const std::string& name, Color c, int fallback) { icons_.symbol(R(), box, name, c, fallback); }
@@ -348,6 +353,13 @@ private:
     sphere::motion::Tween askTw_;
     Sharing sharing_;
     std::string sharePending_[3];                          // app, icon, what: picked, not started yet
+    // is the portal's stream still running (PipeWire, pw-dump on a thread): 1 yes, 0 no, 2 can't tell,
+    // -1 still asking. An app that stops sharing without ending its session (Discord) leaves the
+    // stream idle: the indicator goes, and comes back if the stream runs again
+    std::shared_ptr<std::atomic<int>> shareProbe_;
+    int shareIdle_ = 0;
+    float shareCheckAt_ = 0;
+    Sharing sharePaused_;
     float shareAppear_ = 0;
     sphere::motion::Tween shareTw_;
     std::shared_ptr<std::atomic<bool>> shareThumbDone_;
@@ -427,6 +439,15 @@ private:
     std::map<int, float> spRowTop_;
     std::vector<std::string> spFiles_;
     std::vector<SpResult> spShown_;
+    // the file index is built on a thread (a cold disk took the first frames); it lands in spFiles_
+    std::shared_ptr<std::atomic<bool>> spIndexDone_;
+    std::shared_ptr<std::vector<std::string>> spIndexOut_;
+    int spFilesGen_ = 0;
+    void takeFileIndex();
+    // the results for the query as it is (drawn every frame, worked out when something changed)
+    mutable std::string spCacheKey_;
+    mutable std::vector<SpResult> spCache_;
+    std::vector<SpResult> computeSpotlightResults() const;
 
     // launchpad (launchpad.cpp)
     void launchApp(const sphere::apps::App& a);

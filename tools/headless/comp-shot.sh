@@ -2,7 +2,7 @@
 # Headless test of velocity-compositor: the compositor + velocity-shell + an app, then a screenshot.
 # Nothing appears on your screen. Run inside a private session bus:
 #   dbus-run-session -- tools/headless/comp-shot.sh OUT.png "app command" [seconds]
-# Env: SHOT_DATA_DIRS (in place of /usr/local/share:/usr/share), NOSHELL=1, COMP_ARGS="-v", SHELL_ENV="VAR=x ...", SHELL_ARGS="--blur 1.5", SHELL_SCRIPT="...", KEEPLOG=file, SIZE=1440x900, SCALE=1,
+# Env: SHOT_DATA_DIRS (in place of /usr/local/share:/usr/share), NOSHELL=1, COMP_ARGS="-v", SHELL_ENV="VAR=x ...", SHELL_ARGS="--blur 1.5", SHELL_SCRIPT="...", KEEPLOG=file, SIZE=1440x900, SCALE=1, OUTPUTS=2,
 #      ACTIONS="cmd; cmd" (run before the shot; e.g. $VIN move 300 200 click: velocity-vinput for the screen)
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -27,7 +27,7 @@ W-Up maximize
 W-S-4 screenshot area
 W-S-5 screenshot
 KEYS
-WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 VELOCITY_SCALE="${SCALE:-1}" VELOCITY_HEADLESS_SIZE="${SIZE:-}" \
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS="${OUTPUTS:-1}" VELOCITY_SCALE="${SCALE:-1}" VELOCITY_HEADLESS_SIZE="${SIZE:-}" \
   "$ROOT/build/velocity-compositor" ${COMP_ARGS:-} --keys "$T/keys" -s "echo \"\$WAYLAND_DISPLAY \$DISPLAY\" > $T/env" > "$T/comp.log" 2>&1 &
 CP=$!
 for i in $(seq 1 50); do [ -s "$T/env" ] && break; sleep 0.1; done

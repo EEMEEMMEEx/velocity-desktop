@@ -117,6 +117,7 @@ int main(int argc, char** argv) {
     }
     wlr_screencopy_manager_v1_create(s->dpy);
     wlr_export_dmabuf_manager_v1_create(s->dpy);
+    s->setupCapture();
 
     s->scene = wlr_scene_create();
     s->layout = wlr_output_layout_create(s->dpy);

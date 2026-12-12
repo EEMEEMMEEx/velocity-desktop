@@ -3,6 +3,7 @@
 //
 //   velocity-screenshot              ~/Pictures/Screenshots/Screenshot <date> at <time>.png
 //   velocity-screenshot FILE.png
+//   velocity-screenshot --each PREFIX   one picture per screen: PREFIX<output name>.png ("eDP-1")
 // Prints the file written. Several outputs: side by side in one picture.
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 
@@ -28,6 +29,11 @@ namespace {
 
 struct Shot {
     wl_output* output = nullptr;
+    std::string name;   // "eDP-1" (wl_output 4)
+    int transform = 0;  // the screen's turn (Displays: rotate-180...): its buffer is drawn turned
+    // the picture as you see the screen
+    uint32_t uw() const { return transform & 1 ? h : w; }
+    uint32_t uh() const { return transform & 1 ? w : h; }
     zwlr_screencopy_frame_v1* frame = nullptr;
     uint32_t format = 0, w = 0, h = 0, stride = 0;
     bool yInvert = false, ready = false, failed = false, bufferDone = false;
@@ -40,13 +46,30 @@ wl_shm* gShm = nullptr;
 zwlr_screencopy_manager_v1* gMgr = nullptr;
 std::vector<Shot> gShots;
 
+// wl_output: only its name matters here
+void o_geometry(void*, wl_output* o, int32_t, int32_t, int32_t, int32_t, int32_t, const char*, const char*, int32_t t) {
+    for (auto& s : gShots)
+        if (s.output == o) s.transform = t;
+}
+void o_mode(void*, wl_output*, uint32_t, int32_t, int32_t, int32_t) {}
+void o_done(void*, wl_output*) {}
+void o_scale(void*, wl_output*, int32_t) {}
+void o_name(void* d, wl_output* o, const char* name) {
+    for (auto& s : gShots)
+        if (s.output == o) s.name = name ? name : "";
+    (void)d;
+}
+void o_description(void*, wl_output*, const char*) {}
+const wl_output_listener kOutput = {o_geometry, o_mode, o_done, o_scale, o_name, o_description};
+
 void reg_global(void*, wl_registry* r, uint32_t name, const char* iface, uint32_t ver) {
     if (!strcmp(iface, wl_shm_interface.name)) gShm = (wl_shm*)wl_registry_bind(r, name, &wl_shm_interface, 1);
     else if (!strcmp(iface, zwlr_screencopy_manager_v1_interface.name))
         gMgr = (zwlr_screencopy_manager_v1*)wl_registry_bind(r, name, &zwlr_screencopy_manager_v1_interface, std::min(ver, 3u));
     else if (!strcmp(iface, wl_output_interface.name)) {
         Shot s;
-        s.output = (wl_output*)wl_registry_bind(r, name, &wl_output_interface, 1);
+        s.output = (wl_output*)wl_registry_bind(r, name, &wl_output_interface, std::min(ver, 4u));
+        wl_output_add_listener(s.output, &kOutput, nullptr);   // (name: version 4)
         gShots.push_back(s);
     }
 }
@@ -82,8 +105,21 @@ bool makeBuffer(Shot& s) {
     return true;
 }
 
-// one pixel of the captured buffer as RGBA
-inline void pixel(const Shot& s, uint32_t x, uint32_t y, unsigned char* out) {
+// one pixel of the picture as you see the screen (x, y in uw() x uh()), as RGBA
+inline void pixel(const Shot& s, uint32_t ux, uint32_t uy, unsigned char* out) {
+    // where it is in the buffer, drawn turned by the screen's transform (wl_output_transform)
+    const uint32_t W = s.w, H = s.h;
+    uint32_t x = ux, y = uy;
+    switch (s.transform) {
+    case WL_OUTPUT_TRANSFORM_90: x = uy, y = H - 1 - ux; break;
+    case WL_OUTPUT_TRANSFORM_180: x = W - 1 - ux, y = H - 1 - uy; break;
+    case WL_OUTPUT_TRANSFORM_270: x = W - 1 - uy, y = ux; break;
+    case WL_OUTPUT_TRANSFORM_FLIPPED: x = W - 1 - ux; break;
+    case WL_OUTPUT_TRANSFORM_FLIPPED_90: x = W - 1 - uy, y = H - 1 - ux; break;
+    case WL_OUTPUT_TRANSFORM_FLIPPED_180: y = H - 1 - uy; break;
+    case WL_OUTPUT_TRANSFORM_FLIPPED_270: x = uy, y = ux; break;
+    default: break;
+    }
     uint32_t row = s.yInvert ? s.h - 1 - y : y;
     // 24-bit buffers: some GL drivers (NVIDIA) read back fastest as RGB, and wlroots offers that
     bool packed = s.format == WL_SHM_FORMAT_RGB888 || s.format == WL_SHM_FORMAT_BGR888;
@@ -105,8 +141,8 @@ inline void pixel(const Shot& s, uint32_t x, uint32_t y, unsigned char* out) {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wclobbered"
 bool writePng(const std::string& path, const std::vector<Shot>& shots) {
-    const uint32_t W = [&] { uint32_t w = 0; for (auto& s : shots) w += s.w; return w; }();
-    const uint32_t H = [&] { uint32_t h = 0; for (auto& s : shots) h = std::max(h, s.h); return h; }();
+    const uint32_t W = [&] { uint32_t w = 0; for (auto& s : shots) w += s.uw(); return w; }();
+    const uint32_t H = [&] { uint32_t h = 0; for (auto& s : shots) h = std::max(h, s.uh()); return h; }();
     FILE* f = fopen((path + ".part").c_str(), "wb");
     if (!f) return false;
     png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
@@ -125,9 +161,9 @@ bool writePng(const std::string& path, const std::vector<Shot>& shots) {
         std::fill(row.begin(), row.end(), 0);
         uint32_t x0 = 0;
         for (auto& s : shots) {
-            if (y < s.h)
-                for (uint32_t x = 0; x < s.w; x++) pixel(s, x, y, &row[(x0 + x) * 4]);
-            x0 += s.w;
+            if (y < s.uh())
+                for (uint32_t x = 0; x < s.uw(); x++) pixel(s, x, y, &row[(x0 + x) * 4]);
+            x0 += s.uw();
         }
         png_write_row(png, row.data());
     }
@@ -190,12 +226,14 @@ void tellShell(const std::string& path) {
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string path = argc > 1 ? argv[1] : defaultPath();
+    std::string each = argc > 2 && !strcmp(argv[1], "--each") ? argv[2] : "";
+    std::string path = !each.empty() ? "" : argc > 1 ? argv[1] : defaultPath();
     wl_display* dpy = wl_display_connect(nullptr);
     if (!dpy) { fprintf(stderr, "velocity-screenshot: no Wayland display\n"); return 1; }
     wl_registry* reg = wl_display_get_registry(dpy);
     wl_registry_add_listener(reg, &kReg, nullptr);
     wl_display_roundtrip(dpy);
+    wl_display_roundtrip(dpy);   // the outputs' names
     if (!gMgr || !gShm || gShots.empty()) {
         fprintf(stderr, "velocity-screenshot: the compositor has no wlr-screencopy\n");
         return 1;
@@ -216,6 +254,14 @@ int main(int argc, char** argv) {
         while (!s.ready && !s.failed && wl_display_dispatch(dpy) >= 0) {}
     for (auto& s : gShots)
         if (s.failed) { fprintf(stderr, "velocity-screenshot: capture failed\n"); return 1; }
+    if (!each.empty()) {
+        for (size_t i = 0; i < gShots.size(); i++) {
+            std::string p = each + (gShots[i].name.empty() ? std::to_string(i) : gShots[i].name) + ".png";
+            if (!writePng(p, {gShots[i]})) { fprintf(stderr, "velocity-screenshot: cannot write %s\n", p.c_str()); return 1; }
+            printf("%s\n", p.c_str());
+        }
+        return 0;
+    }
     if (!writePng(path, gShots)) { fprintf(stderr, "velocity-screenshot: cannot write %s\n", path.c_str()); return 1; }
     printf("%s\n", path.c_str());
     if (argc <= 1) tellShell(path);   // a file named on the command line (scripts, tests): quietly

@@ -2,6 +2,7 @@
 // Velocity OS look: dark palette, glass materials, metrics and the
 // small painters shared by the shell and the apps; icon-theme lookup.
 #include "gfx/renderer.h"
+#include <map>
 #include <string>
 
 namespace sphere {
@@ -13,8 +14,9 @@ class Settings;
 // ("prefer-dark" = dark, anything else light, as Control Center's Dark Mode
 // switch writes it); VELOCITY_APPEARANCE=light|dark overrides it. The colours
 // below are set by setDark() (App does it at start and when the setting changes).
-constexpr Color kAccent = Color{0.04f, 0.42f, 0.92f, 1};    // controls, selection
-constexpr Color kMenuAccent = Color::rgb(0, 100, 224);       // menu highlight
+// kAccent and kMenuAccent follow the accent colour chosen in Appearance (applyGlass sets them)
+inline Color kAccent = Color{0.04f, 0.42f, 0.92f, 1};       // controls, selection
+inline Color kMenuAccent = Color::rgb(0, 100, 224);          // menu highlight
 inline Color kInk = Color{0.96f, 0.96f, 0.97f, 1};            // text
 inline Color kInk2 = Color::white(0.50f);                     // secondary text
 inline Color kLine = Color::white(0.10f);                     // separators
@@ -58,13 +60,15 @@ gfx::GlassStyle controlGlass(bool hot = false);
 //   glass.edges      edge light on glass
 enum GlassLook { GlassClear, GlassStandard, GlassRealistic, GlassFrosted };
 gfx::GlassTuning glassTuningFor(int style, float opacity, bool accent, bool edges);
-// reads the settings and sets the renderer's glass (gfx::setGlassTuning); the App and the shell call it
-// at start and when the settings change
+// reads the settings and sets the renderer's glass (gfx::setGlassTuning) and the accent colours
+// (kAccent, kMenuAccent); the App and the shell call it at start and when the settings change
 void applyGlass(const Settings& s);
 // what the compositor's backdrop blur (behind windows' sidebars, menus) is scaled by for this glass
 float glassBlurScale(const Settings& s);
 // the accent colour (org.gnome.desktop.interface accent-color; blue when unset)
 Color accentColor();
+// a control in the accent colour under the pointer: a little lighter
+Color accentHot();
 
 // ---- painters
 // thin dark outline + inner light hairline used by popovers
@@ -109,6 +113,8 @@ public:
 
     // px: the size it will be drawn at, if known (picks the simplified "-small" variant of our own icons)
     gfx::Texture themeIcon(gfx::Renderer& r, const std::string& file, float px = 0) const;
+    // the file themeIcon would load ("" when there is none; looked up once per variant)
+    std::string themeIconFile(const std::string& file, float px = 0) const;
     // Monochrome symbol fitted into box: Velocity OS Symbols <name>.svg, else procedural glyph `fallback`.
     void symbol(gfx::Renderer& r, const Rect& box, const std::string& name, Color c, int fallback) const;
     // the same for a box whose size changes every frame (the Dock's magnification): decoded at a few
@@ -119,6 +125,7 @@ public:
 
 private:
     std::string symDir_;
+    mutable std::map<std::string, std::string> themeFiles_;   // themeIconFile's answers
 };
 
 } // namespace sphere
