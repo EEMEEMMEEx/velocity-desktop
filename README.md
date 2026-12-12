@@ -24,7 +24,7 @@
 > - Some pieces are missing (see [What isn't done yet](#what-isnt-done-yet)).
 > - Run it on a machine you can recover. Keep a second desktop session installed.
 >
-> Bug reports and pull requests are welcome.
+> Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ![The desktop: Files and Terminal on the default wallpaper](screenshots/desktop.png)
 
@@ -40,6 +40,7 @@
 - [Velocity OS](#velocity-os)
 - [Development](#development)
 - [Source layout](#source-layout)
+- [Contributing](#contributing)
 - [License](#license)
 
 ## What it is
@@ -409,6 +410,11 @@ scripts/          build, run and install scripts
 os/               the Velocity OS ISO: build.sh, PKGBUILDs, archiso profile
 docs/             design notes
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): building, code and translation rules, testing safely with
+the fake backends, and how to send a pull request.
 
 ## License
 
