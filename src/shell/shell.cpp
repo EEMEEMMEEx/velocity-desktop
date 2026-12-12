@@ -1111,10 +1111,23 @@ void Shell::drawMenuBar() {
         b.onPaint([this, bopen, openBg, pill](const Rect& f) { if (bopen) R().rect(pill(f), 6, openBg); });
         if (sys::gsBool("org.gnome.desktop.interface", "show-battery-percentage", true))
             b.add(label(std::to_string(bat) + "%", Regular, 12, ink));
+        // the charge in a colour of its own: green while charging, red when low (from the first warning,
+        // 20 %), yellow in Low Power Mode; the dim body and the terminal stay in the bar's ink. Deeper
+        // shades over a bright wallpaper (dark ink), the bright ones over a dark one.
+        Color charge = ink;
+        bool tinted = true;
+        if (chg) charge = dark ? Color::rgb(36, 160, 66) : Color::rgb(48, 209, 88);
+        else if (bat <= 20) charge = dark ? Color::rgb(230, 45, 35) : Color::rgb(255, 69, 58);
+        else if (sys::power().profile == "power-saver") charge = dark ? Color::rgb(214, 160, 0) : Color::rgb(255, 214, 10);
+        else tinted = false;
+        // (the empty battery's charge is its rounded end, so a low one still shows some red)
+        std::string level = chg ? "battery.100percent.bolt.level" : std::string("battery.") + lv + "percent.level";
         ui::Node& ic = L.box().size(27, 13);
-        ic.onPaint([this, sym, ink, dark](const Rect& f) {
+        ic.onPaint([this, sym, level, ink, charge, tinted, dark](const Rect& f) {
             softShadow(dark, [&](float dx, float dy, Color sc) { symbol(f.offset(dx, dy), sym, sc, 102); });
-            symbol(f, sym, ink, 102);
+            if (!tinted) return symbol(f, sym, ink, 102);
+            symbol(f, "battery.0percent", ink, 102);   // the body and terminal, dim
+            symbol(f, level, charge, -1);
         });
         b.add(ic);
         root.add(b);
@@ -3524,9 +3537,11 @@ bool Shell::readBattery() {
     batReadAt_ = now();
     int p = sysinfo::batteryPercent();
     bool c = p >= 0 && sysinfo::batteryCharging();
-    if (p == batPct_ && c == batChg_) return false;
+    bool s = sys::power().profile == "power-saver";   // Low Power Mode turned on or off elsewhere: the charge's colour
+    if (p == batPct_ && c == batChg_ && s == batSaver_) return false;
     batPct_ = p;
     batChg_ = c;
+    batSaver_ = s;
     return true;
 }
 

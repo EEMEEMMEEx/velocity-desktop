@@ -104,6 +104,17 @@ FAMILIES = [
       "battery.100percent", "battery.100percent.bolt"], None),
 ]
 
+# The battery's charge alone, for tinting it apart from the dim body (the menu bar draws the charge
+# yellow in Low Power Mode, red when low, green when charging, over the plain battery.0percent):
+# the level's solid parts without the 30 % body and the terminal, in the battery family's crop.
+# The empty battery has no charge to show, so its level is the body's rounded left end.
+LEVELS = {
+    "battery.0percent.level": "battery.0percent", "battery.25percent.level": "battery.25percent",
+    "battery.50percent.level": "battery.50percent", "battery.75percent.level": "battery.75percent",
+    "battery.100percent.level": "battery.100percent", "battery.100percent.bolt.level": "battery.100percent.bolt",
+}
+EMPTY_LEVEL = '<path d="M5.5 7A3 3 0 0 0 2.5 10V14A3 3 0 0 0 5.5 17Z" fill="white" stroke="none"/>'
+
 RES = 20          # px per unit when measuring
 ALPHA_MIN = 10    # what counts as drawn (the set's dimmed parts are 30 %)
 
@@ -161,6 +172,17 @@ def convert(ours, b):
     return new.replace("currentColor", "white") + note + body
 
 
+def level(ours, b):
+    """LEVELS[ours]'s symbol with only its charge (see LEVELS)."""
+    base = LEVELS[ours]
+    s = convert(base, b).replace(f"Symbols: {base},", f"Symbols: {ours}, the charge of")
+    s = re.sub(r'<rect [^>]*opacity="\.3"[^>]*/>', "", s)        # the dim body and terminal
+    s = re.sub(r'<rect x="20\.6"[^>]*/>', "", s)                  # a full battery's terminal
+    if "<path" not in s and 'width="17"' not in s:
+        s = s.replace("</g>", EMPTY_LEVEL + "</g>")
+    return s
+
+
 def sheet(out):
     """Old (data/symbols as committed) beside new, 48 px each, in MAP's order."""
     import subprocess
@@ -198,7 +220,10 @@ def main():
     for ours in MAP:
         with open(os.path.join(OUT, ours + ".svg"), "w", encoding="utf-8") as f:
             f.write(convert(ours, box[ours]))
-    print(f"{len(MAP)} symbols from system-mono v3 in {OUT}")
+    for ours, base in LEVELS.items():
+        with open(os.path.join(OUT, ours + ".svg"), "w", encoding="utf-8") as f:
+            f.write(level(ours, box[base]))
+    print(f"{len(MAP)} symbols from system-mono v3 and {len(LEVELS)} battery levels in {OUT}")
 
 
 if __name__ == "__main__":

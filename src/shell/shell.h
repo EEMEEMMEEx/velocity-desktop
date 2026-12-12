@@ -482,6 +482,7 @@ private:
     // every few seconds for the level; not on every frame (each read can ask the embedded controller)
     int batPct_ = -1;
     bool batChg_ = false;
+    bool batSaver_ = false;   // Low Power Mode, as last read (a change redraws the menu bar)
     float batReadAt_ = -100;
     bool readBattery();   // true: it changed
     float blur_ = 1;
