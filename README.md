@@ -74,7 +74,8 @@ touched. See [Screenshots](#screenshots-1) under Development.
 | ![Launchpad](screenshots/launchpad.png) **Launchpad**: every installed app, by category | ![Spotlight](screenshots/spotlight.png) **Spotlight**: apps, files, settings, actions, a calculator |
 | ![Mission Control](screenshots/mission-control.png) **Mission Control**: every window side by side | ![System Settings](screenshots/settings.png) **System Settings**: talks to the real system |
 | ![Thai](screenshots/thai.png) **English and ไทย**: the whole desktop, switched live | ![Preview and Calculator](screenshots/apps.png) **Apps**: Preview and Calculator |
-| ![Disk Utility](screenshots/diskutil.png) **Disk Utility**: disks, partitions, LVM and ZFS | |
+| ![Disk Utility](screenshots/diskutil.png) **Disk Utility**: disks, partitions, LVM and ZFS | ![Battery](screenshots/battery.png) **Battery**: level, power draw and a week of use |
+| ![Firewall](screenshots/firewall.png) **Firewall**: ufw on and off, rules, and "Allow incoming connections?" when an app starts listening | |
 
 ## Features
 
@@ -104,6 +105,10 @@ touched. See [Screenshots](#screenshots-1) under Development.
 - **Alerts and prompts.**
   - Password prompts: the shell is the polkit agent and `sudo -A` askpass.
   - Screen sharing: a "Choose what to share" sheet for portal requests.
+  - Firewall: when one of your apps starts accepting connections on a port the firewall keeps closed,
+    the shell asks whether to allow it. Allow opens that port (ufw) and the answer is remembered for
+    that program and port. ufw filters ports, not programs: an allowed port is open to whatever listens
+    on it.
   - Other apps' simple GTK 3 message dialogs are shown as Velocity alerts.
 - **Tray icons.** StatusNotifierItem apps (Discord, Steam, Telegram…), drawn monochrome in the bar's
   ink, with their menus.
@@ -164,9 +169,10 @@ switch changes the machine; nothing is simulated.
 |---|---|
 | Wi-Fi, Network, VPN | NetworkManager: scan, join, hidden networks, WireGuard and VPN plugins |
 | Bluetooth | BlueZ: discover, pair, connect, battery level |
-| Battery | UPower, power-profiles-daemon |
+| Battery | UPower (level, health, and its history for the usage charts: the last 24 hours and 7 days), power-profiles-daemon |
 | Displays | logind brightness. Modes, scale, rotation and arrangement through the compositor, labwc or Mutter. Night Light |
 | Sound | PulseAudio / PipeWire. Outputs and inputs come from ALSA, named by jack, HDMI monitor or USB interface. The hardware mixer is set so headphones aren't left quiet |
+| Firewall | ufw, through two small helpers that `pkexec` runs (`libexec/velocityos/velocity-firewall{,-status}`): on and off, the default for incoming connections, rules, what is listening. Reading needs no password; changes ask for an administrator |
 | General | hostnamed, timedated, localed, login items, storage, Sharing (systemd services through polkit) |
 | Software Update | apt or pacman through `pkexec`, with progress |
 | Users & Groups | AccountsService: add, edit and delete users, automatic login, passwords |
@@ -272,6 +278,10 @@ It makes a Release build in `build-release/` and installs it into `/opt/velocity
 for the copy. It also adds a **Velocity OS** entry for the login screen. Log out, pick Velocity OS and
 log in.
 
+The Firewall pane needs `ufw` (`sudo apt install ufw`). install.sh also puts the polkit policy for its
+helpers in `/usr/share/polkit-1/actions`. Without the policy the rules can only be read after a password,
+and the shell doesn't ask about apps.
+
 - **Session.** `velocityos-session` starts velocity-compositor, or labwc or Weston when the compositor
   isn't built or fails.
   - Choose one with `VELOCITYOS_COMPOSITOR=labwc|weston|velocity` in `~/.config/velocityos/session.conf`.
@@ -342,7 +352,8 @@ backends instead:
 | `VELOCITY_FAKE_DRIVES=1` | Unmounted drives in Files |
 | `VELOCITY_FAKE_NET=DIR` | Network computers and shares in Files |
 | `VELOCITY_FAKE_USERS=1`, `VELOCITY_FAKE_SERVICES=1` | Users & Groups and Sharing |
-| `VELOCITY_FAKE_VPN=1`, `VELOCITY_FAKE_BATTERY=FILE`, `VELOCITY_FAKE_VOLUME=1.0` | VPNs, a battery, a sound server |
+| `VELOCITY_FAKE_FIREWALL=DIR` | The firewall: `DIR/firewall` in the status helper's format, and `DIR/listeners` (`PORT PROTO ADDR PID COMM EXE` per line) for what listens |
+| `VELOCITY_FAKE_VPN=1`, `VELOCITY_FAKE_BATTERY=FILE`, `VELOCITY_FAKE_VOLUME=1.0` | VPNs, a battery (`PERCENT STATE [MINUTES]`, with a made-up week of history), a sound server |
 | `VELOCITY_UPDATE_FAKE=apt\|pacman\|fail` | Software Update |
 | `VELOCITY_CAMERA_TEST=1` | A synthetic webcam |
 | `VELOCITY_FAKE_TOUCH=1` | A touch screen |

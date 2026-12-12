@@ -1211,6 +1211,107 @@ void refreshPower() {
     }
 }
 
+// the laptop battery's object path (the history lives there, not on the DisplayDevice)
+static std::string batteryPath() {
+    std::string out;
+    const char* UP = "org.freedesktop.UPower";
+    GVariant* devs = call(sysbus(), UP, "/org/freedesktop/UPower", UP, "EnumerateDevices", nullptr, "(ao)", true);
+    for (auto& p : paths(devs)) {
+        GVariant* d = props(sysbus(), UP, p.c_str(), "org.freedesktop.UPower.Device");
+        if (!d) continue;
+        bool hit = (int)vNum(d, "Type") == 2 && vBool(d, "PowerSupply") && vBool(d, "HasHistory");
+        g_variant_unref(d);
+        if (hit) { out = p; break; }
+    }
+    if (devs) g_variant_unref(devs);
+    return out;
+}
+
+// A made-up week for tests: plugged in at night (charging, then full) and at a desk some mornings, on
+// battery by day at 4 to 12 W with the lid closed now and then, a top-up at lunch on most days and one
+// in the evening. A 70 Wh battery, a sample every 5
+// minutes. The last stretch on battery is bent so that it ends at the fake level.
+static std::vector<PowerSample> fakeHistory(const std::string& kind, uint32_t seconds) {
+    const int64_t step = 300, now = time(nullptr) / step * step, from = now - (int64_t)seconds;
+    auto noise = [](int64_t t) {   // 0..1, the same for the same 15 minutes
+        uint32_t x = (uint32_t)(t / 900) * 2654435761u;
+        x ^= x >> 13; x *= 0x5bd1e995; x ^= x >> 15;
+        return (x & 0xffff) / 65535.f;
+    };
+    auto plugged = [](int64_t t) {
+        time_t tt = (time_t)t;
+        std::tm lt{};
+        localtime_r(&tt, &lt);
+        float h = lt.tm_hour + lt.tm_min / 60.f;
+        int day = (int)(t / 86400);
+        return h >= 22.f || h < 7.f || (day % 2 == 0 && h >= 9.f && h < 11.f) || (day % 3 != 0 && h >= 12.5f && h < 13.25f) ||
+               (h >= 17.75f && h < 18.75f);
+    };
+    auto asleep = [](int64_t t) {   // the lid closed: no samples, the level barely moves
+        time_t tt = (time_t)t;
+        std::tm lt{};
+        localtime_r(&tt, &lt);
+        float h = lt.tm_hour + lt.tm_min / 60.f;
+        int day = (int)(t / 86400);
+        return (h >= 19.5f && h < 21.5f) || (day % 2 && h >= 9.25f && h < 10.5f) || (day % 3 == 1 && h >= 15.f && h < 16.25f);
+    };
+    std::vector<PowerSample> charge, rate;
+    float level = 80;
+    for (int64_t t = from; t <= now; t += step) {
+        bool ac = plugged(t);
+        if (!ac && asleep(t)) {
+            level = std::max(5.f, level - 0.4f * step / 3600.f);
+            continue;
+        }
+        float w = ac ? (level >= 99.5f ? 0 : 22.f + 6.f * noise(t)) : 5.5f + 2.5f * std::sin((float)t / 2300.f) + 4.f * noise(t);
+        int st = ac ? (level >= 99.5f ? 4 : 1) : 2;
+        charge.push_back({t, std::round(level * 10) / 10, st});
+        rate.push_back({t, w, st});
+        level = std::clamp(level + (ac ? w * 0.92f : -w) * (step / 3600.f) / 70.f * 100.f, 5.f, 100.f);
+    }
+    if (!charge.empty() && charge.back().state == 2 && power().hasBattery) {
+        size_t k = charge.size() - 1;
+        while (k > 0 && charge[k - 1].state == 2) k--;
+        float from0 = charge[k].value, end = charge.back().value, want = power().percent;
+        for (size_t i = k; i < charge.size(); i++) {   // the same start, the fake level at the end
+            float f = charge.size() - 1 > k ? (float)(i - k) / (charge.size() - 1 - k) : 1;
+            float v = from0 + (charge[i].value - from0) * (from0 - want) / std::max(0.1f, from0 - end);
+            charge[i].value = std::round(std::clamp(f >= 1 ? want : v, 1.f, 100.f) * 10) / 10;
+        }
+    }
+    return kind == "rate" ? rate : charge;
+}
+
+std::vector<PowerSample> powerHistory(const std::string& kind, uint32_t seconds) {
+    struct Cached { double at = -1e9; std::vector<PowerSample> v; };
+    static std::map<std::string, Cached> cache;
+    auto& c = cache[kind + ":" + std::to_string(seconds)];
+    double t = g_get_monotonic_time() / 1e6;
+    if (t - c.at < 60) return c.v;
+    c.at = t;
+    c.v.clear();
+    if (const char* fake = getenv("VELOCITY_FAKE_BATTERY"); fake && *fake) return c.v = fakeHistory(kind, seconds);
+    static const std::string path = batteryPath();
+    if (path.empty()) return c.v;
+    // the resolution caps the number of points UPower returns (it merges neighbours)
+    uint32_t res = std::clamp<uint32_t>(seconds / 120, 200, 2000);
+    GVariant* r = call(sysbus(), "org.freedesktop.UPower", path.c_str(), "org.freedesktop.UPower.Device", "GetHistory",
+                       g_variant_new("(suu)", kind.c_str(), seconds, res), "(a(udu))", true, 3000);
+    if (!r) return c.v;
+    GVariant* arr = g_variant_get_child_value(r, 0);
+    for (gsize i = 0; i < g_variant_n_children(arr); i++) {
+        guint32 tm = 0, st = 0;
+        gdouble v = 0;
+        g_variant_get_child(arr, i, "(udu)", &tm, &v, &st);
+        // state 0 (unknown) marks where upowerd started or lost the battery, often with a value of 0
+        if (tm && st != 0) c.v.push_back({(int64_t)tm, (float)v, (int)st});
+    }
+    g_variant_unref(arr);
+    g_variant_unref(r);
+    std::sort(c.v.begin(), c.v.end(), [](const PowerSample& a, const PowerSample& b) { return a.time < b.time; });
+    return c.v;
+}
+
 void setPowerProfile(const std::string& prof) {
     for (auto [n, p] : {std::pair{"org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"},
                         std::pair{"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"}}) {
@@ -2974,7 +3075,8 @@ static std::vector<User>& fakeUserList() {
     static std::vector<User> v = [] {
         std::vector<User> u(2);
         u[0].login = sysinfo::username();
-        u[0].name = "Ari Kami";
+        const char* nm = getenv("VELOCITY_FAKE_NAME");   // the README's screenshots: a neutral name
+        u[0].name = nm && *nm ? nm : "Ari Kami";
         u[0].admin = u[0].current = true;
         u[0].uid = getuid();
         u[0].home = "/home/" + u[0].login;

@@ -3374,6 +3374,10 @@ void Shell::tick() {
         if (!pcm.empty()) sys::restoreAlsaOutput(pcm);
         if (!mic.empty()) sys::restoreAlsaInput(mic);   // and the microphone (Settings › Sound › Audio Input)
     }
+    if (now() > 8 && now() - fwChecked_ > 3) {   // an app started accepting connections (access.cpp)
+        fwChecked_ = now();
+        checkFirewall();
+    }
     if (now() - layoutChecked_ > 0.2f) {   // Super+Space switched the keyboard layout
         layoutChecked_ = now();
         refreshInputLayouts();

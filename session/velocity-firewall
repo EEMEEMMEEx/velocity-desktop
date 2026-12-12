@@ -1,0 +1,50 @@
+#!/bin/bash
+# Changes the firewall (ufw) for System Settings ▸ Firewall and the shell's "Allow incoming connections?"
+# dialog. Runs as root through pkexec: polkit asks for an administrator (org.velocityos.firewall.change,
+# kept for a few minutes). Every argument is checked; nothing is passed to ufw as it came.
+#   velocity-firewall enable | disable
+#   velocity-firewall default allow|deny|reject                       (incoming connections)
+#   velocity-firewall allow|deny|reject|limit PORT[:PORT][/tcp|/udp] [NAME]
+#   velocity-firewall delete allow|deny|reject|limit PORT[:PORT][/tcp|/udp]
+#   velocity-firewall delete-rule WORD...                           (a rule as `ufw show added` prints it)
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+die() { echo "velocity-firewall: $*" >&2; exit 2; }
+command -v ufw >/dev/null || die "ufw isn't installed"
+[ "$(id -u)" = 0 ] || die "needs root (run it through pkexec)"
+
+action() { case "$1" in allow|deny|reject|limit) ;; *) die "bad action: $1" ;; esac; }
+# PORT, PORT/PROTO or FROM:TO/PROTO (a range needs a protocol, as in ufw)
+port() {
+  local p="$1" num proto=""
+  [[ "$p" =~ ^([0-9]{1,5})(:([0-9]{1,5}))?(/(tcp|udp))?$ ]] || die "bad port: $p"
+  for num in "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"; do
+    [ -z "$num" ] || { [ "$num" -ge 1 ] && [ "$num" -le 65535 ]; } || die "port out of range: $p"
+  done
+  proto="${BASH_REMATCH[5]}"
+  [ -z "${BASH_REMATCH[3]}" ] || [ -n "$proto" ] || die "a port range needs /tcp or /udp: $p"
+}
+# a rule's comment: printable, no quotes or backslashes, at most 60 bytes
+name() { printf '%s' "$1" | tr -d '\000-\037\177"\\'"'" | head -c 60; }
+
+case "${1:-}" in
+  enable)  ufw --force enable ;;
+  disable) ufw disable ;;
+  default)
+    case "${2:-}" in allow|deny|reject) ufw default "$2" incoming ;; *) die "bad default: ${2:-}" ;; esac ;;
+  allow|deny|reject|limit)
+    port "${2:-}"
+    n="$(name "${3:-}")"
+    if [ -n "$n" ]; then ufw "$1" "$2" comment "$n"; else ufw "$1" "$2"; fi ;;
+  delete)
+    action "${2:-}"; port "${3:-}"
+    ufw --force delete "$2" "$3" ;;
+  delete-rule)
+    shift
+    [ $# -gt 0 ] || die "no rule"
+    for w in "$@"; do
+      [[ "$w" =~ ^[A-Za-z0-9.:/_,-]{1,64}$ ]] || die "bad word in rule: $w"
+    done
+    ufw --force delete "$@" ;;
+  *) die "usage: enable | disable | default allow|deny|reject | allow|deny|reject|limit PORT [NAME] | delete ACTION PORT | delete-rule WORD..." ;;
+esac

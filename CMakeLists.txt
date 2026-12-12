@@ -97,6 +97,7 @@ add_library(sphere STATIC
   src/sphere/system.cpp
   src/sphere/appindex.cpp
   src/sphere/permissions.cpp
+  src/sphere/firewall.cpp
   src/sphere/i18n.cpp
   ${PROTO_SRCS}
   ${SHADER_HDR} ${CATALOG_HDR})
@@ -205,6 +206,9 @@ install(PROGRAMS session/velocityos-session session/velocityos-shell-start sessi
                  session/velocityos-askpass session/velocityos-greeter scripts/uninstall.sh
         DESTINATION bin)
 install(TARGETS velocity-gtk-dialogs LIBRARY DESTINATION libexec/velocityos)   # (install.sh clears lib/)
+# the firewall (ufw) through pkexec: session/polkit/org.velocityos.firewall.policy names these paths
+install(PROGRAMS session/velocity-firewall session/velocity-firewall-status DESTINATION libexec/velocityos)
+install(FILES session/polkit/org.velocityos.firewall.policy DESTINATION share/velocityos/polkit)
 install(FILES session/velocityos-portals.conf DESTINATION share/xdg-desktop-portal)
 install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)

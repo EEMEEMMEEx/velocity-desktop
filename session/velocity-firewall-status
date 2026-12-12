@@ -1,0 +1,23 @@
+#!/bin/bash
+# Reads the firewall's rules (ufw) for System Settings ▸ Firewall and the shell. Runs as root through
+# pkexec without a password for the person at the computer (org.velocityos.firewall.read): ufw keeps
+# its rules readable by root only. Changes nothing. Prints, one per line:
+#   installed yes|no
+#   enabled yes|no
+#   incoming allow|deny|reject
+#   rule WORD... [TAB comment]            (each rule as `ufw show added` lists it, without "ufw")
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+if ! command -v ufw >/dev/null; then echo "installed no"; exit 0; fi
+echo "installed yes"
+enabled=no
+grep -qsi '^ENABLED=yes' /etc/ufw/ufw.conf && enabled=yes
+echo "enabled $enabled"
+policy="$(sed -n 's/^DEFAULT_INPUT_POLICY="\{0,1\}\([A-Z]*\).*/\1/p' /etc/default/ufw 2>/dev/null | head -n1)"
+case "$policy" in ACCEPT) echo "incoming allow" ;; REJECT) echo "incoming reject" ;; *) echo "incoming deny" ;; esac
+# "ufw allow 22/tcp comment 'SSH'" -> "rule allow 22/tcp<TAB>SSH"
+ufw show added 2>/dev/null | sed -n "s/^ufw //p" | while IFS= read -r line; do
+  c=""
+  if [[ "$line" =~ ^(.*)\ comment\ \'(.*)\'$ ]]; then line="${BASH_REMATCH[1]}"; c="${BASH_REMATCH[2]}"; fi
+  printf 'rule %s\t%s\n' "$line" "$c"
+done

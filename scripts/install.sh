@@ -179,6 +179,15 @@ if [ "$SESSION" = 1 ]; then
   run mkdir -p "$autostart"
   run install -m 644 "$ROOT/session/xdg-desktop-autostart.target.d/50-velocityos.conf" \
     "$autostart/50-velocityos.conf"
+  # the firewall: pkexec runs libexec/velocityos/velocity-firewall{,-status}; polkit reads actions only
+  # from /usr/share/polkit-1/actions (reading the rules needs no password, changing them an administrator)
+  actions="$DEST/usr/share/polkit-1/actions"
+  say "firewall (ufw): $actions/org.velocityos.firewall.policy"
+  run mkdir -p "$actions"
+  sed "s|@PREFIX@|$PREFIX|g" "$ROOT/session/polkit/org.velocityos.firewall.policy" |
+    run tee "$actions/org.velocityos.firewall.policy" >/dev/null
+  run chmod 644 "$actions/org.velocityos.firewall.policy"
+  command -v ufw >/dev/null || say "note: the firewall needs ufw (sudo apt install ufw)"
   if [ ! -x /usr/libexec/xdg-desktop-portal-wlr ] && [ ! -x /usr/lib/xdg-desktop-portal-wlr ]; then
     say "note: screen sharing needs xdg-desktop-portal-wlr (sudo apt install xdg-desktop-portal-wlr)"
   fi

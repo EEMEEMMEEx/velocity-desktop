@@ -11,6 +11,7 @@
 #include "shell/tray.h"
 #include "sphere/app.h"
 #include "sphere/appindex.h"
+#include "sphere/firewall.h"
 #include "sphere/ipc.h"
 #include "sphere/motion.h"
 #include "sphere/system.h"
@@ -126,6 +127,8 @@ struct AccessAsk {
     std::string allow = "Allow", deny = "Don't Allow";
     int ownerFd = -1;                    // --ask-access: the connection waiting for the answer
     void* volume = nullptr;              // a disk: its GVolume (a reference held)
+    std::string key;                     // firewall: "EXE PORT/PROTO", what the answer is remembered by
+    std::function<void(bool)> then;      // firewall: what the answer does
     float shownAt = -1;                  // when it came up (Allow doesn't take clicks right away)
 };
 
@@ -314,6 +317,13 @@ private:
     void diskRemoved(void* volume);
     void mountDisk(void* volume);
     static AccessAsk diskAsk(const std::string& name, const std::string& drive);
+    // the firewall: an app of this user's that starts accepting connections on a port the firewall
+    // keeps closed is asked about (Allow opens the port: ufw, through sphere::fw); every few seconds
+    void checkFirewall();
+    void firewallAsks(std::vector<sphere::fw::Listener> fresh);
+    float fwChecked_ = 0;
+    bool fwReading_ = false;
+    std::set<uint64_t> fwSeen_;   // listening sockets already looked at (inodes)
     std::deque<AccessAsk> asks_;
     std::unique_ptr<AccessAsk> askLast_;   // what the dialog showed, while it fades out
     float askAppear_ = 0;

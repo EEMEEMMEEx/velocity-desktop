@@ -132,6 +132,17 @@ struct Power {
 };
 const Power& power();
 void setPowerProfile(const std::string& p);
+// The battery's history, as UPower keeps it (GetHistory on the laptop battery, about a week of it):
+// a sample whenever the value changed, oldest first. kind "charge" is the level in percent, "rate"
+// the energy rate in watts. State is UPower's: 1 charging, 2 discharging, 3 empty, 4 full.
+// Read at most once a minute per kind and span. With VELOCITY_FAKE_BATTERY a made-up week that ends
+// at the fake level (headless tests, screenshots).
+struct PowerSample {
+    int64_t time = 0;
+    float value = 0;
+    int state = 0;
+};
+std::vector<PowerSample> powerHistory(const std::string& kind, uint32_t seconds);
 
 // ------------------------------------------------------------- displays
 bool hasBacklight();

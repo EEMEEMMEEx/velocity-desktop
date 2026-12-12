@@ -195,7 +195,7 @@ packages() {
           velocity-shell-desktop wlroots0.19 greetd labwc xorg-xwayland
           mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver
           pipewire pipewire-alsa pipewire-pulse wireplumber sound-theme-freedesktop
-          networkmanager bluez bluez-utils upower power-profiles-daemon accountsservice polkit
+          networkmanager bluez bluez-utils upower power-profiles-daemon ufw accountsservice polkit
           xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-user-dirs dconf gsettings-desktop-schemas
           adwaita-cursors adwaita-icon-theme noto-fonts noto-fonts-emoji noto-fonts-cjk ttf-dejavu
           dosfstools e2fsprogs ntfs-3g exfatprogs)
@@ -358,7 +358,7 @@ EOF
     arch-chroot "$T" hwclock --systohc 2>/dev/null || true
     logged arch-chroot "$T" useradd -m -G wheel,video,input,audio,network -c "$FULL" -s /bin/bash "$USERN"
     printf '%s:%s\n' "$USERN" "$PASS" | arch-chroot "$T" chpasswd
-    logged arch-chroot "$T" systemctl enable greetd NetworkManager bluetooth power-profiles-daemon systemd-timesyncd
+    logged arch-chroot "$T" systemctl enable greetd NetworkManager bluetooth power-profiles-daemon systemd-timesyncd ufw
     logged arch-chroot "$T" systemctl set-default graphical.target
     # the account's language for the desktop (System Settings › Language)
     if [ "$LANGUAGE" = th ]; then

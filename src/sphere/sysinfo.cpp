@@ -1,5 +1,6 @@
 #include "sphere/sysinfo.h"
 #include "sphere/i18n.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -109,7 +110,18 @@ std::string homeDir() {
     return "/";
 }
 
+// headless tests: VELOCITY_FAKE_BATTERY=FILE ("PERCENT STATE [MINUTES]", as System Settings reads it)
+static bool fakeBattery(float& pct, std::string& state) {
+    const char* f = getenv("VELOCITY_FAKE_BATTERY");
+    if (!f || !*f) return false;
+    std::ifstream in(f);
+    return (bool)(in >> pct >> state);
+}
+
 int batteryPercent() {
+    float fp;
+    std::string fs;
+    if (fakeBattery(fp, fs)) return (int)std::lround(fp);
     for (const char* b : {"BAT0", "BAT1", "BATT", "battery"}) {
         std::ifstream f(std::string("/sys/class/power_supply/") + b + "/capacity");
         int v;
@@ -119,6 +131,9 @@ int batteryPercent() {
 }
 
 bool batteryCharging() {
+    float fp;
+    std::string fs;
+    if (fakeBattery(fp, fs)) return fs == "charging" || fs == "full";
     for (const char* b : {"BAT0", "BAT1", "BATT", "battery"}) {
         std::ifstream f(std::string("/sys/class/power_supply/") + b + "/status");
         std::string v;

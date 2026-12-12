@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Velocity OS Symbols from system-mono v3 (art/symbols/system-mono-v3, the system UI's icon set).
 
-The UI asks for symbols by SF Symbols-style names (wifi.slash, folder.fill...). MAP says which icon
+The UI asks for symbols by dotted names (wifi.slash, folder.fill...). MAP says which icon
 of the set each one is, and which of its two drawings: the outline, or the fill (names ending in .fill
 and the status families, as the set's own rules have it: fill for emphasis and the menu bar's status).
 
@@ -40,6 +40,9 @@ MAP = {
     "battery.50percent": ("battery-50", F), "battery.75percent": ("battery-75", F),
     "battery.100percent": ("battery-100", F), "battery.100percent.bolt": ("battery-charging", F),
     "bolt.fill": ("bolt", F), "power": ("power", O),
+    # the firewall
+    "shield.fill": ("shield", F), "checkmark.shield.fill": ("shield-check", F),
+    "shield.slash.fill": ("shield-off", F), "exclamationmark.shield.fill": ("shield-exclamation", F),
     # sound
     "speaker.fill": ("volume-off", F), "speaker.slash.fill": ("volume-mute", F),
     "speaker.wave.1.fill": ("volume-1", F), "speaker.wave.2.fill": ("volume-2", F),

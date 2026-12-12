@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The firewall (ufw) for System Settings ▸ Firewall and velocity-shell. Installed by scripts/install.sh
+     with @PREFIX@ filled in; pkexec picks the action from the program's path. -->
+<policyconfig>
+  <vendor>Velocity OS</vendor>
+  <action id="org.velocityos.firewall.read">
+    <description>Read the firewall's rules</description>
+    <message>Authentication is required to read the firewall's rules</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@PREFIX@/libexec/velocityos/velocity-firewall-status</annotate>
+  </action>
+  <action id="org.velocityos.firewall.change">
+    <description>Change the firewall</description>
+    <message>Authentication is required to change the firewall</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@PREFIX@/libexec/velocityos/velocity-firewall</annotate>
+  </action>
+</policyconfig>

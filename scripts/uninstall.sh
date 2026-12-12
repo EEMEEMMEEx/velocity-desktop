@@ -25,5 +25,7 @@ if [ -f "$autostart" ]; then
   rm -f "$autostart"
   rmdir --ignore-fail-on-non-empty "$(dirname "$autostart")" 2>/dev/null || true
 fi
+policy=/usr/share/polkit-1/actions/org.velocityos.firewall.policy
+if [ -f "$policy" ] && grep -q "$PREFIX/libexec/velocityos/velocity-firewall" "$policy"; then rm -f "$policy"; fi
 rm -rf "$PREFIX"
 echo "[velocityos] removed $PREFIX"

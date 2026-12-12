@@ -137,6 +137,7 @@ bluez
 bluez-utils
 upower
 power-profiles-daemon
+ufw
 accountsservice
 polkit
 xdg-desktop-portal

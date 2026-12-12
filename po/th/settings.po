@@ -2765,3 +2765,309 @@ msgstr "แตะเพื่อคลิก ท่าทาง การเล�
 
 msgid "print printer scanner cups"
 msgstr "พิมพ์ เครื่องพิมพ์ สแกนเนอร์ เครื่องสแกน"
+#: src/apps/settings/main.cpp:1217
+msgid "%1 min"
+msgstr "%1 นาที"
+
+#: src/apps/settings/main.cpp:1218
+msgid "%1 h"
+msgstr "%1 ชม."
+
+#: src/apps/settings/main.cpp:1219
+msgid "%1 h %2 min"
+msgstr "%1 ชม. %2 นาที"
+
+#: src/apps/settings/main.cpp:1345
+msgid "Battery Usage"
+msgstr "การใช้แบตเตอรี่"
+
+#: src/apps/settings/main.cpp:1357
+msgid "Last 24 Hours"
+msgstr "24 ชั่วโมงที่ผ่านมา"
+
+#: src/apps/settings/main.cpp:1357
+msgid "Last 7 Days"
+msgstr "7 วันที่ผ่านมา"
+
+#: src/apps/settings/main.cpp:1378
+msgid "No usage recorded yet"
+msgstr "ยังไม่มีข้อมูลการใช้งาน"
+
+#: src/apps/settings/main.cpp:1435
+msgid "Power Draw on Battery"
+msgstr "การใช้พลังงานขณะใช้แบตเตอรี่"
+
+#: src/apps/settings/main.cpp:1454
+#: src/apps/settings/main.cpp:1459
+#: src/apps/settings/main.cpp:1459
+msgid "%1 W"
+msgstr "%1 W"
+
+#: src/apps/settings/main.cpp:1468
+msgid "Last charged to %1"
+msgstr "ชาร์จล่าสุดถึง %1"
+
+#: src/apps/settings/main.cpp:1478
+#: src/apps/settings/main.cpp:1494
+#: src/apps/settings/main.cpp:1537
+msgid "Time on Battery"
+msgstr "เวลาที่ใช้แบตเตอรี่"
+
+#: src/apps/settings/main.cpp:1479
+#: src/apps/settings/main.cpp:1536
+msgid "Battery Used"
+msgstr "แบตเตอรี่ที่ใช้ไป"
+
+#: src/apps/settings/main.cpp:1483
+msgid "Average Power Draw"
+msgstr "การใช้พลังงานเฉลี่ย"
+
+#: src/apps/settings/main.cpp:1491
+msgid "Battery Used per Day"
+msgstr "แบตเตอรี่ที่ใช้ไปต่อวัน"
+
+#: src/apps/settings/main.cpp:1522
+msgid "Plugged in"
+msgstr "เสียบสายชาร์จ"
+
+#: src/apps/settings/main.cpp:1535
+msgid "Daily Average"
+msgstr "ค่าเฉลี่ยต่อวัน"
+
+#: src/apps/settings/main.cpp:1554
+msgid "Charging · %1 until full"
+msgstr "กำลังชาร์จ · อีก %1 จะเต็ม"
+
+#: src/apps/settings/main.cpp:1555
+msgid "Power Adapter · Fully charged"
+msgstr "สายชาร์จ · ชาร์จเต็มแล้ว"
+
+#: src/apps/settings/main.cpp:1556
+msgid "On battery · %1 remaining"
+msgstr "ใช้แบตเตอรี่ · เหลืออีก %1"
+
+#: src/apps/settings/main.cpp:1556
+msgid "On battery"
+msgstr "ใช้แบตเตอรี่"
+
+#: src/apps/settings/main.cpp:1557
+msgid "Power Adapter · Not charging"
+msgstr "สายชาร์จ · ไม่ได้ชาร์จ"
+
+#: src/apps/settings/main.cpp:271
+msgid "ufw ports incoming connections block allow security network"
+msgstr "ไฟร์วอลล์ พอร์ต การเชื่อมต่อขาเข้า บล็อก อนุญาต ความปลอดภัย เครือข่าย"
+
+#: src/apps/settings/main.cpp:1644
+msgid "TCP and UDP"
+msgstr "TCP และ UDP"
+
+#: src/apps/settings/main.cpp:1647
+msgid "System Service"
+msgstr "บริการของระบบ"
+
+#: src/apps/settings/main.cpp:1665
+msgid "Allow a Port"
+msgstr "อนุญาตพอร์ต"
+
+#: src/apps/settings/main.cpp:1665
+msgid "Other computers can connect to this port: 8080/tcp, 53/udp, or a range such as 6000:6010/tcp."
+msgstr "คอมพิวเตอร์เครื่องอื่นจะเชื่อมต่อพอร์ตนี้ได้ เช่น 8080/tcp, 53/udp หรือช่วงพอร์ตอย่าง 6000:6010/tcp"
+
+#: src/apps/settings/main.cpp:1674
+msgid "“%1” isn't a port. Type a number from 1 to 65535, with /tcp or /udp if you like."
+msgstr "“%1” ไม่ใช่พอร์ต พิมพ์ตัวเลข 1 ถึง 65535 จะต่อท้ายด้วย /tcp หรือ /udp ก็ได้"
+
+#: src/apps/settings/main.cpp:1675
+#: src/apps/settings/main.cpp:1827
+msgid "Couldn't add the rule"
+msgstr "เพิ่มกฎไม่ได้"
+
+#: src/apps/settings/main.cpp:1696
+msgid "Firewall Isn't Installed"
+msgstr "ยังไม่ได้ติดตั้งไฟร์วอลล์"
+
+#: src/apps/settings/main.cpp:1696
+msgid "Firewall Is On"
+msgstr "ไฟร์วอลล์เปิดอยู่"
+
+#: src/apps/settings/main.cpp:1696
+msgid "Firewall Is Off"
+msgstr "ไฟร์วอลล์ปิดอยู่"
+
+#: src/apps/settings/main.cpp:1697
+msgid "Install ufw to block connections you didn't allow."
+msgstr "ติดตั้ง ufw เพื่อบล็อกการเชื่อมต่อที่คุณไม่ได้อนุญาต"
+
+#: src/apps/settings/main.cpp:1698
+msgid "Other computers can connect to any app that waits for them."
+msgstr "คอมพิวเตอร์เครื่องอื่นเชื่อมต่อแอปที่รอรับการเชื่อมต่อได้ทุกแอป"
+
+#: src/apps/settings/main.cpp:1699
+msgid "On, but connections get in unless a rule blocks them."
+msgstr "เปิดอยู่ แต่การเชื่อมต่อเข้ามาได้ เว้นแต่มีกฎบล็อกไว้"
+
+#: src/apps/settings/main.cpp:1700
+msgid "Connections from other computers are blocked unless you allow them."
+msgstr "การเชื่อมต่อจากคอมพิวเตอร์เครื่องอื่นถูกบล็อก เว้นแต่คุณอนุญาต"
+
+#: src/apps/settings/main.cpp:1723
+msgid "To install it"
+msgstr "วิธีติดตั้ง"
+
+#: src/apps/settings/main.cpp:1723
+msgid "Type it in Terminal, then open this pane again"
+msgstr "พิมพ์ใน Terminal แล้วเปิดหน้านี้อีกครั้ง"
+
+#: src/apps/settings/main.cpp:1728
+msgid "Couldn't turn the firewall on"
+msgstr "เปิดไฟร์วอลล์ไม่ได้"
+
+#: src/apps/settings/main.cpp:1728
+msgid "Couldn't turn the firewall off"
+msgstr "ปิดไฟร์วอลล์ไม่ได้"
+
+#: src/apps/settings/main.cpp:1731
+msgid "Changes ask for an administrator's password"
+msgstr "การเปลี่ยนแปลงต้องใช้รหัสผ่านผู้ดูแลระบบ"
+
+#: src/apps/settings/main.cpp:1739
+msgid "Incoming Connections"
+msgstr "การเชื่อมต่อขาเข้า"
+
+#: src/apps/settings/main.cpp:1741
+msgid "Connections from other computers"
+msgstr "การเชื่อมต่อจากเครื่องอื่น"
+
+#: src/apps/settings/main.cpp:1741
+msgid "Block"
+msgstr "บล็อก"
+
+#: src/apps/settings/main.cpp:1744
+msgid "Couldn't change the firewall"
+msgstr "เปลี่ยนการตั้งค่าไฟร์วอลล์ไม่ได้"
+
+#: src/apps/settings/main.cpp:1747
+msgid "Everything gets in except what a rule blocks"
+msgstr "ทุกอย่างเข้ามาได้ ยกเว้นที่มีกฎบล็อกไว้"
+
+#: src/apps/settings/main.cpp:1747
+msgid "Only the ports you allow are open"
+msgstr "เปิดเฉพาะพอร์ตที่คุณอนุญาต"
+
+#: src/apps/settings/main.cpp:1752
+msgid "Ask before an app accepts connections"
+msgstr "ถามก่อนให้แอปรับการเชื่อมต่อ"
+
+#: src/apps/settings/main.cpp:1756
+msgid "When an app starts waiting for other computers, you choose"
+msgstr "เมื่อแอปเริ่มรอรับการเชื่อมต่อจากเครื่องอื่น คุณเป็นคนเลือก"
+
+#: src/apps/settings/main.cpp:1761
+#: src/apps/settings/main.cpp:1763
+msgid "Rules"
+msgstr "กฎ"
+
+#: src/apps/settings/main.cpp:1761
+msgid "An allowed port is open to whatever app is listening on it."
+msgstr "พอร์ตที่อนุญาตจะเปิดให้แอปใดก็ตามที่รอรับอยู่บนพอร์ตนั้น"
+
+#: src/apps/settings/main.cpp:1763
+msgid "Show…"
+msgstr "แสดง…"
+
+#: src/apps/settings/main.cpp:1764
+msgid "Reading them asks for an administrator's password"
+msgstr "การอ่านกฎต้องใช้รหัสผ่านผู้ดูแลระบบ"
+
+#: src/apps/settings/main.cpp:1771
+#: src/apps/settings/main.cpp:1833
+#: src/apps/settings/main.cpp:1852
+msgid "Allowed"
+msgstr "อนุญาต"
+
+#: src/apps/settings/main.cpp:1771
+msgid "Allowed, limited"
+msgstr "อนุญาตแบบจำกัด"
+
+#: src/apps/settings/main.cpp:1772
+msgid "Refused"
+msgstr "ปฏิเสธ"
+
+#: src/apps/settings/main.cpp:1772
+#: src/apps/settings/main.cpp:1831
+#: src/apps/settings/main.cpp:1833
+msgid "Blocked"
+msgstr "บล็อก"
+
+#: src/apps/settings/main.cpp:1773
+#: src/apps/settings/main.cpp:1787
+msgid "Ports %1–%2"
+msgstr "พอร์ต %1–%2"
+
+#: src/apps/settings/main.cpp:1773
+#: src/apps/settings/main.cpp:1787
+#: src/apps/settings/main.cpp:1818
+msgid "Port %1"
+msgstr "พอร์ต %1"
+
+#: src/apps/settings/main.cpp:1789
+msgid "from %1"
+msgstr "จาก %1"
+
+#: src/apps/settings/main.cpp:1795
+msgid "Couldn't remove the rule"
+msgstr "ลบกฎไม่ได้"
+
+#: src/apps/settings/main.cpp:1803
+msgid "No rules yet"
+msgstr "ยังไม่มีกฎ"
+
+#: src/apps/settings/main.cpp:1806
+msgid "Open a port for other computers"
+msgstr "เปิดพอร์ตให้คอมพิวเตอร์เครื่องอื่น"
+
+#: src/apps/settings/main.cpp:1806
+msgid "Add Rule…"
+msgstr "เพิ่มกฎ…"
+
+#: src/apps/settings/main.cpp:1812
+msgid "Waiting for Connections"
+msgstr "รอรับการเชื่อมต่อ"
+
+#: src/apps/settings/main.cpp:1812
+msgid "Apps and services on this computer that other computers can try to reach."
+msgstr "แอปและบริการบนเครื่องนี้ที่คอมพิวเตอร์เครื่องอื่นพยายามเชื่อมต่อได้"
+
+#: src/apps/settings/main.cpp:1833
+msgid "Firewall off"
+msgstr "ไฟร์วอลล์ปิด"
+
+#: src/apps/settings/main.cpp:1839
+msgid "Nothing is waiting for other computers"
+msgstr "ไม่มีอะไรรอรับการเชื่อมต่อจากเครื่องอื่น"
+
+#: src/apps/settings/main.cpp:1840
+msgid "Only on this computer"
+msgstr "เฉพาะในเครื่องนี้"
+
+#: src/apps/settings/main.cpp:1840
+msgid "Not reachable from other computers"
+msgstr "เครื่องอื่นเชื่อมต่อไม่ได้"
+
+#: src/apps/settings/main.cpp:1843
+msgid "Apps You Answered"
+msgstr "แอปที่คุณตอบแล้ว"
+
+#: src/apps/settings/main.cpp:1843
+msgid "What you said when an app asked. Forget one and it asks again."
+msgstr "คำตอบที่คุณให้ไว้เมื่อแอปถาม ถ้าลืม แอปจะถามอีกครั้ง"
+
+#: src/apps/settings/main.cpp:1852
+msgid "Not allowed"
+msgstr "ไม่อนุญาต"
+
+#: src/apps/settings/main.cpp:1855
+msgid "No apps yet"
+msgstr "ยังไม่มีแอป"
+

@@ -24,6 +24,8 @@ for d in /usr/share/*; do [ "${d##*/}" = applications ] || ln -s "$d" "$W/share/
 export HOME="$W/home" USER=velocity LOGNAME=velocity XDG_CONFIG_HOME="$W/config" XDG_CACHE_HOME="$W/cache"
 export XDG_DATA_HOME="$W/data" SHOT_DATA_DIRS="$W/share" VELOCITY_XDG_STRICT=1 GSETTINGS_BACKEND=memory
 export SIZE=1440x900 VELOCITY_DISTRO=velocityos VELOCITY_FAKE_DISKS=1 VELOCITY_FAKE_DRIVES=1 VELOCITY_NO_DISKS=1
+# made-up accounts, so the account's full name (AccountsService) never shows in a picture
+export VELOCITY_FAKE_USERS=1 VELOCITY_FAKE_NAME=Velocity
 unset VELOCITY_GRAPHICS WLR_RENDERER VELOCITY_LANG VELOCITY_APPEARANCE
 SEND="$B/velocity-shell --send"
 
@@ -52,5 +54,12 @@ shot thai            "$B/velocity-settings accessibility & sleep 2; wait" "sleep
 # Preview, then Calculator over it, dragged to the right
 shot apps            "$B/velocity-preview '$HOME/Pictures/Resonance Glass.jpg' & sleep 2.5; $B/velocity-calculator & sleep 1.5; wait" \
                      '$VIN hold super move 720 450 down wait 80 move 900 470 wait 50 move 1180 500 wait 50 up release super; sleep 0.5'
+echo "72 discharging 250" > "$W/battery"
+shot battery         "$B/velocity-settings battery & sleep 2.5; wait" '$VIN move 840 470; sleep 0.4' VELOCITY_FAKE_BATTERY="$W/battery"
 shot diskutil        "$B/velocity-diskutil & sleep 2; wait" "sleep 0.5"
+# the firewall, faked: Settings' Firewall pane, and the shell asking about an app that started listening
+mkdir -p "$W/fw"
+printf 'installed yes\nenabled yes\nincoming deny\nrule allow 22/tcp\tSSH\nrule allow 8080/tcp\tvelocity: Python\nrule deny 3306/tcp\t\nrule allow from 192.168.1.0/24 to any port 445 proto tcp\tFile Sharing\n' > "$W/fw/firewall"
+printf '22 tcp 0.0.0.0 -1 - -\n8080 tcp 0.0.0.0 4242 python3 /usr/bin/python3\n5173 tcp 0.0.0.0 4343 node /usr/bin/node\n' > "$W/fw/listeners"
+shot firewall        "$B/velocity-settings firewall & sleep 2.5; wait" "sleep 9.5" VELOCITY_FAKE_FIREWALL="$W/fw"
 rm -rf "$W"

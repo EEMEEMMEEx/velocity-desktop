@@ -3,6 +3,9 @@
 //    xdg-desktop-portal's Access dialog, which our portal backend (velocity-files --portal) hands to
 //    `velocity-shell --ask-access`; xdg-desktop-portal remembers the answer in its permission store
 //    (System Settings ▸ Privacy & Security lists it and can take it back)
+//  - the firewall: an app that starts accepting connections from other computers on a port the
+//    firewall (ufw) keeps closed: Allow opens that port (an administrator's password), and the answer
+//    is remembered for that program and port (sphere::perms, kind "firewall")
 //  - disks: a USB stick or SD card that is plugged in isn't opened (mounted) until allowed; an
 //    allowed disk is remembered (sphere::perms, ~/.config/velocityos/permissions.conf) and opens by
 //    itself the next time
@@ -62,6 +65,7 @@ KindLook lookOf(const std::string& k) {
     if (k == "speaker") return {"speaker.wave.2.fill", Color::rgb(255, 55, 95)};
     if (k == "notification") return {"bell.fill", Color::rgb(255, 59, 48)};
     if (k == "disk") return {"externaldrive", Color::rgb(142, 142, 147)};
+    if (k == "firewall") return {"shield.fill", Color::rgb(255, 59, 48)};
     return {"hand.raised.fill", Color::rgb(10, 122, 255)};
 }
 
@@ -188,6 +192,7 @@ void Shell::answerAsk(bool allow) {
     if (a.ownerFd >= 0)
         for (auto& x : clients_)
             if (x.fd == a.ownerFd) x.conn->send({"ask-access", allow ? "allow" : "deny"});
+    if (a.then) a.then(allow);
     if (a.volume) {
         auto* v = static_cast<GVolume*>(a.volume);
         if (allow) {
@@ -252,7 +257,12 @@ void Shell::drawAccess() {
         r.rect(ic.inset(2), 14, fg(0.10f));
         symbol(ic.inset(12), "externaldrive", panelInk(), 116);
     } else {
-        appIcon(ic, 0, a.icon);
+        if (a.kind == "firewall" && a.icon.empty()) {   // a program without an app: a command line
+            r.rectGradient(ic.inset(4), 14, Color::rgb(72, 72, 76), Color::rgb(28, 28, 30));
+            symbol(ic.inset(18), "terminal.fill", Color::white(0.92f), 0);
+        } else {
+            appIcon(ic, 0, a.icon);
+        }
         Rect badge{ic.right() - 22, ic.bottom() - 22, 28, 28};
         r.rect(badge.inset(-2), 16, isDark() ? Color::rgb(40, 40, 42) : Color::white());
         r.rect(badge, 14, look.tint);
@@ -287,6 +297,92 @@ void Shell::drawAccess() {
         ts_.drawIn(r, Regular, 10.5f, {P.x, P.bottom() - pad + 2, AW, 14}, more, fg(0.45f), 1);
     }
     r.setOpacity(1);
+}
+
+// --------------------------------------------------------------- firewall
+void Shell::checkFirewall() {
+    namespace fw = sphere::fw;
+    if (settings_.flag("firewall.dontAsk") || fwReading_) return;
+    fw::refreshQuick();   // on / off and the default: files anyone can read
+    const fw::State& st = fw::state();
+    if (!st.installed || !st.enabled || st.incoming == "allow") return;
+    std::vector<fw::Listener> fresh;
+    std::set<uint64_t> now;
+    for (auto& l : fw::listeners(true, false)) {   // (UDP: too many quiet listeners - discovery, media)
+        if (l.loopback || l.uid != getuid()) continue;   // not reachable, or not this user's
+        now.insert(l.inode);
+        if (!fwSeen_.count(l.inode)) fresh.push_back(l);
+    }
+    fwSeen_ = now;   // (a socket that closed and opens again is looked at again)
+    if (fresh.empty()) return;
+    fw::owners(fresh);
+    fresh.erase(std::remove_if(fresh.begin(), fresh.end(), [](const fw::Listener& l) { return l.pid < 0 || l.exe.empty(); }), fresh.end());
+    if (fresh.empty()) return;
+    // the rules as they are now (the status helper: no password), then who is let in
+    fwReading_ = true;
+    fw::refresh([this, fresh] {
+        fwReading_ = false;
+        firewallAsks(fresh);
+    });
+}
+
+void Shell::firewallAsks(std::vector<sphere::fw::Listener> fresh) {
+    namespace fw = sphere::fw;
+    const fw::State& st = fw::state();
+    if (!st.rulesKnown || !st.enabled || st.incoming == "allow") return;   // the rules can't be read: don't guess
+    for (const fw::Listener& l : fresh) {
+        if (fw::allows(l.port, l.proto)) continue;
+        std::string port = std::to_string(l.port) + "/" + l.proto;
+        std::string key = l.exe + " " + port;
+        std::string said = perms::lookup("firewall", key);
+        if (said == "deny") continue;   // asked before: stays blocked
+        if (said == "allow") perms::forget("firewall", key);   // allowed before, but the rule was removed: ask again
+        if (std::any_of(asks_.begin(), asks_.end(), [&](const AccessAsk& a) { return a.key == key; })) continue;
+        // who: the installed app whose program it is, else the program itself
+        std::string base = l.exe.substr(l.exe.rfind('/') + 1), name, icon, by;
+        for (auto& a : apps::all())
+            if (!a.exec.empty() && (a.exec == base || a.exec == l.comm)) {
+                name = a.displayName();
+                icon = a.iconPath;
+                break;
+            }
+        if (name.empty()) {
+            name = !l.comm.empty() ? l.comm : base;
+            if (!l.appId.empty()) {   // started from an app (a terminal, an editor...)
+                AppMenus::Info inf = appMenus_.info(l.appId);
+                if (!inf.name.empty() && inf.name != name) by = inf.name;
+            }
+        }
+        std::string svc = fw::serviceName(l.port, l.proto);
+        AccessAsk a;
+        a.kind = "firewall";
+        a.app = name;
+        a.icon = icon;
+        a.key = key;
+        a.title = trf("Allow “%1” to accept incoming network connections?", name);
+        std::string where = trf("port %1", l.port) + (svc.empty() ? "" : " (" + svc + ")");
+        a.message = by.empty() ? trf("It is waiting for other computers to connect on %1.", where)
+                               : trf("It was started from %1 and is waiting for other computers to connect on %2.", by, where);
+        a.fine = tr("Allowing opens this port in the firewall. You can change it in System Settings ▸ Firewall.");
+        a.allow = "Allow";
+        a.deny = "Don't Allow";
+        std::string label = name;
+        a.then = [this, key, port, label](bool allow) {
+            if (!allow) {
+                perms::remember("firewall", key, false, label);
+                return;
+            }
+            fw::add("allow", port, "velocity: " + label, [this, key, label](bool ok, const std::string& e) {
+                if (ok) {
+                    perms::remember("firewall", key, true, label);
+                } else if (e.find("Not authorized") == std::string::npos && e.find("dismissed") == std::string::npos) {
+                    notify(tr("Firewall"), trf("Couldn't open the port for “%1”: %2", label, e), 8, "");
+                }
+                redrawAll();
+            });
+        };
+        pushAsk(std::move(a));
+    }
 }
 
 // ------------------------------------------------------------------ disks

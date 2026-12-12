@@ -510,3 +510,27 @@ msgstr "%1 (กำลังเชื่อมต่อ…)"
 
 msgid "VPN Settings…"
 msgstr "ตั้งค่า VPN…"
+#: src/shell/access.cpp:362
+msgid "Allow “%1” to accept incoming network connections?"
+msgstr "อนุญาตให้ “%1” รับการเชื่อมต่อเครือข่ายขาเข้าไหม"
+
+#: src/shell/access.cpp:363
+msgid "port %1"
+msgstr "พอร์ต %1"
+
+#: src/shell/access.cpp:364
+msgid "It is waiting for other computers to connect on %1."
+msgstr "แอปนี้กำลังรอให้คอมพิวเตอร์เครื่องอื่นเชื่อมต่อที่%1"
+
+#: src/shell/access.cpp:365
+msgid "It was started from %1 and is waiting for other computers to connect on %2."
+msgstr "เปิดจาก %1 และกำลังรอให้คอมพิวเตอร์เครื่องอื่นเชื่อมต่อที่%2"
+
+#: src/shell/access.cpp:366
+msgid "Allowing opens this port in the firewall. You can change it in System Settings ▸ Firewall."
+msgstr "ถ้าอนุญาต พอร์ตนี้จะเปิดในไฟร์วอลล์ เปลี่ยนได้ที่ การตั้งค่าระบบ ▸ ไฟร์วอลล์"
+
+#: src/shell/access.cpp:379
+msgid "Couldn't open the port for “%1”: %2"
+msgstr "เปิดพอร์ตให้ “%1” ไม่ได้: %2"
+
