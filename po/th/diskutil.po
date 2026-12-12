@@ -80,7 +80,7 @@ msgstr "ZFS Pool"
 #: src/apps/diskutil/main.cpp:868
 #: src/sphere/app.cpp:29
 msgid "Disk Utility"
-msgstr "ยูทิลิตี้ดิสก์"
+msgstr "ตัวจัดการดิสก์"
 
 #: src/apps/diskutil/main.cpp:501
 msgid "External Physical Disk"
@@ -112,13 +112,13 @@ msgstr "อยู่ใน “%1”"
 #: src/apps/diskutil/main.cpp:517
 #: src/apps/diskutil/main.cpp:519
 msgid "Mounted"
-msgstr "เมานท์อยู่"
+msgstr "เมานต์อยู่"
 
 #: src/apps/diskutil/main.cpp:511
 #: src/apps/diskutil/main.cpp:517
 #: src/apps/diskutil/main.cpp:519
 msgid "Not Mounted"
-msgstr "ไม่ได้เมานท์"
+msgstr "ไม่ได้เมานต์"
 
 #: src/apps/diskutil/main.cpp:514
 msgid "LVM Volume Group"
@@ -126,7 +126,7 @@ msgstr "LVM Volume Group"
 
 #: src/apps/diskutil/main.cpp:514
 msgid "%1 logical volumes"
-msgstr "%1 Logical Volume"
+msgstr "Logical Volume %1 รายการ"
 
 #: src/apps/diskutil/main.cpp:516
 msgid "LVM Logical Volume"
@@ -213,7 +213,7 @@ msgstr "ไฟล์อิมเมจ"
 #: src/apps/diskutil/main.cpp:609
 #: src/apps/diskutil/main.cpp:632
 msgid "Mount Point"
-msgstr "จุดเมานท์"
+msgstr "จุดเมานต์"
 
 #: src/apps/diskutil/main.cpp:576
 msgid "Swap (in use)"
@@ -344,15 +344,15 @@ msgstr "แบ่งเป็น %1 Dataset"
 
 #: src/apps/diskutil/main.cpp:956
 msgid "LVM isn't available: install udisks2-lvm2 (and lvm2) to see and manage its volume group."
-msgstr "ใช้ LVM ไม่ได้: ติดตั้ง udisks2-lvm2 (และ lvm2) เพื่อดูและจัดการ Volume Group ของมัน"
+msgstr "ใช้ LVM ไม่ได้ ติดตั้ง udisks2-lvm2 (และ lvm2) เพื่อดูและจัดการ Volume Group นี้"
 
 #: src/apps/diskutil/main.cpp:958
 msgid "ZFS isn't available: install zfs-utils to see and manage its pool."
-msgstr "ใช้ ZFS ไม่ได้: ติดตั้ง zfs-utils เพื่อดูและจัดการ Pool ของมัน"
+msgstr "ใช้ ZFS ไม่ได้ ติดตั้ง zfs-utils เพื่อดูและจัดการ Pool นี้"
 
 #: src/apps/diskutil/main.cpp:960
 msgid "This volume is in use by the system: it can't be erased, partitioned or unmounted while Velocity OS runs from it."
-msgstr "ระบบกำลังใช้วอลุ่มนี้อยู่: ลบ แบ่งพาร์ทิชัน หรือเลิกเมานท์ไม่ได้ระหว่างที่ Velocity OS ทำงานจากวอลุ่มนี้"
+msgstr "ระบบกำลังใช้วอลุ่มนี้อยู่: ลบ แบ่งพาร์ทิชัน หรือเลิกเมานต์ไม่ได้ระหว่างที่ Velocity OS ทำงานจากวอลุ่มนี้"
 
 #: src/apps/diskutil/main.cpp:974
 msgid "Reserved"
@@ -360,7 +360,7 @@ msgstr "สงวนไว้"
 
 #: src/apps/diskutil/main.cpp:977
 msgid "Not mounted: usage unknown"
-msgstr "ไม่ได้เมานท์: ไม่ทราบการใช้งาน"
+msgstr "ไม่ได้เมานต์: ไม่ทราบการใช้งาน"
 
 #: src/apps/diskutil/main.cpp:986
 #: src/apps/diskutil/main.cpp:1102
@@ -385,7 +385,7 @@ msgstr "ลบข้อมูล…"
 #: src/apps/diskutil/main.cpp:1146
 #: src/apps/diskutil/main.cpp:3057
 msgid "Eject"
-msgstr "นำออก"
+msgstr "ดีดออก"
 
 #: src/apps/diskutil/main.cpp:1152
 #: src/apps/diskutil/main.cpp:1167
@@ -443,7 +443,7 @@ msgstr "ถ่ายสแนปช็อต"
 
 #: src/apps/diskutil/main.cpp:1252
 msgid "The operation failed."
-msgstr "การดำเนินการล้มเหลว"
+msgstr "ดำเนินการไม่สำเร็จ"
 
 #: src/apps/diskutil/main.cpp:1463
 #: src/apps/diskutil/main.cpp:1862
@@ -464,7 +464,7 @@ msgstr "“%1” มีข้อมูลมากเกินกว่าจะ
 
 #: src/apps/diskutil/main.cpp:1630
 msgid "“%1” is in use by the system and can't be removed."
-msgstr "ระบบกำลังใช้ “%1” อยู่ จึงเอาออกไม่ได้"
+msgstr "ระบบกำลังใช้ “%1” อยู่ จึงนำออกไม่ได้"
 
 #: src/apps/diskutil/main.cpp:1646
 msgid "“%1” can't be shrunk (%2)."
@@ -557,25 +557,25 @@ msgstr "ล็อกวอลุ่มไม่ได้"
 #: src/apps/diskutil/main.cpp:2106
 #: src/apps/diskutil/main.cpp:2112
 msgid "The volume couldn't be unmounted."
-msgstr "เลิกเมานท์วอลุ่มไม่ได้"
+msgstr "เลิกเมานต์วอลุ่มไม่ได้"
 
 #: src/apps/diskutil/main.cpp:2107
 #: src/apps/diskutil/main.cpp:2113
 #: src/apps/diskutil/main.cpp:2179
 msgid "The volume couldn't be mounted."
-msgstr "เมานท์วอลุ่มไม่ได้"
+msgstr "เมานต์วอลุ่มไม่ได้"
 
 #: src/apps/diskutil/main.cpp:2119
 msgid "The dataset couldn't be mounted or unmounted."
-msgstr "เมานท์หรือเลิกเมานท์ Dataset ไม่ได้"
+msgstr "เมานต์หรือเลิกเมานต์ Dataset ไม่ได้"
 
 #: src/apps/diskutil/main.cpp:2134
 msgid "The volumes couldn't be unmounted."
-msgstr "เลิกเมานท์วอลุ่มไม่ได้"
+msgstr "เลิกเมานต์วอลุ่มไม่ได้"
 
 #: src/apps/diskutil/main.cpp:2147
 msgid "The disk couldn't be ejected."
-msgstr "นำดิสก์ออกไม่ได้"
+msgstr "ดีดดิสก์ออกไม่ได้"
 
 #: src/apps/diskutil/main.cpp:2154
 msgid "Unlock “%1”"
@@ -583,7 +583,7 @@ msgstr "ปลดล็อก “%1”"
 
 #: src/apps/diskutil/main.cpp:2155
 msgid "Enter the passphrase to unlock this encrypted volume."
-msgstr "ป้อนวลีรหัสผ่านเพื่อปลดล็อกวอลุ่มที่เข้ารหัสนี้"
+msgstr "ใส่วลีรหัสผ่านเพื่อปลดล็อกวอลุ่มที่เข้ารหัสนี้"
 
 #: src/apps/diskutil/main.cpp:2158
 #: src/apps/diskutil/main.cpp:2240
@@ -596,7 +596,7 @@ msgstr "ปลดล็อก"
 
 #: src/apps/diskutil/main.cpp:2162
 msgid "Enter the passphrase."
-msgstr "ป้อนวลีรหัสผ่าน"
+msgstr "ใส่วลีรหัสผ่าน"
 
 #: src/apps/diskutil/main.cpp:2165
 msgid "Unlocking…"
@@ -644,7 +644,7 @@ msgstr "การลบข้อมูลวอลุ่มนี้จะลบ
 
 #: src/apps/diskutil/main.cpp:2233
 msgid "Scheme"
-msgstr "แผนผัง"
+msgstr "แผนผังพาร์ทิชัน"
 
 #: src/apps/diskutil/main.cpp:2243
 msgid "Verify"
@@ -672,7 +672,7 @@ msgstr "กำลังลบข้อมูล “%1”…"
 
 #: src/apps/diskutil/main.cpp:2271
 msgid "Unmounting its volumes"
-msgstr "กำลังเลิกเมานท์วอลุ่ม"
+msgstr "กำลังเลิกเมานต์วอลุ่ม"
 
 #: src/apps/diskutil/main.cpp:2271
 msgid "Writing a new %1"
@@ -685,7 +685,7 @@ msgstr "กำลังสร้าง “%1” (%2)"
 
 #: src/apps/diskutil/main.cpp:2273
 msgid "Unmounting"
-msgstr "กำลังเลิกเมานท์"
+msgstr "กำลังเลิกเมานต์"
 
 #: src/apps/diskutil/main.cpp:2273
 #: src/apps/diskutil/main.cpp:2439
@@ -698,11 +698,11 @@ msgstr "ลบข้อมูลเสร็จแล้ว"
 
 #: src/apps/diskutil/main.cpp:2318
 msgid "Run First Aid on “%1”?"
-msgstr "เรียกใช้การปฐมพยาบาลกับ “%1” ไหม"
+msgstr "ตรวจซ่อม “%1” ไหม"
 
 #: src/apps/diskutil/main.cpp:2319
 msgid "First Aid checks the volume for errors, and repairs it if needed. Mounted volumes are unmounted while they are checked, then mounted again."
-msgstr "การปฐมพยาบาลจะตรวจหาข้อผิดพลาดของวอลุ่มและซ่อมแซมหากจำเป็น วอลุ่มที่เมานท์อยู่จะถูกเลิกเมานท์ระหว่างตรวจ แล้วเมานท์กลับ"
+msgstr "ตรวจซ่อมจะหาข้อผิดพลาดในวอลุ่มและซ่อมให้ถ้าจำเป็น วอลุ่มที่เมานต์อยู่จะถูกเลิกเมานต์ระหว่างตรวจ แล้วเมานต์กลับให้"
 
 #: src/apps/diskutil/main.cpp:2320
 msgid "Run"
@@ -710,7 +710,7 @@ msgstr "เรียกใช้"
 
 #: src/apps/diskutil/main.cpp:2324
 msgid "Running First Aid…"
-msgstr "กำลังปฐมพยาบาล…"
+msgstr "กำลังตรวจซ่อม…"
 
 #: src/apps/diskutil/main.cpp:2326
 msgid "Checking “%1”"
@@ -718,11 +718,11 @@ msgstr "กำลังตรวจ “%1”"
 
 #: src/apps/diskutil/main.cpp:2333
 msgid "First Aid found no problems."
-msgstr "การปฐมพยาบาลไม่พบปัญหา"
+msgstr "ตรวจแล้วไม่พบปัญหา"
 
 #: src/apps/diskutil/main.cpp:2334
 msgid "First Aid found problems on %1 volumes."
-msgstr "การปฐมพยาบาลพบปัญหาใน %1 วอลุ่ม"
+msgstr "ตรวจพบปัญหาใน %1 วอลุ่ม"
 
 #: src/apps/diskutil/main.cpp:2335
 msgid "“%1” needs repair."
@@ -746,7 +746,7 @@ msgstr "กำลังซ่อมแซม “%1”"
 
 #: src/apps/diskutil/main.cpp:2348
 msgid "First Aid process is complete."
-msgstr "การปฐมพยาบาลเสร็จแล้ว"
+msgstr "ตรวจซ่อมเสร็จแล้ว"
 
 #: src/apps/diskutil/main.cpp:2374
 msgid "“%1” has errors"
@@ -767,7 +767,7 @@ msgstr "ชื่อ Logical Volume ใช้ได้เฉพาะตัว�
 #: src/apps/diskutil/main.cpp:2426
 #: src/apps/diskutil/main.cpp:2546
 msgid "Enter a size, like 20 GB."
-msgstr "ป้อนขนาด เช่น 20 GB"
+msgstr "ใส่ขนาด เช่น 20 GB"
 
 #: src/apps/diskutil/main.cpp:2427
 msgid "There is only %1 free."
@@ -787,7 +787,7 @@ msgstr "เพิ่ม Dataset ใน “%1”"
 
 #: src/apps/diskutil/main.cpp:2449
 msgid "A dataset is a filesystem in the pool, with its own settings and snapshots. It is mounted under its parent."
-msgstr "Dataset คือระบบไฟล์ใน Pool ที่มีการตั้งค่าและสแนปช็อตของตัวเอง และจะเมานท์อยู่ใต้ Dataset แม่"
+msgstr "Dataset คือระบบไฟล์ใน Pool ที่มีการตั้งค่าและสแนปช็อตของตัวเอง และจะเมานต์อยู่ใต้ Dataset แม่"
 
 #: src/apps/diskutil/main.cpp:2452
 msgid "untitled"
@@ -946,7 +946,7 @@ msgstr "ไม่มีพาร์ทิชันว่างสำหรับ
 
 #: src/apps/diskutil/main.cpp:2628
 msgid "Make a partition first (Partition…), or unmount one."
-msgstr "สร้างพาร์ทิชันก่อน (แบ่งพาร์ทิชัน…) หรือเลิกเมานท์สักพาร์ทิชัน"
+msgstr "สร้างพาร์ทิชันก่อน (แบ่งพาร์ทิชัน…) หรือเลิกเมานต์สักพาร์ทิชัน"
 
 #: src/apps/diskutil/main.cpp:2630
 msgid "New Volume Group"
@@ -978,15 +978,15 @@ msgstr "คงไว้ (%1)"
 
 #: src/apps/diskutil/main.cpp:2782
 msgid "use Erase"
-msgstr "ใช้ลบข้อมูล"
+msgstr "ใช้ “ลบข้อมูล”"
 
 #: src/apps/diskutil/main.cpp:3044
 msgid "Unmount"
-msgstr "เลิกเมานท์"
+msgstr "เลิกเมานต์"
 
 #: src/apps/diskutil/main.cpp:3044
 msgid "Mount"
-msgstr "เมานท์"
+msgstr "เมานต์"
 
 #: src/apps/diskutil/main.cpp:3045
 msgid "Add Logical Volume…"
@@ -1022,5 +1022,5 @@ msgstr "รีเฟรช"
 
 #: src/apps/diskutil/main.cpp:3054
 msgid "First Aid…"
-msgstr "ปฐมพยาบาล…"
+msgstr "ตรวจซ่อม…"
 

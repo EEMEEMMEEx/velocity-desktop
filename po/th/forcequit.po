@@ -4,22 +4,22 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
 msgid "If an app doesn't respond for a while, select its name and click Force Quit."
-msgstr "ถ้าแอปไม่ตอบสนองเป็นเวลานาน ให้เลือกชื่อแอปแล้วคลิก บังคับออก"
+msgstr "ถ้าแอปค้างไม่ตอบสนอง ให้เลือกชื่อแอปแล้วคลิก “บังคับปิด”"
 
 msgid "No apps are open"
-msgstr "ไม่มีแอปที่เปิดอยู่"
+msgstr "ไม่มีแอปเปิดอยู่"
 
 msgid "Relaunch"
 msgstr "เปิดใหม่"
 
 msgid "You can open this window by pressing Option-Command-Esc."
-msgstr "เปิดหน้าต่างนี้ได้โดยกด Option-Command-Esc"
+msgstr "กด Option-Command-Esc เพื่อเปิดหน้าต่างนี้ได้ทุกเมื่อ"
 
 msgid "Do you want to relaunch “%1”?"
-msgstr "คุณต้องการเปิด “%1” ใหม่หรือไม่"
+msgstr "เปิด “%1” ใหม่ไหม"
 
 msgid "Do you want to force %1 app to quit?"
-msgstr "คุณต้องการบังคับให้ %1 แอปออกหรือไม่"
+msgstr "บังคับปิด %1 แอปไหม"
 
 msgid "Do you want to force %1 apps to quit?"
-msgstr "คุณต้องการบังคับให้ %1 แอปออกหรือไม่"
+msgstr "บังคับปิด %1 แอปไหม"

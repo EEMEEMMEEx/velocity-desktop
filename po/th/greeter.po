@@ -10,19 +10,19 @@ msgstr "%Aที่ %-d %B"
 
 #: src/greeter/main.cpp:525
 msgid "Enter Password"
-msgstr "ป้อนรหัสผ่าน"
+msgstr "ใส่รหัสผ่าน"
 
 #: src/greeter/main.cpp:548
 msgid "Caps Lock is on"
 msgstr "Caps Lock เปิดอยู่"
 
 #: src/greeter/main.cpp:761
-msgid "Can’t reach the login service (greetd)."
+msgid "Can't reach the login service (greetd)."
 msgstr "ติดต่อบริการเข้าสู่ระบบ (greetd) ไม่ได้"
 
 #: src/greeter/main.cpp:860
-msgid "You can’t log in right now."
-msgstr "เข้าสู่ระบบไม่ได้ในขณะนี้"
+msgid "You can't log in right now."
+msgstr "ยังเข้าสู่ระบบไม่ได้ในตอนนี้"
 
 #: src/greeter/main.cpp:867
 msgid "The login service stopped."

@@ -358,7 +358,7 @@ void ActivityMonitor::signalProcess(int pid, int sig, bool admin) {
         const char* argv[] = {"pkexec", "kill", "-s", sig == SIGKILL ? "KILL" : "TERM", spid.c_str(), nullptr};
         GError* err = nullptr;
         if (!g_spawn_async(nullptr, (gchar**)argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, &err)) {
-            alert(tr("The process couldn't be quit."), err && err->message ? std::string(err->message) : trf("%1 could not be started.", "pkexec"));
+            alert(tr("The process couldn't be quit."), err && err->message ? std::string(err->message) : trf("%1 couldn't be started.", "pkexec"));
             if (err) g_error_free(err);
             return;
         }

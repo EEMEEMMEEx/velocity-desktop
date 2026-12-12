@@ -16,13 +16,13 @@ msgid "Terminal"
 msgstr "เทอร์มินัล"
 
 msgid "System Settings"
-msgstr "การตั้งค่าระบบ"
+msgstr "ตั้งค่าระบบ"
 
 msgid "Activity Monitor"
-msgstr "ตัวตรวจสอบกิจกรรม"
+msgstr "ตัวติดตามกิจกรรม"
 
 msgid "Preview"
-msgstr "ดูตัวอย่าง"
+msgstr "ดูภาพ"
 
 msgid "Calculator"
 msgstr "เครื่องคิดเลข"
@@ -34,25 +34,25 @@ msgid "About %1"
 msgstr "เกี่ยวกับ %1"
 
 msgid "Settings…"
-msgstr "การตั้งค่า…"
+msgstr "ตั้งค่า…"
 
 msgid "Hide %1"
 msgstr "ซ่อน %1"
 
 msgid "Hide Others"
-msgstr "ซ่อนรายการอื่น"
+msgstr "ซ่อนแอปอื่น"
 
 msgid "Show All"
 msgstr "แสดงทั้งหมด"
 
 msgid "Quit %1"
-msgstr "ออกจาก %1"
+msgstr "ปิด %1"
 
 msgid "Window"
 msgstr "หน้าต่าง"
 
 msgid "Minimize"
-msgstr "ย่อ"
+msgstr "ย่อหน้าต่าง"
 
 msgid "Zoom"
 msgstr "ซูม"
@@ -77,7 +77,7 @@ msgid "View"
 msgstr "มุมมอง"
 
 msgid "Go"
-msgstr "ไป"
+msgstr "ไปที่"
 
 msgid "Undo"
 msgstr "เลิกทำ"
@@ -110,7 +110,7 @@ msgid "OK"
 msgstr "ตกลง"
 
 msgid "Done"
-msgstr "เสร็จสิ้น"
+msgstr "เสร็จ"
 
 msgid "Close"
 msgstr "ปิด"
@@ -125,7 +125,7 @@ msgid "Delete"
 msgstr "ลบ"
 
 msgid "Remove"
-msgstr "เอาออก"
+msgstr "นำออก"
 
 msgid "Add"
 msgstr "เพิ่ม"
@@ -143,19 +143,19 @@ msgid "Don't Allow"
 msgstr "ไม่อนุญาต"
 
 msgid "Quit"
-msgstr "ออก"
+msgstr "ปิด"
 
 msgid "Force Quit"
-msgstr "บังคับออก"
+msgstr "บังคับปิด"
 
 msgid "New Window"
 msgstr "หน้าต่างใหม่"
 
 msgid "Enter Full Screen"
-msgstr "เข้าสู่โหมดเต็มหน้าจอ"
+msgstr "เข้าโหมดเต็มจอ"
 
 msgid "Exit Full Screen"
-msgstr "ออกจากโหมดเต็มหน้าจอ"
+msgstr "ออกจากโหมดเต็มจอ"
 
 msgid "Trash"
 msgstr "ถังขยะ"

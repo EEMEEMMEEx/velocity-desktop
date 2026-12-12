@@ -26,7 +26,7 @@ msgstr "เธรด"
 
 #: src/apps/activity/main.cpp:46
 msgid "Private Memory"
-msgstr "หน่วยความจำส่วนตัว"
+msgstr "หน่วยความจำเฉพาะ"
 
 #: src/apps/activity/main.cpp:46
 msgid "Swap"
@@ -54,7 +54,7 @@ msgstr "โปรเซสทั้งหมด"
 
 #: src/apps/activity/main.cpp:56
 msgid "All Processes, Hierarchically"
-msgstr "โปรเซสทั้งหมดตามลำดับชั้น"
+msgstr "โปรเซสทั้งหมด (แบบลำดับชั้น)"
 
 #: src/apps/activity/main.cpp:56
 msgid "My Processes"
@@ -62,7 +62,7 @@ msgstr "โปรเซสของฉัน"
 
 #: src/apps/activity/main.cpp:57
 msgid "System Processes"
-msgstr "โปรเซสของระบบ"
+msgstr "โปรเซสระบบ"
 
 #: src/apps/activity/main.cpp:57
 msgid "Other User Processes"
@@ -70,19 +70,19 @@ msgstr "โปรเซสของผู้ใช้อื่น"
 
 #: src/apps/activity/main.cpp:57
 msgid "Active Processes"
-msgstr "โปรเซสที่ทำงานอยู่"
+msgstr "โปรเซสที่กำลังทำงาน"
 
 #: src/apps/activity/main.cpp:59
 msgid "Update Very Often (1 sec)"
-msgstr "อัปเดตบ่อยมาก (1 วินาที)"
+msgstr "อัปเดตถี่มาก (1 วินาที)"
 
 #: src/apps/activity/main.cpp:59
 msgid "Update Often (2 sec)"
-msgstr "อัปเดตบ่อย (2 วินาที)"
+msgstr "อัปเดตถี่ (2 วินาที)"
 
 #: src/apps/activity/main.cpp:59
 msgid "Update Normally (5 sec)"
-msgstr "อัปเดตตามปกติ (5 วินาที)"
+msgstr "อัปเดตปกติ (5 วินาที)"
 
 #: src/apps/activity/main.cpp:88
 msgid "Running"
@@ -94,11 +94,11 @@ msgstr "พักอยู่"
 
 #: src/apps/activity/main.cpp:90
 msgid "Waiting for the disk"
-msgstr "กำลังรอดิสก์"
+msgstr "รอดิสก์"
 
 #: src/apps/activity/main.cpp:91
 msgid "Zombie (ended, not yet collected)"
-msgstr "ซอมบี้ (สิ้นสุดแล้ว แต่ยังไม่ถูกเก็บกวาด)"
+msgstr "ซอมบี้ (จบแล้ว แต่ยังไม่ถูกเก็บ)"
 
 #: src/apps/activity/main.cpp:92
 msgid "Stopped"
@@ -107,40 +107,40 @@ msgstr "หยุดแล้ว"
 #: src/apps/activity/main.cpp:93
 #: src/sphere/system.cpp:1911
 msgid "Idle"
-msgstr "ไม่ได้ใช้งาน"
+msgstr "ว่าง"
 
 #: src/apps/activity/main.cpp:333
 msgid "“%1” can't be quit."
-msgstr "ไม่สามารถออกจาก “%1” ได้"
+msgstr "ปิด “%1” ไม่ได้"
 
 #: src/apps/activity/main.cpp:333
 msgid "It is part of the system: quitting it would stop the computer."
-msgstr "โปรเซสนี้เป็นส่วนหนึ่งของระบบ การออกจากโปรเซสนี้จะทำให้คอมพิวเตอร์หยุดทำงาน"
+msgstr "โปรเซสนี้เป็นส่วนหนึ่งของระบบ ถ้าปิดไป คอมพิวเตอร์จะหยุดทำงาน"
 
 #: src/apps/activity/main.cpp:338
 msgid "Do you really want to quit “%1”?"
-msgstr "คุณต้องการออกจาก “%1” จริงๆ ใช่หรือไม่"
+msgstr "ต้องการปิด “%1” จริง ๆ ใช่ไหม"
 
 #: src/apps/activity/main.cpp:339
 msgid "(That is Activity Monitor itself.)"
-msgstr "(นี่คือตัวตรวจสอบกิจกรรมเอง)"
+msgstr "(นี่คือตัวติดตามกิจกรรมเอง)"
 
 #: src/apps/activity/main.cpp:341
 msgid "The desktop needs it: the screen may go blank until it starts again."
-msgstr "เดสก์ท็อปต้องใช้โปรเซสนี้ หน้าจออาจว่างเปล่าจนกว่าโปรเซสจะเริ่มทำงานอีกครั้ง"
+msgstr "เดสก์ท็อปต้องใช้โปรเซสนี้ หน้าจออาจมืดไปจนกว่าโปรเซสจะเริ่มทำงานอีกครั้ง"
 
 #: src/apps/activity/main.cpp:342
 msgid "Are you sure you want to quit this process?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการออกจากโปรเซสนี้"
+msgstr "ต้องการปิดโปรเซสนี้ใช่ไหม"
 
 #: src/apps/activity/main.cpp:354
 #: src/apps/activity/main.cpp:374
 msgid "The process couldn't be quit."
-msgstr "ไม่สามารถออกจากโปรเซสได้"
+msgstr "ปิดโปรเซสไม่ได้"
 
 #: src/apps/activity/main.cpp:354
-msgid "%1 could not be started."
-msgstr "ไม่สามารถเริ่ม %1 ได้"
+msgid "%1 couldn't be started."
+msgstr "เปิด %1 ไม่ได้"
 
 #: src/apps/activity/main.cpp:367
 msgid "another user"
@@ -152,32 +152,32 @@ msgstr "“%1” เป็นของ %2"
 
 #: src/apps/activity/main.cpp:369
 msgid "Quitting another user's process needs an administrator's password."
-msgstr "การออกจากโปรเซสของผู้ใช้อื่นต้องใช้รหัสผ่านของผู้ดูแลระบบ"
+msgstr "การปิดโปรเซสของผู้ใช้อื่นต้องใช้รหัสผ่านผู้ดูแลระบบ"
 
 #: src/apps/activity/main.cpp:370
 msgid "Force Quit as Administrator"
-msgstr "บังคับออกในฐานะผู้ดูแลระบบ"
+msgstr "บังคับปิดในฐานะผู้ดูแลระบบ"
 
 #: src/apps/activity/main.cpp:370
 msgid "Quit as Administrator"
-msgstr "ออกในฐานะผู้ดูแลระบบ"
+msgstr "ปิดในฐานะผู้ดูแลระบบ"
 
 #: src/apps/activity/main.cpp:423
 msgid "Inspect"
-msgstr "ตรวจสอบ"
+msgstr "ดูรายละเอียด"
 
 #: src/apps/activity/main.cpp:424
 #: src/apps/activity/main.cpp:1066
 msgid "Quit Process…"
-msgstr "ออกจากโปรเซส…"
+msgstr "ปิดโปรเซส…"
 
 #: src/apps/activity/main.cpp:552
 msgid "Quit Process"
-msgstr "ออกจากโปรเซส"
+msgstr "ปิดโปรเซส"
 
 #: src/apps/activity/main.cpp:553
 msgid "Inspect Process"
-msgstr "ตรวจสอบโปรเซส"
+msgstr "ดูรายละเอียดโปรเซส"
 
 #: src/apps/activity/main.cpp:761
 msgid "System:"
@@ -190,11 +190,11 @@ msgstr "ผู้ใช้:"
 
 #: src/apps/activity/main.cpp:762
 msgid "Idle:"
-msgstr "ไม่ได้ใช้งาน:"
+msgstr "ว่าง:"
 
 #: src/apps/activity/main.cpp:763
 msgid "CPU LOAD"
-msgstr "ภาระ CPU"
+msgstr "โหลด CPU"
 
 #: src/apps/activity/main.cpp:764
 #: src/apps/activity/main.cpp:1046
@@ -219,7 +219,7 @@ msgstr "หน่วยความจำที่ใช้:"
 
 #: src/apps/activity/main.cpp:772
 msgid "Cached Files:"
-msgstr "ไฟล์ที่แคชไว้:"
+msgstr "ไฟล์ในแคช:"
 
 #: src/apps/activity/main.cpp:772
 msgid "Swap Used:"
@@ -235,15 +235,15 @@ msgstr "ภาระหน่วยความจำ"
 
 #: src/apps/activity/main.cpp:774
 msgid "App Memory:"
-msgstr "หน่วยความจำแอป:"
+msgstr "หน่วยความจำของแอป:"
 
 #: src/apps/activity/main.cpp:774
 msgid "Wired Memory:"
-msgstr "หน่วยความจำแบบตรึง:"
+msgstr "หน่วยความจำที่ตรึงไว้:"
 
 #: src/apps/activity/main.cpp:775
 msgid "Compressed:"
-msgstr "บีบอัด:"
+msgstr "บีบอัดแล้ว:"
 
 #: src/apps/activity/main.cpp:776
 msgid "Pressure:"
@@ -255,7 +255,7 @@ msgstr "วิกฤต"
 
 #: src/apps/activity/main.cpp:776
 msgid "Warning"
-msgstr "เตือน"
+msgstr "เฝ้าระวัง"
 
 #: src/apps/activity/main.cpp:776
 #: src/apps/settings/main.cpp:734
@@ -264,19 +264,19 @@ msgstr "ปกติ"
 
 #: src/apps/activity/main.cpp:780
 msgid "Reads in:"
-msgstr "การอ่าน:"
+msgstr "อ่านเข้า:"
 
 #: src/apps/activity/main.cpp:780
 msgid "Writes out:"
-msgstr "การเขียน:"
+msgstr "เขียนออก:"
 
 #: src/apps/activity/main.cpp:781
 msgid "Reads in/sec:"
-msgstr "การอ่าน/วินาที:"
+msgstr "อ่านเข้า/วินาที:"
 
 #: src/apps/activity/main.cpp:781
 msgid "Writes out/sec:"
-msgstr "การเขียน/วินาที:"
+msgstr "เขียนออก/วินาที:"
 
 #: src/apps/activity/main.cpp:782
 msgid "DATA READ / WRITTEN"
@@ -316,11 +316,11 @@ msgstr "แพ็กเก็ตขาออก/วินาที:"
 
 #: src/apps/activity/main.cpp:791
 msgid "DATA RECEIVED / SENT"
-msgstr "ข้อมูลที่ได้รับ / ส่ง"
+msgstr "ข้อมูลที่รับ / ส่ง"
 
 #: src/apps/activity/main.cpp:792
 msgid "Data received:"
-msgstr "ข้อมูลที่ได้รับ:"
+msgstr "ข้อมูลที่รับ:"
 
 #: src/apps/activity/main.cpp:793
 msgid "Data sent:"
@@ -328,7 +328,7 @@ msgstr "ข้อมูลที่ส่ง:"
 
 #: src/apps/activity/main.cpp:794
 msgid "Data received/sec:"
-msgstr "ข้อมูลที่ได้รับ/วินาที:"
+msgstr "ข้อมูลที่รับ/วินาที:"
 
 #: src/apps/activity/main.cpp:795
 msgid "Data sent/sec:"
@@ -348,7 +348,7 @@ msgstr "รหัสโปรเซส %1"
 
 #: src/apps/activity/main.cpp:1014
 msgid "This process has ended."
-msgstr "โปรเซสนี้สิ้นสุดแล้ว"
+msgstr "โปรเซสนี้จบการทำงานแล้ว"
 
 #: src/apps/activity/main.cpp:1037
 msgid "%b %e, %Y at %H:%M:%S"
@@ -356,7 +356,7 @@ msgstr "%-d %b %Y เวลา %H:%M:%S"
 
 #: src/apps/activity/main.cpp:1039
 msgid "Parent Process:"
-msgstr "โปรเซสหลัก:"
+msgstr "โปรเซสแม่:"
 
 #: src/apps/activity/main.cpp:1041
 msgid "State:"
@@ -376,7 +376,7 @@ msgstr "หน่วยความจำ:"
 
 #: src/apps/activity/main.cpp:1049
 msgid "Private Memory:"
-msgstr "หน่วยความจำส่วนตัว:"
+msgstr "หน่วยความจำเฉพาะ:"
 
 #: src/apps/activity/main.cpp:1050
 msgid "Swap:"
@@ -384,7 +384,7 @@ msgstr "Swap:"
 
 #: src/apps/activity/main.cpp:1052
 msgid "Executable:"
-msgstr "ไฟล์ปฏิบัติการ:"
+msgstr "ไฟล์โปรแกรม:"
 
 #: src/apps/activity/main.cpp:1052
 msgid "(not readable: another user's)"

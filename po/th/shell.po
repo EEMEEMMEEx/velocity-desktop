@@ -28,17 +28,17 @@ msgstr "กำลังชาร์จ"
 #: src/apps/settings/main.cpp:739
 #: src/shell/topbar.cpp:421
 msgid "Power Adapter"
-msgstr "อะแดปเตอร์แปลงไฟ"
+msgstr "สายชาร์จ"
 
 #: src/apps/settings/main.cpp:744
 #: src/shell/topbar.cpp:431
 msgid "Low Power"
-msgstr "พลังงานต่ำ"
+msgstr "ประหยัดพลังงาน"
 
 #: src/apps/settings/main.cpp:744
 #: src/shell/topbar.cpp:433
 msgid "High Power"
-msgstr "พลังงานสูง"
+msgstr "ประสิทธิภาพสูง"
 
 #: src/apps/settings/main.cpp:754
 #: src/shell/topbar.cpp:425
@@ -57,7 +57,7 @@ msgstr "ผลลัพธ์"
 
 #: src/shell/launchpad.cpp:117
 msgid "Suggestions"
-msgstr "คำแนะนำ"
+msgstr "แนะนำ"
 
 #: src/shell/launchpad.cpp:226
 #: src/shell/shell.cpp:119
@@ -71,11 +71,11 @@ msgstr "แสดงน้อยลง"
 
 #: src/shell/launchpad.cpp:248
 msgid "Show More"
-msgstr "แสดงเพิ่มเติม"
+msgstr "แสดงเพิ่ม"
 
 #: src/shell/launchpad.cpp:312
-msgid "Could not open the application."
-msgstr "ไม่สามารถเปิดแอปพลิเคชันได้"
+msgid "Couldn't open the application."
+msgstr "เปิดแอปไม่ได้"
 
 #: src/shell/missioncontrol.cpp:135
 msgid "No Windows"
@@ -107,11 +107,11 @@ msgstr "โน้ต"
 
 #: src/shell/shell.cpp:167
 msgid "Velocity OS wants to make changes."
-msgstr "Velocity OS ต้องการทำการเปลี่ยนแปลง"
+msgstr "Velocity OS ต้องการเปลี่ยนแปลงระบบ"
 
 #: src/shell/shell.cpp:1356
 msgid "%1 isn't part of Velocity OS yet."
-msgstr "%1 ยังไม่ได้เป็นส่วนหนึ่งของ Velocity OS"
+msgstr "Velocity OS ยังไม่มี %1"
 
 #: src/shell/shell.cpp:1393
 #: src/shell/shell.cpp:1409
@@ -124,7 +124,7 @@ msgstr "แสดงหน้าต่าง"
 
 #: src/shell/shell.cpp:1425
 msgid "Open in Files"
-msgstr "เปิดในแอปไฟล์"
+msgstr "เปิดในตัวจัดการไฟล์"
 
 #: src/shell/shell.cpp:1429
 #: src/shell/topbar.cpp:213
@@ -149,11 +149,11 @@ msgstr "ไม่มีไมโครโฟน"
 
 #: src/shell/shell.cpp:1600
 msgid "Audio Settings…"
-msgstr "การตั้งค่าเสียง…"
+msgstr "ตั้งค่าเสียง…"
 
 #: src/shell/shell.cpp:1643
 msgid "Not Playing"
-msgstr "ไม่ได้เล่น"
+msgstr "ไม่ได้เล่นอะไรอยู่"
 
 #: src/shell/shell.cpp:2007
 #: src/shell/shell.cpp:2012
@@ -166,7 +166,7 @@ msgstr "บันทึกไว้ใน รูปภาพ ▸ Screenshots"
 
 #: src/shell/shell.cpp:2012
 msgid "Copied to the clipboard"
-msgstr "คัดลอกไปยังคลิปบอร์ดแล้ว"
+msgstr "คัดลอกไปที่คลิปบอร์ดแล้ว"
 
 #: src/shell/shell.cpp:2441
 msgid "Screen Sharing Isn't Set Up"
@@ -182,15 +182,15 @@ msgstr "%-d %b"
 
 #: src/shell/topbar.cpp:108
 msgid "About This PC"
-msgstr "เกี่ยวกับ PC เครื่องนี้"
+msgstr "เกี่ยวกับเครื่องนี้"
 
 #: src/shell/topbar.cpp:108
 msgid "System Settings…"
-msgstr "การตั้งค่าระบบ…"
+msgstr "ตั้งค่าระบบ…"
 
 #: src/shell/topbar.cpp:109
 msgid "Software Update…"
-msgstr "รายการอัปเดตซอฟต์แวร์…"
+msgstr "อัปเดตซอฟต์แวร์…"
 
 #: src/shell/topbar.cpp:113
 msgid "Recent Items"
@@ -202,11 +202,11 @@ msgstr "ไม่มีรายการล่าสุด"
 
 #: src/shell/topbar.cpp:124
 msgid "Force Quit…"
-msgstr "บังคับออก…"
+msgstr "บังคับปิด…"
 
 #: src/shell/topbar.cpp:127
 msgid "Restart…"
-msgstr "เริ่มการทำงานใหม่…"
+msgstr "รีสตาร์ต…"
 
 #: src/shell/topbar.cpp:128
 msgid "Shut Down…"
@@ -222,7 +222,7 @@ msgstr "ล้างถังขยะ…"
 
 #: src/shell/topbar.cpp:145
 msgid "New Files Window"
-msgstr "หน้าต่างไฟล์ใหม่"
+msgstr "หน้าต่างตัวจัดการไฟล์ใหม่"
 
 #: src/shell/topbar.cpp:145
 msgid "New Terminal"
@@ -230,20 +230,20 @@ msgstr "เทอร์มินัลใหม่"
 
 #: src/shell/topbar.cpp:147
 msgid "as Icons"
-msgstr "เป็นไอคอน"
+msgstr "แบบไอคอน"
 
 #: src/shell/topbar.cpp:147
 msgid "as List"
-msgstr "เป็นรายการ"
+msgstr "แบบรายการ"
 
 #: src/shell/topbar.cpp:161
 #: src/shell/topbar.cpp:326
 msgid "The request failed."
-msgstr "คำขอล้มเหลว"
+msgstr "ดำเนินการไม่สำเร็จ"
 
 #: src/shell/topbar.cpp:196
 msgid "Restart"
-msgstr "เริ่มการทำงานใหม่"
+msgstr "รีสตาร์ต"
 
 #: src/shell/topbar.cpp:196
 msgid "Shut Down"
@@ -255,31 +255,31 @@ msgstr "ออกจากระบบ"
 
 #: src/shell/topbar.cpp:200
 msgid "Are you sure you want to restart your computer now?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการเริ่มการทำงานคอมพิวเตอร์ของคุณใหม่ตอนนี้"
+msgstr "รีสตาร์ตเครื่องตอนนี้เลยไหม"
 
 #: src/shell/topbar.cpp:201
 msgid "Are you sure you want to shut down your computer now?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการปิดคอมพิวเตอร์ของคุณตอนนี้"
+msgstr "ปิดเครื่องตอนนี้เลยไหม"
 
 #: src/shell/topbar.cpp:202
 msgid "Are you sure you want to quit all applications and log out now?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการออกจากแอปพลิเคชันทั้งหมดและออกจากระบบตอนนี้"
+msgstr "ปิดแอปทั้งหมดและออกจากระบบตอนนี้เลยไหม"
 
 #: src/shell/topbar.cpp:203
 msgid "Applications that are open will be closed."
-msgstr "แอปพลิเคชันที่เปิดอยู่จะถูกปิด"
+msgstr "แอปที่เปิดอยู่ทั้งหมดจะถูกปิด"
 
 #: src/shell/topbar.cpp:211
 msgid "Are you sure you want to permanently erase the %1 item in the Trash?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการลบ %1 รายการในถังขยะอย่างถาวร"
+msgstr "ลบ %1 รายการในถังขยะอย่างถาวรเลยไหม"
 
 #: src/shell/topbar.cpp:211
 msgid "Are you sure you want to permanently erase the %1 items in the Trash?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการลบ %1 รายการในถังขยะอย่างถาวร"
+msgstr "ลบ %1 รายการในถังขยะอย่างถาวรเลยไหม"
 
 #: src/shell/topbar.cpp:213
-msgid "You can’t undo this action."
-msgstr "คุณไม่สามารถเลิกทำการกระทำนี้ได้"
+msgid "You can't undo this action."
+msgstr "ทำแล้วย้อนกลับไม่ได้"
 
 #: src/shell/topbar.cpp:234
 msgid "The README wasn't found next to velocity-shell."
@@ -287,11 +287,11 @@ msgstr "ไม่พบไฟล์ README ในโฟลเดอร์เด�
 
 #: src/shell/topbar.cpp:237
 msgid "Not in this preview"
-msgstr "ไม่มีในรุ่นทดลองนี้"
+msgstr "ยังไม่มีในรุ่นทดลองนี้"
 
 #: src/shell/topbar.cpp:237
 msgid "That command isn't implemented yet."
-msgstr "คำสั่งนี้ยังใช้งานไม่ได้"
+msgstr "คำสั่งนี้ยังไม่พร้อมใช้งาน"
 
 #: src/shell/topbar.cpp:337
 msgid "No Wi-Fi hardware found"
@@ -311,11 +311,11 @@ msgstr "กำลังค้นหาเครือข่าย…"
 
 #: src/shell/topbar.cpp:373
 msgid "Disconnect from %1"
-msgstr "ตัดการเชื่อมต่อจาก %1"
+msgstr "ตัดการเชื่อมต่อ %1"
 
 #: src/shell/topbar.cpp:378
 msgid "Wi-Fi Settings…"
-msgstr "การตั้งค่า Wi-Fi…"
+msgstr "ตั้งค่า Wi-Fi…"
 
 #: src/shell/topbar.cpp:384
 msgid "No Bluetooth hardware found"
@@ -335,7 +335,7 @@ msgstr "อุปกรณ์"
 
 #: src/shell/topbar.cpp:405
 msgid "Bluetooth Settings…"
-msgstr "การตั้งค่าบลูทูธ…"
+msgstr "ตั้งค่าบลูทูธ…"
 
 #: src/shell/topbar.cpp:412
 msgid "Fully Charged"
@@ -343,11 +343,11 @@ msgstr "ชาร์จเต็มแล้ว"
 
 #: src/shell/topbar.cpp:418
 msgid "%1:%2 until full"
-msgstr "อีก %1:%2 จะชาร์จเต็ม"
+msgstr "อีก %1:%2 จะเต็ม"
 
 #: src/shell/topbar.cpp:418
 msgid "%1:%2 remaining"
-msgstr "เหลืออีก %1:%2"
+msgstr "ใช้ได้อีก %1:%2"
 
 #: src/shell/topbar.cpp:419
 msgid "Calculating…"
@@ -355,11 +355,11 @@ msgstr "กำลังคำนวณ…"
 
 #: src/shell/topbar.cpp:421
 msgid "Power Source: %1"
-msgstr "แหล่งพลังงาน: %1"
+msgstr "แหล่งจ่ายไฟ: %1"
 
 #: src/shell/topbar.cpp:436
 msgid "Battery Settings…"
-msgstr "การตั้งค่าแบตเตอรี่…"
+msgstr "ตั้งค่าแบตเตอรี่…"
 
 #: src/shell/topbar.cpp:438
 msgid "Screen Sharing"
@@ -379,15 +379,15 @@ msgstr "หยุดแชร์"
 
 #: src/shell/topbar.cpp:446
 msgid "Input Sources"
-msgstr "แหล่งป้อนข้อมูล"
+msgstr "วิธีป้อนข้อมูล"
 
 #: src/shell/topbar.cpp:453
 msgid "Next Input Source"
-msgstr "แหล่งป้อนข้อมูลถัดไป"
+msgstr "วิธีป้อนข้อมูลถัดไป"
 
 #: src/shell/topbar.cpp:455
 msgid "Keyboard Settings…"
-msgstr "การตั้งค่าแป้นพิมพ์…"
+msgstr "ตั้งค่าแป้นพิมพ์…"
 
 #: src/shell/topbar.cpp:458
 msgid "Do Not Disturb"
@@ -395,23 +395,23 @@ msgstr "ห้ามรบกวน"
 
 #: src/shell/topbar.cpp:460
 msgid "Focus Settings…"
-msgstr "การตั้งค่าโฟกัส…"
+msgstr "ตั้งค่าโฟกัส…"
 
 #: src/shell/topbar.cpp:462
 msgid "Force Quit Applications"
-msgstr "บังคับออกจากแอปพลิเคชัน"
+msgstr "บังคับปิดแอป"
 
 #: src/shell/topbar.cpp:469
 msgid "Do you want to force “%1” to quit?"
-msgstr "คุณต้องการบังคับให้ “%1” ออกหรือไม่"
+msgstr "บังคับปิด “%1” ไหม"
 
 #: src/shell/topbar.cpp:469
 msgid "You will lose any unsaved changes."
-msgstr "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกจะสูญหาย"
+msgstr "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกจะหายไป"
 
 #: src/shell/topbar.cpp:474
 msgid "No Velocity OS apps are open"
-msgstr "ไม่มีแอป Velocity OS ที่เปิดอยู่"
+msgstr "ไม่มีแอป Velocity OS เปิดอยู่"
 
 #: src/shell/topbar.cpp:478
 msgid "Open %1…"
@@ -435,11 +435,11 @@ msgstr "กำลังตรวจสอบ…"
 
 #: src/shell/topbar.cpp:847
 msgid "“%1” wants to share your screen"
-msgstr "“%1” ต้องการแชร์หน้าจอของคุณ"
+msgstr "“%1” ขอแชร์หน้าจอของคุณ"
 
 #: src/shell/topbar.cpp:849
 msgid "Choose what %1 can see. It sees everything shown there until you stop sharing."
-msgstr "เลือกสิ่งที่ %1 จะมองเห็นได้ แอปจะเห็นทุกอย่างที่แสดงอยู่ตรงนั้นจนกว่าคุณจะหยุดแชร์"
+msgstr "เลือกสิ่งที่ %1 จะเห็น แอปจะเห็นทุกอย่างที่แสดงตรงนั้นจนกว่าคุณจะหยุดแชร์"
 
 #: src/shell/topbar.cpp:891
 msgid "Entire Screen"
@@ -461,6 +461,7 @@ msgstr "ย่ออยู่"
 #: src/shell/dockpop.cpp:331
 msgid "No Items"
 msgstr "ไม่มีรายการ"
+
 #: src/shell/shell.cpp
 msgid "Hide Others"
 msgstr "ซ่อนแอปอื่น"
@@ -472,10 +473,10 @@ msgid "You can unplug the power adapter."
 msgstr "ถอดสายชาร์จได้แล้ว"
 
 msgid "%1%% battery left. Your computer will turn off soon unless you plug it in."
-msgstr "แบตเตอรี่เหลือ %1%% เครื่องจะดับในไม่ช้าหากไม่เสียบสายชาร์จ"
+msgstr "แบตเตอรี่เหลือ %1%% เครื่องจะปิดเองในไม่ช้าถ้าไม่เสียบสายชาร์จ"
 
 msgid "%1%% battery left. Plug in your computer, or save your work."
-msgstr "แบตเตอรี่เหลือ %1%% เสียบสายชาร์จ หรือบันทึกงานของคุณไว้ก่อน"
+msgstr "แบตเตอรี่เหลือ %1%% เสียบสายชาร์จ หรือบันทึกงานไว้ก่อน"
 
 msgid "%1%% battery left. Plug in your computer soon."
 msgstr "แบตเตอรี่เหลือ %1%% ควรเสียบสายชาร์จเร็ว ๆ นี้"
@@ -499,13 +500,13 @@ msgid "The VPN server didn't accept the connection."
 msgstr "เซิร์ฟเวอร์ VPN ไม่ยอมรับการเชื่อมต่อ"
 
 msgid "VPN disconnected"
-msgstr "VPN ตัดการเชื่อมต่อแล้ว"
+msgstr "ตัดการเชื่อมต่อ VPN แล้ว"
 
 msgid "“%1” is no longer connected."
-msgstr "“%1” ไม่ได้เชื่อมต่ออยู่แล้ว"
+msgstr "“%1” หลุดการเชื่อมต่อแล้ว"
 
 msgid "%1 (Connecting…)"
 msgstr "%1 (กำลังเชื่อมต่อ…)"
 
 msgid "VPN Settings…"
-msgstr "การตั้งค่า VPN…"
+msgstr "ตั้งค่า VPN…"

@@ -359,7 +359,7 @@ private:
         if (!encrypt_) return "";
         if (crypt_.text.empty()) return tr("Choose a passphrase.");
         if (crypt_.text.size() < 8) return tr("Use at least 8 characters.");
-        if (crypt_.text != crypt2_.text) return tr("The passphrases don’t match.");
+        if (crypt_.text != crypt2_.text) return tr("The passphrases don't match.");
         return "";
     }
     bool canContinue() const;
@@ -652,7 +652,7 @@ void Installer::buildWelcome(ui::Node& root, const Rect& C) {
     const float cw = (C.w - 14) / 2, ch = 132;
     struct Card { const char* hit; const char* sym; std::string title, sub; bool on, enabled; };
     Card cards[2] = {{"mode:install", "internaldrive.fill", tr("Install Velocity OS"),
-                      tr("Put Velocity OS on this computer’s disk. You choose which disk next."), !tryOnly_, canInstall()},
+                      tr("Put Velocity OS on this computer's disk. You choose which disk next."), !tryOnly_, canInstall()},
                      {"mode:try", "play.fill", tr("Try Velocity OS"),
                       tr("Keep using it from this disk. Nothing on the computer changes."), tryOnly_, true}};
     for (int i = 0; i < 2; i++) {
@@ -807,7 +807,7 @@ void Installer::buildSoftware(ui::Node& root, const Rect& C) {
     sep.onPaint([this](const Rect& f) { r().rect(f, 0, fg(0.1f)); });
     y += 18;
     ui::Node& h2 = node(root, {C.x, y, C.w, 18});
-    std::string b = tr("Optimise your computer");
+    std::string b = tr("Optimize your computer");
     h2.onPaint([this, b](const Rect& f) { text(Semibold, 13, f.x, f.y, b, fg(0.85f)); });
     y += 30;
     option(root, C.x, y, C.w, "drivers", drivers_, false, tr("Install third-party software for graphics and Wi-Fi hardware"),
@@ -898,11 +898,11 @@ void Installer::buildDisk(ui::Node& root, const Rect& C) {
 // ---------------------------------------------------------------- 6 account
 std::string Installer::accountError() const {
     if (name_.text.empty()) return tr("Enter your name.");
-    if (name_.text.find(':') != std::string::npos) return tr("The name can’t have a colon.");
-    if (!validHost(host_.text)) return tr("The computer’s name can have letters, digits and hyphens.");
+    if (name_.text.find(':') != std::string::npos) return tr("The name can't have a colon.");
+    if (!validHost(host_.text)) return tr("The computer's name can have letters, digits and hyphens.");
     if (!validLogin(user_.text)) return tr("The username starts with a letter and has lowercase letters, digits, - and _.");
     if (pass_.text.empty()) return tr("Choose a password.");
-    if (pass_.text != pass2_.text) return tr("The passwords don’t match.");
+    if (pass_.text != pass2_.text) return tr("The passwords don't match.");
     return "";
 }
 
@@ -911,7 +911,7 @@ void Installer::buildAccount(ui::Node& root, const Rect& C) {
     const float lw = std::min(180.f, C.w * 0.36f), fx = C.x + lw, fw = C.w - lw;
     struct Row { std::string label; TextEdit* t; const char* hit; bool secure; std::string hint; };
     Row rows[] = {{tr("Your name"), &name_, "f:name", false, ""},
-                  {tr("Computer’s name"), &host_, "f:host", false, tr("The name it uses when it talks to other computers.")},
+                  {tr("Computer's name"), &host_, "f:host", false, tr("The name it uses when it talks to other computers.")},
                   {tr("Username"), &user_, "f:user", false, ""},
                   {tr("Password"), &pass_, "f:pass", true, ""},
                   {tr("Confirm password"), &pass2_, "f:pass2", true, ""}};
@@ -1017,7 +1017,7 @@ void Installer::buildReview(ui::Node& root, const Rect& C) {
     rows.push_back({tr("Storage"), std::string(btrfs_ ? "Btrfs" : "ext4") + (encrypt_ && uefi() ? " · " + tr("encrypted") : "") +
                                        " · " + (uefi() ? "UEFI, systemd-boot" : "BIOS, GRUB")});
     rows.push_back({tr("Account"), name_.text + " (" + user_.text + ")"});
-    rows.push_back({tr("Computer’s name"), host_.text});
+    rows.push_back({tr("Computer's name"), host_.text});
     const inst::Zone* z = inst::findZone(zone_);
     rows.push_back({tr("Time zone"), z ? z->city + ", " + kbd::countryName(z->cc) : zone_});
     rows.push_back({tr("Login"), requirePass_ ? tr("With a password") : tr("Automatic")});
@@ -1130,7 +1130,7 @@ void Installer::buildFinish(ui::Node& root, const Rect& C) {
     }
     bool ok = !failed_;
     const Disk* d = disk_ >= 0 ? &disks_[disk_] : nullptr;
-    std::string t = ok ? tr("Velocity OS is ready to use") : tr("Velocity OS couldn’t be installed");
+    std::string t = ok ? tr("Velocity OS is ready to use") : tr("Velocity OS couldn't be installed");
     std::string b = ok ? trf("It is installed on “%1”. Restart the computer and take out the installation medium when it asks.",
                              d ? d->model : "")
                        : error_ + "\n\n" + tr("The disk may be partly set up; nothing else on the computer changed.");
@@ -1166,7 +1166,7 @@ void Installer::buildConfirm(ui::Node& root, const Rect& W) {
     card.add(ic);
     for (auto& l : inst::wrap(ts(), Bold, 13.5f, trf("Erase “%1” and install Velocity OS?", d->model), cw - 44))
         card.add(L.label(l, Bold, 13.5f, kInk).h(18));
-    for (auto& l : inst::wrap(ts(), Regular, 12, tr("Everything on the disk is deleted. This can’t be undone."), cw - 44))
+    for (auto& l : inst::wrap(ts(), Regular, 12, tr("Everything on the disk is deleted. This can't be undone."), cw - 44))
         card.add(L.label(l, Regular, 12, fg(0.75f)).h(16));
     ui::Node& btns = L.box().row().gap(8).margin(YGEdgeTop, 12).alignSelf(YGAlignStretch);
     for (int i = 0; i < 2; i++) {
@@ -1370,7 +1370,7 @@ void Installer::finished(int status) {
     bool ok = status == 0 && done_;
     failed_ = !ok;
     if (failed_ && error_.empty())
-        error_ = status == -1 ? tr("The installer couldn’t be started.") : tr("The installer stopped. Show Details has what it said.");
+        error_ = status == -1 ? tr("The installer couldn't be started.") : tr("The installer stopped. Show Details has what it said.");
     if (ok) progress_ = 100;
     step_ = SFinish;
     reached_ = SFinish;
@@ -1435,7 +1435,7 @@ void Installer::click(const std::string& hit, bool dbl) {
         if (fakeMode()) fakeJoin_ = now();
         else
             sys::wifiConnect(wifiSel_, wifiPass_.text, [this](bool ok, const std::string& err) {
-                if (!ok) wifiError_ = err.empty() ? tr("Couldn’t join the network.") : err;
+                if (!ok) wifiError_ = err.empty() ? tr("Couldn't join the network.") : err;
                 else wifiSel_.clear();
                 joining_.clear();
                 sys::refreshNetwork();

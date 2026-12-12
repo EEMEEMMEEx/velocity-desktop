@@ -20,15 +20,15 @@ msgstr "ทั้งหมด"
 
 #: src/sphere/appindex.cpp:23
 msgid "Productivity"
-msgstr "ประสิทธิภาพการทำงาน"
+msgstr "การทำงาน"
 
 #: src/sphere/appindex.cpp:23
 msgid "Creativity"
-msgstr "ความคิดสร้างสรรค์"
+msgstr "งานสร้างสรรค์"
 
 #: src/sphere/appindex.cpp:23
 msgid "Utilities"
-msgstr "ยูทิลิตี้"
+msgstr "ยูทิลิตี"
 
 #: src/sphere/appindex.cpp:23
 msgid "Developer"
@@ -36,7 +36,7 @@ msgstr "นักพัฒนา"
 
 #: src/sphere/appindex.cpp:24
 msgid "Entertainment"
-msgstr "ความบันเทิง"
+msgstr "บันเทิง"
 
 #: src/sphere/appindex.cpp:24
 msgid "Social"
@@ -49,23 +49,23 @@ msgstr "เกม"
 #: src/sphere/appindex.cpp:24
 #: src/sphere/system.cpp:208
 msgid "Other"
-msgstr "อื่นๆ"
+msgstr "อื่น ๆ"
 
 #: src/sphere/appindex.cpp:377
 msgid "The application is no longer installed."
-msgstr "ไม่ได้ติดตั้งแอปพลิเคชันนี้แล้ว"
+msgstr "ไม่ได้ติดตั้งแอปนี้แล้ว"
 
 #: src/sphere/appindex.cpp:387
-msgid "Could not start the application."
-msgstr "ไม่สามารถเริ่มแอปพลิเคชันได้"
+msgid "Couldn't start the application."
+msgstr "เปิดแอปไม่ได้"
 
 #: src/sphere/system.cpp:200
 msgid "Ethernet"
-msgstr "อีเธอร์เน็ต"
+msgstr "อีเทอร์เน็ต"
 
 #: src/sphere/system.cpp:203
 msgid "Mobile"
-msgstr "เซลลูลาร์"
+msgstr "เครือข่ายมือถือ"
 
 #: src/sphere/system.cpp:204
 msgid "Bridge"
@@ -89,7 +89,7 @@ msgstr "ไม่พร้อมใช้งาน"
 
 #: src/sphere/system.cpp:217
 msgid "Failed"
-msgstr "ล้มเหลว"
+msgstr "ไม่สำเร็จ"
 
 #: src/sphere/system.cpp:218
 msgid "Unmanaged"
@@ -101,15 +101,19 @@ msgstr "ไม่มีอุปกรณ์ Wi-Fi"
 
 #: src/sphere/system.cpp:986
 msgid "Display %1 is not connected."
-msgstr "จอภาพ %1 ไม่ได้เชื่อมต่ออยู่"
+msgstr "ไม่ได้ต่อจอภาพ %1"
 
 #: src/sphere/system.cpp:994
-msgid "The display doesn’t offer %1."
+msgid "The display doesn't offer %1."
 msgstr "จอภาพไม่รองรับ %1"
 
+#: src/sphere/system.cpp:1956
+msgid "Couldn't write %1."
+msgstr "เขียน %1 ไม่ได้"
+
 #: src/sphere/system.cpp:1057
-msgid "%1 isn’t installed."
-msgstr "ไม่ได้ติดตั้ง %1"
+msgid "%1 isn't installed."
+msgstr "ยังไม่ได้ติดตั้ง %1"
 
 #: src/sphere/system.cpp:1058
 msgid "The screen: %1"
@@ -117,15 +121,15 @@ msgstr "หน้าจอ: %1"
 
 #: src/sphere/system.cpp:1058
 msgid "The screen refused the setting."
-msgstr "หน้าจอไม่ยอมรับการตั้งค่านี้"
+msgstr "หน้าจอไม่รับการตั้งค่านี้"
 
 #: src/sphere/system.cpp:1081
-msgid "Changing displays needs GNOME’s Mutter (DisplayConfig)."
+msgid "Changing displays needs GNOME's Mutter (DisplayConfig)."
 msgstr "การเปลี่ยนการตั้งค่าจอภาพต้องใช้ Mutter ของ GNOME (DisplayConfig)"
 
 #: src/sphere/system.cpp:1111
 msgid "Display %1 is not active."
-msgstr "จอภาพ %1 ไม่ได้ใช้งานอยู่"
+msgstr "จอภาพ %1 ไม่ได้เปิดใช้งาน"
 
 #: src/sphere/system.cpp:1361
 msgid "Built-in Microphone"
@@ -146,8 +150,8 @@ msgstr "ไม่มีเซิร์ฟเวอร์เสียง (PipeWir
 
 #: src/sphere/system.cpp:1623
 #: src/sphere/system.cpp:1673
-msgid "Couldn’t open %1 (%2). Another app may be using it."
-msgstr "ไม่สามารถเปิด %1 (%2) ได้ แอปอื่นอาจกำลังใช้งานอยู่"
+msgid "Couldn't open %1 (%2). Another app may be using it."
+msgstr "เปิด %1 (%2) ไม่ได้ แอปอื่นอาจกำลังใช้งานอยู่"
 
 #: src/sphere/system.cpp:1763
 msgid "Invalid name"
@@ -167,7 +171,7 @@ msgstr "พร้อม"
 
 
 msgid "Unknown CPU"
-msgstr "ไม่ทราบ CPU"
+msgstr "CPU ที่ไม่รู้จัก"
 
 msgid "%1 (%2 threads)"
 msgstr "%1 (%2 เธรด)"
@@ -197,10 +201,10 @@ msgid "Menu key"
 msgstr "ปุ่มเมนู"
 
 msgid "The private key, the server's public key and its address are needed."
-msgstr "ต้องมีกุญแจส่วนตัว กุญแจสาธารณะของเซิร์ฟเวอร์ และที่อยู่ของเซิร์ฟเวอร์"
+msgstr "ต้องมีคีย์ส่วนตัว คีย์สาธารณะของเซิร์ฟเวอร์ และที่อยู่ของเซิร์ฟเวอร์"
 
 msgid "Enter the server's address."
-msgstr "ป้อนที่อยู่ของเซิร์ฟเวอร์"
+msgstr "ใส่ที่อยู่ของเซิร์ฟเวอร์"
 
 msgid "No VPN plugin is installed for this file."
 msgstr "ไม่ได้ติดตั้งปลั๊กอิน VPN สำหรับไฟล์นี้"
@@ -209,13 +213,13 @@ msgid "The file can't be read."
 msgstr "อ่านไฟล์ไม่ได้"
 
 msgid "This WireGuard file has no private key or no peer."
-msgstr "ไฟล์ WireGuard นี้ไม่มีกุญแจส่วนตัวหรือไม่มี peer"
+msgstr "ไฟล์ WireGuard นี้ไม่มีคีย์ส่วนตัวหรือไม่มี peer"
 
 msgid "The VPN connection wasn't found."
 msgstr "ไม่พบการเชื่อมต่อ VPN"
 
 msgid "Enter an account name."
-msgstr "ป้อนชื่อบัญชี"
+msgstr "ใส่ชื่อบัญชี"
 
 msgid "The account name is too long (32 characters at most)."
 msgstr "ชื่อบัญชียาวเกินไป (ไม่เกิน 32 ตัวอักษร)"
@@ -227,28 +231,28 @@ msgid "The current password is not correct."
 msgstr "รหัสผ่านปัจจุบันไม่ถูกต้อง"
 
 msgid "The new password is too simple: make it longer, or mix letters, digits and symbols."
-msgstr "รหัสผ่านใหม่ง่ายเกินไป ให้ยาวขึ้น หรือผสมตัวอักษร ตัวเลข และสัญลักษณ์"
+msgstr "รหัสผ่านใหม่ง่ายเกินไป ลองตั้งให้ยาวขึ้น หรือผสมตัวอักษร ตัวเลข และสัญลักษณ์"
 
 msgid "The new passwords don't match."
 msgstr "รหัสผ่านใหม่ไม่ตรงกัน"
 
-msgid "The password could not be changed."
-msgstr "ไม่สามารถเปลี่ยนรหัสผ่าน"
+msgid "The password couldn't be changed."
+msgstr "เปลี่ยนรหัสผ่านไม่ได้"
 
-msgid "The password could not be encrypted."
-msgstr "ไม่สามารถเข้ารหัสรหัสผ่าน"
+msgid "The password couldn't be encrypted."
+msgstr "เข้ารหัสรหัสผ่านไม่ได้"
 
 msgid "This account name is already taken."
-msgstr "ชื่อบัญชีนี้มีผู้ใช้แล้ว"
+msgstr "ชื่อบัญชีนี้มีคนใช้แล้ว"
 
 msgid "This is the only administrator: make another user an administrator first."
-msgstr "นี่คือผู้ดูแลระบบคนเดียว ให้ตั้งผู้ใช้อื่นเป็นผู้ดูแลระบบก่อน"
+msgstr "บัญชีนี้เป็นผู้ดูแลระบบคนเดียว ตั้งผู้ใช้อื่นเป็นผู้ดูแลระบบก่อน"
 
 msgid "Use only lowercase letters, digits, - and _ in the account name."
 msgstr "ชื่อบัญชีใช้ได้เฉพาะตัวอักษรอังกฤษพิมพ์เล็ก ตัวเลข - และ _"
 
 msgid "You can't delete the account you are using."
-msgstr "ลบบัญชีที่คุณกำลังใช้อยู่ไม่ได้"
+msgstr "ลบบัญชีที่กำลังใช้อยู่ไม่ได้"
 
 msgid "You can't turn off the account you are using."
-msgstr "ปิดใช้งานบัญชีที่คุณกำลังใช้อยู่ไม่ได้"
+msgstr "ปิดใช้บัญชีที่กำลังใช้อยู่ไม่ได้"

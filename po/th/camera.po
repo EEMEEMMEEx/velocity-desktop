@@ -22,7 +22,7 @@ msgid "Show Photos Folder"
 msgstr "แสดงโฟลเดอร์รูปภาพ"
 
 msgid "Mirror"
-msgstr "สะท้อนภาพ"
+msgstr "กลับภาพซ้ายขวา"
 
 msgid "3-Second Countdown"
 msgstr "นับถอยหลัง 3 วินาที"
@@ -38,7 +38,7 @@ msgid "Choose a Camera"
 msgstr "เลือกกล้อง"
 
 msgid "Open Privacy & Security"
-msgstr "เปิดความเป็นส่วนตัวและความปลอดภัย"
+msgstr "เปิดหน้าความเป็นส่วนตัวและความปลอดภัย"
 
 # ---- the toolbar's subtitle and the photo strip
 msgid "%1 photo"
@@ -48,41 +48,41 @@ msgid "%1 photos"
 msgstr "%1 รูป"
 
 msgid "No Photos"
-msgstr "ไม่มีรูปภาพ"
+msgstr "ยังไม่มีรูป"
 
 msgid "The photos you take appear here."
-msgstr "รูปภาพที่คุณถ่ายจะแสดงที่นี่"
+msgstr "รูปที่คุณถ่ายจะแสดงที่นี่"
 
 # ---- what the preview says without a picture
 msgid "No Camera Connected"
-msgstr "ไม่ได้เชื่อมต่อกล้อง"
+msgstr "ไม่ได้ต่อกล้อง"
 
 msgid "Starting “%1”…"
-msgstr "กำลังเริ่ม “%1”…"
+msgstr "กำลังเปิด “%1”…"
 
 msgid "Connect a camera to your computer. It appears here as soon as it is plugged in."
-msgstr "เชื่อมต่อกล้องกับคอมพิวเตอร์ของคุณ กล้องจะแสดงที่นี่ทันทีที่เสียบ"
+msgstr "ต่อกล้องเข้ากับคอมพิวเตอร์ ภาพจะแสดงที่นี่ทันทีที่เสียบ"
 
 msgid "“%1” was disconnected. Connect a camera to your computer to continue."
-msgstr "“%1” ถูกตัดการเชื่อมต่อแล้ว เชื่อมต่อกล้องกับคอมพิวเตอร์ของคุณเพื่อใช้งานต่อ"
+msgstr "“%1” หลุดการเชื่อมต่อ ต่อกล้องเข้ากับคอมพิวเตอร์เพื่อใช้งานต่อ"
 
 msgid "The Camera Is in Use"
-msgstr "กล้องกำลังถูกใช้งานอยู่"
+msgstr "กล้องกำลังถูกใช้งาน"
 
 msgid "Another app is using “%1”. Quit that app, then try again."
-msgstr "แอปอื่นกำลังใช้ “%1” อยู่ ออกจากแอปนั้นแล้วลองอีกครั้ง"
+msgstr "แอปอื่นกำลังใช้ “%1” อยู่ ปิดแอปนั้นแล้วลองอีกครั้ง"
 
 msgid "Camera Access Denied"
-msgstr "ไม่ได้รับอนุญาตให้เข้าถึงกล้อง"
+msgstr "ไม่มีสิทธิ์ใช้กล้อง"
 
 msgid "You don't have permission to use “%1”. An administrator can add you to the “video” group."
-msgstr "คุณไม่มีสิทธิ์ใช้ “%1” ผู้ดูแลระบบสามารถเพิ่มคุณเข้ากลุ่ม “video” ได้"
+msgstr "คุณไม่มีสิทธิ์ใช้ “%1” ผู้ดูแลระบบเพิ่มคุณเข้ากลุ่ม “video” ได้"
 
 msgid "Camera Access Is Turned Off"
 msgstr "การเข้าถึงกล้องปิดอยู่"
 
 msgid "This app isn't allowed to use the camera. You can allow it in System Settings ▸ Privacy & Security ▸ Camera."
-msgstr "แอปนี้ไม่ได้รับอนุญาตให้ใช้กล้อง คุณสามารถอนุญาตได้ใน การตั้งค่าระบบ ▸ ความเป็นส่วนตัวและความปลอดภัย ▸ กล้อง"
+msgstr "แอปนี้ไม่ได้รับอนุญาตให้ใช้กล้อง อนุญาตได้ที่ ตั้งค่าระบบ ▸ ความเป็นส่วนตัวและความปลอดภัย ▸ กล้อง"
 
 msgid "This Camera Isn't Supported"
 msgstr "ไม่รองรับกล้องนี้"
@@ -91,20 +91,20 @@ msgid "“%1” doesn't offer a picture format Camera can show (YUYV)."
 msgstr "“%1” ไม่มีรูปแบบภาพที่แอปกล้องแสดงได้ (YUYV)"
 
 msgid "The Camera Isn't Sending Pictures"
-msgstr "กล้องไม่ส่งภาพ"
+msgstr "กล้องไม่ส่งภาพมา"
 
 msgid "“%1” is on but sends nothing. If it has a privacy shutter or switch, open it."
-msgstr "“%1” เปิดอยู่แต่ไม่ส่งภาพใดๆ หากกล้องมีฝาปิดหรือสวิตช์ความเป็นส่วนตัว ให้เปิดออก"
+msgstr "“%1” เปิดอยู่แต่ไม่ส่งภาพมา ถ้ากล้องมีฝาปิดเลนส์หรือสวิตช์ปิดกล้อง ให้เปิดออก"
 
 msgid "The Camera Couldn't Be Started"
-msgstr "ไม่สามารถเริ่มกล้องได้"
+msgstr "เปิดกล้องไม่ได้"
 
 # ---- alerts
 msgid "The photo couldn't be saved."
-msgstr "ไม่สามารถบันทึกรูปภาพได้"
+msgstr "บันทึกรูปไม่ได้"
 
 msgid "“%1” couldn't be written: %2"
-msgstr "ไม่สามารถเขียน “%1” ได้: %2"
+msgstr "เขียน “%1” ไม่ได้: %2"
 
 msgid "The photo couldn't be moved to the Trash."
-msgstr "ไม่สามารถย้ายรูปภาพไปที่ถังขยะได้"
+msgstr "ย้ายรูปไปถังขยะไม่ได้"
