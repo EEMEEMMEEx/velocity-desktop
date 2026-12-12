@@ -237,6 +237,9 @@ KEYS
   [ -n "${variants//,/}" ] && export XKB_DEFAULT_VARIANT="$variants"
   [ -n "$options" ] && export XKB_DEFAULT_OPTIONS="$options"
   export VELOCITY_KEY_RATE="$rate" VELOCITY_KEY_DELAY="$delay" VELOCITY_TAP="$tap" VELOCITY_NATURAL_SCROLL="$natural"
+  # the interface font chosen in Appearance > Advanced > Fonts: titlebars and labels it draws itself
+  uifont="$(sed -n 's/^font\.ui *= *//p' "${XDG_CONFIG_HOME:-$HOME/.config}/velocityos/settings.conf" 2>/dev/null | tail -n1)"
+  [ -n "$uifont" ] && export VELOCITY_UI_FONT="$uifont, Inter, Cantarell, sans"
   echo "[velocityos-session] velocity-compositor, keys in $SC/keys"
   # not exec: if it can't start (no GPU / DRM access, a crash at start), labwc takes over below
   # instead of the login screen coming back

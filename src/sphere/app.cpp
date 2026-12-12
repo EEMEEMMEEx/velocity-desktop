@@ -1,4 +1,5 @@
 #include "sphere/app.h"
+#include "sphere/fonts.h"
 #include "sphere/motion.h"
 #include "sphere/sysinfo.h"
 
@@ -252,11 +253,13 @@ int App::run(int argc, char** argv) {
     r_.setBlurScale(blur);
     int sc = surf_->scale();
     r_.resize(surf_->width() * sc, surf_->height() * sc, (float)sc);
+    fonts::useHere(fonts::load(settings_));   // the fonts chosen in Appearance > Advanced
     if (!ts_.init((float)sc)) {
         fprintf(stderr, "[%s] no usable font found (fontconfig)\n", desc_.id);
         return 1;
     }
     setDark(wantDark());
+    applyGlass(settings_);
     seeThrough_ = dpy_.canBlur();
     if (seeThrough_) surf_->setBlurRegion(roundedRegion(surf_->content(), kWinR));
     fprintf(stderr, "[%s] %dx%d @%dx, compositor blur: %s\n", desc_.id, (int)surf_->content().w,
@@ -373,6 +376,8 @@ void App::shellMessage(const Msg& m) {
         shellOther(m);
     } else {
         settings_.load();
+        applyGlass(settings_);
+        if (fonts::useHere(fonts::load(settings_))) ts_.reloadFonts();   // other fonts chosen: from now on
         if (i18n::reload()) {
             if (titleIsName_) setTitle(tr(desc_.name));
             languageChanged();

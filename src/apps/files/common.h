@@ -22,8 +22,19 @@ struct FileEntry {
     bool exec = false;      // ... that may be run (its execute permission is set): opening it runs it
     std::string icon;       // This Computer: an icon of its own ("drive ssd", "network")
     long long avail = -1;   // ... a disk mounted: its free space (size: how big it is)
+    bool link = false;      // an alias (a symbolic link): dir, type, size are the original's
+    bool broken = false;    // ... whose original can't be found
+    std::string target;     // ... where it points, as written in the link
 };
 FileEntry entryFor(const std::string& path);   // one file, read from disk
+// e.path a symbolic link: sets link, target and broken (a broken one: not a folder, no size, its
+// type inode/symlink); a link to a file without an extension gets the type of its original's name
+void readLink(FileEntry& e);
+std::string kindOf(const FileEntry& e);
+// the icon set's document for a content type ("file pdf", "file audio"...); nullptr: none of its own
+const char* docIcon(const std::string& type);   // the Kind column: "Alias" for links, else the type's name
+// where an alias's original is (absolute, the links on the way resolved); "" when it can't be found
+std::string originalOf(const std::string& path);
 // Looks inside files without a known type (no extension, "application/octet-stream" and the like) for
 // an ELF program header; sets program / exec, and the type to application/x-executable.
 void sniffProgram(FileEntry& e);
@@ -54,7 +65,8 @@ public:
 
 protected:
     // big: icon view / previews (pictures show themselves); thumbs = false: never a thumbnail
-    void drawIcon(const FileEntry& e, const Rect& f, bool big, bool thumbs = true);
+    void drawIcon(const FileEntry& e, const Rect& f, bool big, bool thumbs = true);   // aliases: with their arrow
+    void drawIconOf(const FileEntry& e, const Rect& f, bool big, bool thumbs);       // ... the icon alone
     void drawExecIcon(const Rect& f, bool big);   // a program that may run (FileEntry::exec)
     // `s` broken into lines no wider than maxW: at spaces (and after '/'), else between letters
     // (Thai has no spaces between words), never before a Thai vowel or tone mark

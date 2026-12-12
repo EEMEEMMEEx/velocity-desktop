@@ -1,4 +1,5 @@
 #include "shell/shell.h"
+#include "sphere/fonts.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include "sphere/sysinfo.h"
 #include "sphere/system.h"
@@ -115,6 +116,7 @@ int Shell::run(int argc, char** argv) {
         unsetenv("VELOCITY_LOGIN_INTRO");   // (not for the apps started from here)
     }
     if (!dpy_.connect(scale)) return 1;
+    fonts::useHere(fonts::load(settings_));   // the fonts chosen in Appearance > Advanced
     if (!ts_.init(scale > 0 ? (float)scale : 1.f)) {
         fprintf(stderr, "[shell] no usable font found (fontconfig)\n");
         return 1;
@@ -134,6 +136,7 @@ int Shell::run(int argc, char** argv) {
     if (wallpaperFixed_) measureBarBackdrop();
     if (!wallpaperFixed_) refreshWallpaper(true);
     setDark(wantDark());
+    applyGlass(settings_);   // the glass chosen in Appearance
     single_ = forceSingle || !dpy_.hasLayerShell();
     if (!(single_ ? setupSingle(fw, fh) : setupLayers())) return 1;
     fprintf(stderr, "[shell] %.0fx%.0f @%dx, %s, on %s\n", W_, H_, scale_,
@@ -169,6 +172,13 @@ int Shell::run(int argc, char** argv) {
     if (!single_) clips_.start(dpy_.display());   // the clipboard's history (Super+V)
     // the menu bar's settings changed in System Settings (Show battery percentage...): shown at once
     sys::gsWatch("org.gnome.desktop.interface", [this] { redrawAll(); });
+    // the trackpad's and the mouse's settings, and the gestures: to velocity-compositor, now and on each change
+    if (!single_) {
+        sys::gsWatch("org.gnome.desktop.peripherals.touchpad", [this] { sendPointerPrefs(); });
+        sys::gsWatch("org.gnome.desktop.peripherals.mouse", [this] { sendPointerPrefs(); });
+        sendPointerPrefs();
+        sendGlassBlur();
+    }
     if (!getenv("VELOCITY_NO_DISKS")) startDiskWatch();   // plugged-in disks ask before they open
     if (const char* t = getenv("VELOCITY_TEST_DISK")) {   // tests: a disk asking to connect ("Name|Drive")
         std::string n = t;
@@ -2840,9 +2850,10 @@ void Shell::clientMessage(Client& c, const Msg& m) {
     } else if (v == "mission-control") {   // velocity-shell --send mission-control (a keyboard shortcut)
         if (mcOpen_) closeMissionControl();
         else openMissionControl();
-    } else if (v == "launchpad") {
-        if (lpOpen_) closeLaunchpad();
-        else openLaunchpad();
+    } else if (v == "launchpad") {   // (a trackpad pinch says which: "open" / "close")
+        std::string want = m.size() >= 2 ? m[1] : "";
+        if (lpOpen_ && want != "open") closeLaunchpad();
+        else if (!lpOpen_ && want != "close") openLaunchpad();
     } else if (v == "screenshot" && m.size() >= 2) {   // a screenshot was saved: flash, tell
         // velocity-compositor has put it on the clipboard too ("copied"); velocity-screenshot (labwc...)
         // hasn't: the shell does
@@ -2896,12 +2907,61 @@ void Shell::clientMessage(Client& c, const Msg& m) {
     redrawAll();
 }
 
+// velocity-compositor's "pointer" line (gesture.cpp): System Settings' Trackpad and Mouse choices
+void Shell::sendPointerPrefs() {
+    const char* T = "org.gnome.desktop.peripherals.touchpad";
+    const char* M = "org.gnome.desktop.peripherals.mouse";
+    auto b = [](bool v) { return v ? "1" : "0"; };
+    char num[32];
+    std::string l = "pointer";
+    if (sys::gsHas(T, "tap-to-click")) l += std::string(" touchpad.tap=") + b(sys::gsBool(T, "tap-to-click"));
+    if (sys::gsHas(T, "natural-scroll")) l += std::string(" touchpad.natural=") + b(sys::gsBool(T, "natural-scroll", true));
+    if (sys::gsHas(T, "speed")) {
+        snprintf(num, sizeof num, "%.3f", sys::gsDouble(T, "speed"));
+        l += std::string(" touchpad.speed=") + num;
+    }
+    if (sys::gsHas(T, "click-method")) l += " touchpad.click=" + sys::gsString(T, "click-method", "default");
+    if (sys::gsHas(T, "disable-while-typing")) l += std::string(" touchpad.dwt=") + b(sys::gsBool(T, "disable-while-typing", true));
+    if (sys::gsHas(T, "two-finger-scrolling-enabled")) {
+        bool two = sys::gsBool(T, "two-finger-scrolling-enabled", true), edge = sys::gsBool(T, "edge-scrolling-enabled");
+        l += std::string(" touchpad.scroll=") + (two && edge ? "both" : two ? "twofinger" : edge ? "edge" : "none");
+    }
+    if (sys::gsHas(T, "send-events")) {
+        std::string e = sys::gsString(T, "send-events", "enabled");
+        l += " touchpad.events=" + std::string(e == "disabled-on-external-mouse" ? "external" : e);
+    }
+    if (sys::gsHas(M, "natural-scroll")) l += std::string(" mouse.natural=") + b(sys::gsBool(M, "natural-scroll"));
+    if (sys::gsHas(M, "speed")) {
+        snprintf(num, sizeof num, "%.3f", sys::gsDouble(M, "speed"));
+        l += std::string(" mouse.speed=") + num;
+    }
+    if (sys::gsHas(M, "left-handed")) l += std::string(" mouse.left=") + b(sys::gsBool(M, "left-handed"));
+    if (sys::gsHas(M, "accel-profile")) l += " mouse.accel=" + sys::gsString(M, "accel-profile", "default");
+    l += std::string(" gesture.mission=") + b(settings_.flag("gesture.mission"));
+    l += std::string(" gesture.apps=") + b(settings_.flag("gesture.apps"));
+    l += std::string(" gesture.launchpad=") + b(settings_.flag("gesture.launchpad"));
+    compositorCtl(l);
+}
+
+// velocity-compositor's backdrop blur (behind sidebars, menus) as the chosen glass wants it
+void Shell::sendGlassBlur() {
+    char l[48];
+    snprintf(l, sizeof l, "blur-scale %.2f", glassBlurScale(settings_));
+    compositorCtl(l);
+}
+
 void Shell::settingsChanged(Client* from) {
     float oldTile = settings_.num("dock.size");
     float oldMag = settings_.num("dock.magnify.size");
     int oldHideMode = dockHideMode();
     settings_.load();
+    applyGlass(settings_);
+    if (fonts::useHere(fonts::load(settings_))) ts_.reloadFonts();
     i18n::reload();
+    if (!single_) {
+        sendPointerPrefs();   // (the gestures' switches)
+        sendGlassBlur();
+    }
     for (auto& c : clients_)
         if (&c != from) c.conn->send({"settings"});
     int newHideMode = dockHideMode();

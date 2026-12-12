@@ -17,6 +17,15 @@
 
 namespace text {
 
+static FontChoice gChoice;
+bool setFontChoice(const FontChoice& c) {
+    if (c == gChoice) return false;
+    gChoice = c;
+    return true;
+}
+const FontChoice& fontChoice() { return gChoice; }
+
+
 uint32_t nextCodepoint(std::string_view s, size_t& i) {
     unsigned char c = s[i++];
     if (c < 0x80) return c;
@@ -150,8 +159,14 @@ int TextSystem::fallbackFace(uint32_t cp, int weight) {
     const char* cjk = !lang ? nullptr : !strcmp(lang, "ja") ? "Noto Sans CJK JP" : !strcmp(lang, "ko") ? "Noto Sans CJK KR"
                     : !strcmp(lang, "zh-cn") ? "Noto Sans CJK SC" : nullptr;
     const bool thai = lang && !strcmp(lang, "th");
-    for (const char* fam : {cjk ? cjk : "Google Sans", thai ? "Noto Sans Thai" : "Noto Sans CJK SC",
-                            "Noto Sans CJK SC"}) {
+    // the person's Thai or CJK font first
+    const char* own = thai && !gChoice.thai.empty() ? gChoice.thai.c_str()
+                    : cjk && !gChoice.cjk.empty() ? gChoice.cjk.c_str() : nullptr;
+    std::vector<const char*> cascade;
+    if (own) cascade.push_back(own);
+    for (const char* fam : {cjk ? cjk : "Google Sans", thai ? "Noto Sans Thai" : "Noto Sans CJK SC", "Noto Sans CJK SC"})
+        cascade.push_back(fam);
+    for (const char* fam : cascade) {
         FcPattern* fp = FcPatternCreate();
         FcPatternAddString(fp, FC_FAMILY, (const FcChar8*)fam);
         FcPatternAddInteger(fp, FC_WEIGHT, weight);
@@ -223,6 +238,9 @@ int TextSystem::openCached(const char* file, int idx, int weight, const char* fa
     return n;
 }
 
+static std::string gAppFontsDir;
+const std::string& appFontsDir() { return gAppFontsDir; }
+
 // Velocity OS's own fonts (Inter, Google Sans: scripts/get-fonts.sh) for this process:
 // $VELOCITY_FONTS, ./data/fonts, <exe>/../data/fonts or <exe>/../share/velocityos/fonts
 static void addAppFonts() {
@@ -236,9 +254,16 @@ static void addAppFonts() {
     for (auto& c : cands)
         if (std::filesystem::is_directory(c, ec)) {
             std::string d = std::filesystem::absolute(c, ec).lexically_normal().string();
+            gAppFontsDir = d;
             if (FcConfigAppFontAddDir(nullptr, (const FcChar8*)d.c_str())) fprintf(stderr, "[text] fonts: %s\n", d.c_str());
             return;
         }
+}
+
+// fontconfig family lists treat ',' as a separator: a family name with one can't be asked for
+static std::string familyFirst(const std::string& chosen, const char* rest) {
+    if (chosen.empty() || chosen.find(',') != std::string::npos) return rest;
+    return chosen + "," + rest;
 }
 
 bool TextSystem::init(float scale) {
@@ -250,11 +275,58 @@ bool TextSystem::init(float scale) {
     FT_Property_Set(lib_, "autofitter", "no-stem-darkening", &noDarken);
     FcInit();
     addAppFonts();
+    if (!loadSlots()) return false;
+    buf_ = hb_buffer_create();
+    fprintf(stderr, "[text] HarfBuzz %s, unhinted 1/4-px positioning; optical sizes: %s%s; trak: %s\n",
+            hb_version_string(), faces_[0].face->family_name,
+            faces_[kDisplay0].face ? " / Display (>= 20 pt)" : " only",
+            faces_[0].trakSizes.empty() ? "none" : "yes");
+
+    glGenTextures(1, &atlasTex_);
+    glBindTexture(GL_TEXTURE_2D, atlasTex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    resetAtlas();
+    return true;
+}
+
+void TextSystem::dropFaces() {
+    for (auto& fi : faces_) {
+        if (fi.hb) hb_font_destroy(fi.hb);
+        if (fi.face) FT_Done_Face(fi.face);
+    }
+    faces_.assign(kSlots, FaceInfo{});
+    fallbackFor_.clear();
+    faceByFile_.clear();
+    shaped_.clear();
+    emojiFace_ = -3;
+}
+
+bool TextSystem::reloadFonts() {
+    if (!lib_) return false;
+    dropFaces();
+    if (!loadSlots()) {   // the chosen font won't open: Velocity OS's own
+        dropFaces();
+        gChoice = FontChoice{};
+        if (!loadSlots()) return false;
+    }
+    fprintf(stderr, "[text] fonts again: %s\n", faces_[0].face ? faces_[0].face->family_name : "?");
+    resetAtlas();
+    clearColorGlyphs();
+    return true;
+}
+
+bool TextSystem::loadSlots() {
     // Velocity OS: Inter (variable: weight and optical size), then per character Google Sans (Thai...) and
-    // Noto Sans CJK (fallbackFace)
-    const char* ui = "Inter Variable,Inter,Cantarell,Ubuntu,Noto Sans,DejaVu Sans,sans-serif";
-    const char* display = "Inter Display,Inter Variable,Inter,Cantarell,Ubuntu,Noto Sans,sans-serif";
-    const char* mono = "JetBrains Mono,Fira Code,Ubuntu Mono,DejaVu Sans Mono,monospace";
+    // Noto Sans CJK (fallbackFace); the person's own choice before them
+    std::string uiL = familyFirst(gChoice.ui, "Inter Variable,Inter,Cantarell,Ubuntu,Noto Sans,DejaVu Sans,sans-serif");
+    std::string displayL = gChoice.ui.empty() ? std::string("Inter Display,Inter Variable,Inter,Cantarell,Ubuntu,Noto Sans,sans-serif") : uiL;
+    std::string monoL = familyFirst(gChoice.mono, "JetBrains Mono,Fira Code,Ubuntu Mono,DejaVu Sans Mono,monospace");
+    const char* ui = uiL.c_str();
+    const char* display = displayL.c_str();
+    const char* mono = monoL.c_str();
     const char* fallback = "Google Sans,Noto Sans,DejaVu Sans,Noto Sans Symbols,Noto Sans Thai,sans-serif";
     struct { const char* fam; int weight; } spec[kSlots] = {
         {ui, FC_WEIGHT_REGULAR}, {ui, FC_WEIGHT_MEDIUM}, {ui, FC_WEIGHT_DEMIBOLD},
@@ -285,19 +357,6 @@ bool TextSystem::init(float scale) {
             d = FaceInfo{};
         }
     }
-    buf_ = hb_buffer_create();
-    fprintf(stderr, "[text] HarfBuzz %s, unhinted 1/4-px positioning; optical sizes: %s%s; trak: %s\n",
-            hb_version_string(), faces_[0].face->family_name,
-            faces_[kDisplay0].face ? " / Display (>= 20 pt)" : " only",
-            faces_[0].trakSizes.empty() ? "none" : "yes");
-
-    glGenTextures(1, &atlasTex_);
-    glBindTexture(GL_TEXTURE_2D, atlasTex_);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    resetAtlas();
     return true;
 }
 
@@ -472,7 +531,11 @@ const TextSystem::Shaped& TextSystem::shape(Font f, float size, std::string_view
                 int ef = emojiFace();
                 if (ef >= 0 && FT_Get_Char_Index(faces_[ef].face, cp)) fc = ef;
             }
-            if (fc == primary && cp >= 0x80 && !FT_Get_Char_Index(faces_[primary].face, cp)) {
+            // Thai / CJK with a font of their own chosen: that font, even where the UI font has them
+            bool ownScript = (!gChoice.thai.empty() && cp >= 0x0E00 && cp < 0x0E80) ||
+                             (!gChoice.cjk.empty() && ((cp >= 0x2E80 && cp < 0xA000) || (cp >= 0xAC00 && cp < 0xD7B0) ||
+                                                        (cp >= 0xF900 && cp < 0xFB00) || (cp >= 0xFF00 && cp < 0xFFF0)));
+            if (fc == primary && cp >= 0x80 && (ownScript || !FT_Get_Char_Index(faces_[primary].face, cp))) {
                 if (int fb = fallbackFace(cp, weight); fb >= 0) fc = fb;
                 else if (faces_[kFallback].face && FT_Get_Char_Index(faces_[kFallback].face, cp)) fc = kFallback;
             }

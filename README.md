@@ -105,6 +105,21 @@ touched. See [Screenshots](#screenshots-1) under Development.
   and works as a calculator. The search field, mode buttons and results are one fluid glass shape that
   buds and drips as it changes.
 - **Mission Control** (F3 or Ctrl+Up). Every window laid out without overlap, on each screen.
+- **Glass, your way** (System Settings ▸ Appearance). Four looks for every glass surface at once (the
+  menu bar, the Dock, menus, sidebars, controls): Clear, Standard, Realistic (a thick lens, colour
+  fringes, bright edges) and Frosted, each previewed as a lens over a little scene. Opacity, a tint of
+  the accent colour and edge highlights on top; the compositor's backdrop blur follows the look.
+- **Fonts** (System Settings ▸ Appearance ▸ Advanced). A font of your own for each kind of writing:
+  International (Latin, Greek, Cyrillic...), Thai, Chinese / Japanese / Korean, and monospaced, chosen
+  from the fonts that can write it. Velocity OS apps and the shell switch at once; other apps get them
+  through fontconfig (Thai text its Thai font, CJK its CJK font), GTK 3 / 4 and libadwaita through
+  GSettings and settings.ini, Qt through kdeglobals (and qt5ct / qt6ct when set up), with a text size of
+  their own. Reset goes back to Inter, Google Sans, Noto Sans CJK and JetBrains Mono.
+- **Trackpad gestures** (velocity-compositor). Swipe up with three fingers and Mission Control follows
+  your fingers; swipe down to leave. Swipe left or right for the app switcher, a step for each stretch;
+  lift to switch. Pinch with your thumb and three fingers for Launchpad. Two-finger gestures (pinch to
+  zoom, swipes, holds) go to the app. Each can be turned off in System Settings ▸ Trackpad, where tap to
+  click, scrolling, speed and the secondary click now apply at once, the mouse's settings too.
 - **Clipboard history** (Super+V). What you copied last, text and pictures, newest first: pick one
   (click, or the arrows and Return) and it is on the clipboard again; × or Delete takes one out, Clear All
   empties the list. Kept in memory only, never what a password manager marks as secret, and what you
@@ -151,7 +166,7 @@ Each app is its own process, drawn by libsphere's `App` class, and talks to the 
 
 | App | Program | What it does |
 |---|---|---|
-| **Files** | `velocity-files` | Icons, List, Columns and Gallery views. Search, Quick Look (Space: pictures; source code with line numbers and colours; text and Markdown; music with its cover, title and artist, and movies, both playing in the window through FFmpeg; PDFs), Get Info, Trash with Put Back, drag and drop with other apps. This Computer (every disk with its free space, drawn as the kind of disk it is: NVMe, SSD, hard disk; the shares connected; the Network). Network shares (SMB, NFS, SFTP, FTP, WebDAV through GVFS), drives that aren't mounted yet (UDisks2), and the Open / Save panel for every app through xdg-desktop-portal. The right-click menu has an icon on each item, Open in Terminal for a folder (or the folder a file is in), and Open With with each app's icon. Drag a box round items to select them (⌘ or Shift adds to the selection), ⌘-drag (Ctrl-drag) to copy. Copies and moves show their progress with the time left, Pause and Stop, and ask before replacing anything (Replace puts what was there in the Trash). Delete moves the selection to the Trash, Shift+Delete deletes it for good (after asking; in the Trash, Delete does). Undo and Redo for renames, new folders, Move to Trash, Put Back, moves and copies, shared by every Files window. Quitting Files keeps its windows, and they reopen next time. Other apps' "Show in Folder" and folders they open land in Files too (`org.freedesktop.FileManager1`, and the default app for folders in the Velocity OS session) |
+| **Files** | `velocity-files` | Icons, List, Columns and Gallery views. Search, Quick Look (Space: pictures; source code with line numbers and colours; text and Markdown; music with its cover, title and artist, and movies, both playing in the window through FFmpeg; PDFs), Get Info, Trash with Put Back, drag and drop with other apps. This Computer (every disk with its free space, drawn as the kind of disk it is: NVMe, SSD, hard disk; the shares connected; the Network). Network shares (SMB, NFS, SFTP, FTP, WebDAV through GVFS), drives that aren't mounted yet (UDisks2), and the Open / Save panel for every app through xdg-desktop-portal. The right-click menu has an icon on each item, Open in Terminal for a folder (or the folder a file is in), and Open With with each app's icon. Drag a box round items to select them (⌘ or Shift adds to the selection), ⌘-drag (Ctrl-drag) to copy. Copies and moves show their progress with the time left, Pause and Stop, and ask before replacing anything (Replace puts what was there in the Trash). Delete moves the selection to the Trash, Shift+Delete deletes it for good (after asking; in the Trash, Delete does). Aliases: symbolic links show the item they point to with an arrow in the corner (a folder alias opens like the folder, and its Kind says Alias); Make Alias (⌘L) makes one for each selected item, Show Original (⌘R) selects the original in its folder, Get Info shows where it points, and an alias whose original is gone is drawn faded and offers Delete Alias when opened. Documents get the icon set's own icons by kind (text, Markdown, HTML, code, scripts, JSON, PDF, music, movies, pictures, fonts, packages, disc images, documents, spreadsheets and presentations). Undo and Redo for renames, new folders, Move to Trash, Put Back, moves and copies, and aliases, shared by every Files window. Quitting Files keeps its windows, and they reopen next time. Other apps' "Show in Folder" and folders they open land in Files too (`org.freedesktop.FileManager1`, and the default app for folders in the Velocity OS session) |
 | **Terminal** | `velocity-terminal` | Its own VT emulator: true color, alternate screen, mouse reporting, OSC 7/52, 10,000 lines of scrollback. Tabs in the title bar, with the installed shells and coding agents (Claude Code, Codex, Gemini CLI…) one click away |
 | **System Settings** | `velocity-settings` | Every pane backed by the real system (see below) |
 | **Activity Monitor** | `velocity-activity` | Every process, from `/proc`: CPU, Memory, Disk, Network and GPU tabs, a process tree, inspect, quit and force quit. GPU: the card's load, clock, temperature and memory (i915, xe, amdgpu, nvidia-smi), and each of your processes' share from DRM fdinfo |
@@ -308,6 +323,7 @@ and the shell doesn't ask about apps.
   - Super+T: Terminal. Super+E: Files.
   - Super+Shift+3 / 4 / 5: screenshots. Super+V: the clipboard's history.
   - Super+Space switches the keyboard layout.
+  - Trackpad: three fingers up for Mission Control, left / right to switch apps; pinch for Launchpad.
 - **Logs** go to `~/.local/state/velocityos/session.log`.
 - **Remove** it with `sudo /opt/velocityos/bin/uninstall.sh`, which keeps `~/.config/velocityos`.
 

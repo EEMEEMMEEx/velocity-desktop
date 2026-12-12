@@ -16,6 +16,7 @@ public:
     bool flag(const std::string& key) const { return num(key) != 0; }
     void set(const std::string& key, float v);
     void setFlag(const std::string& key, bool v) { set(key, v ? 1.f : 0.f); }
+    void unset(const std::string& key);   // back to its default
     void toggle(const std::string& key) { setFlag(key, !flag(key)); }
     // text values (e.g. "wallpaper = /path/to/photo.jpg"); "" when unset
     std::string str(const std::string& key) const;

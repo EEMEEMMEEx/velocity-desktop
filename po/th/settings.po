@@ -2718,9 +2718,6 @@ msgstr "แชร์ไฟล์ แชร์ การเข้าสู่ร�
 msgid "reduce motion transparency zoom contrast larger text vision"
 msgstr "ลดการเคลื่อนไหว ความโปร่งใส ซูม คอนทราสต์ ตัวอักษรใหญ่ การมองเห็น"
 
-msgid "dark mode light mode accent color highlight theme"
-msgstr "โหมดมืด โหมดสว่าง สีเน้น สีไฮไลต์ ธีม"
-
 msgid "menu bar status items modules"
 msgstr "แถบเมนู รายการสถานะ"
 
@@ -3070,4 +3067,155 @@ msgstr "ไม่อนุญาต"
 #: src/apps/settings/main.cpp:1855
 msgid "No apps yet"
 msgstr "ยังไม่มีแอป"
+
+#: src/apps/settings/main.cpp:4222
+msgid "More Gestures"
+msgstr "ท่าทางเพิ่มเติม"
+
+#: src/apps/settings/main.cpp:4222
+msgid "Two-finger gestures, such as pinch to zoom, go to the app you are using."
+msgstr "ท่าทางสองนิ้ว เช่น จีบนิ้วเพื่อซูม จะส่งไปให้แอปที่คุณใช้อยู่"
+
+#: src/apps/settings/main.cpp:4231
+msgid "Swipe up with three fingers, down to leave"
+msgstr "ปัดขึ้นด้วยสามนิ้ว ปัดลงเพื่อออก"
+
+#: src/apps/settings/main.cpp:4232
+msgid "Switch between apps"
+msgstr "สลับระหว่างแอป"
+
+#: src/apps/settings/main.cpp:4232
+msgid "Swipe left or right with three fingers"
+msgstr "ปัดซ้ายหรือขวาด้วยสามนิ้ว"
+
+#: src/apps/settings/main.cpp:4233
+msgid "Launchpad"
+msgstr "Launchpad"
+
+#: src/apps/settings/main.cpp:4233
+msgid "Pinch with your thumb and three fingers, spread to leave"
+msgstr "จีบนิ้วโป้งกับสามนิ้วเข้าหากัน กางออกเพื่อออก"
+
+#: src/apps/settings/main.cpp:2819
+msgid "Glass in the menu bar, the Dock, menus, sidebars and controls."
+msgstr "กระจกในแถบเมนู Dock เมนู แถบด้านข้าง และปุ่มควบคุม"
+
+#: src/apps/settings/main.cpp:2865
+msgid "Opacity"
+msgstr "ความทึบ"
+
+#: src/apps/settings/main.cpp:2870
+msgid "Tint glass with the accent color"
+msgstr "แต้มสีเน้นลงบนกระจก"
+
+#: src/apps/settings/main.cpp:2876
+msgid "Edge highlights"
+msgstr "แสงที่ขอบ"
+
+#: src/apps/settings/main.cpp:2881
+msgid "Light catching the rim of glass"
+msgstr "แสงสะท้อนตามขอบกระจก"
+
+#: src/apps/settings/main.cpp:2882
+msgid "Back to the standard glass"
+msgstr "กลับไปใช้กระจกมาตรฐาน"
+
+#: src/apps/settings/main.cpp:2830
+msgctxt "glass"
+msgid "Clear"
+msgstr "ใส"
+
+#: src/apps/settings/main.cpp:2830
+msgctxt "glass"
+msgid "Standard"
+msgstr "มาตรฐาน"
+
+#: src/apps/settings/main.cpp:2830
+msgctxt "glass"
+msgid "Realistic"
+msgstr "สมจริง"
+
+#: src/apps/settings/main.cpp:2830
+msgctxt "glass"
+msgid "Frosted"
+msgstr "ฝ้า"
+
+#: src/apps/settings/main.cpp:283
+msgid "dark mode light mode accent color highlight theme glass transparency font fonts typeface"
+msgstr "โหมดมืด โหมดสว่าง สีเน้น สีไฮไลต์ ธีม กระจก ความโปร่งใส ฟอนต์ แบบอักษร ตัวอักษร"
+
+#: src/apps/settings/main.cpp:589
+#: src/apps/settings/main.cpp:2974
+#: src/apps/settings/main.cpp:2974
+msgid "Advanced"
+msgstr "ขั้นสูง"
+
+#: src/apps/settings/main.cpp:2975
+#: src/apps/settings/main.cpp:2999
+msgid "Fonts"
+msgstr "ฟอนต์"
+
+#: src/apps/settings/main.cpp:2999
+msgid "Velocity OS apps change at once. Other apps use the fonts the next time they open."
+msgstr "แอปของ Velocity OS เปลี่ยนทันที แอปอื่นจะใช้ฟอนต์ใหม่เมื่อเปิดครั้งถัดไป"
+
+#: src/apps/settings/main.cpp:3001
+#: src/apps/settings/main.cpp:3081
+msgid "Default (%1)"
+msgstr "ค่าเริ่มต้น (%1)"
+
+#: src/apps/settings/main.cpp:3003
+#: src/apps/settings/main.cpp:3074
+msgid "International"
+msgstr "สากล"
+
+#: src/apps/settings/main.cpp:3003
+#: src/apps/settings/main.cpp:3074
+msgid "Chinese, Japanese, Korean"
+msgstr "จีน ญี่ปุ่น เกาหลี"
+
+#: src/apps/settings/main.cpp:3003
+#: src/apps/settings/main.cpp:3074
+msgid "Monospaced"
+msgstr "ความกว้างคงที่"
+
+#: src/apps/settings/main.cpp:3004
+msgid "Latin, Greek, Cyrillic and most other writing"
+msgstr "ละติน กรีก ซีริลลิก และอักษรอื่นๆ ส่วนใหญ่"
+
+#: src/apps/settings/main.cpp:3004
+msgid "Thai text"
+msgstr "ข้อความภาษาไทย"
+
+#: src/apps/settings/main.cpp:3005
+msgid "Han characters, kana and Hangul"
+msgstr "อักษรจีน คานะ และฮันกึล"
+
+#: src/apps/settings/main.cpp:3005
+msgid "Code, Terminal"
+msgstr "โค้ด, Terminal"
+
+#: src/apps/settings/main.cpp:3028
+msgid "Other Apps"
+msgstr "แอปอื่นๆ"
+
+#: src/apps/settings/main.cpp:3028
+msgid "GTK 3 and 4, Qt, browsers and other apps that ask fontconfig."
+msgstr "GTK 3 และ 4, Qt, เบราว์เซอร์ และแอปอื่นที่ใช้ fontconfig"
+
+#: src/apps/settings/main.cpp:3029
+msgid "Use these fonts in other apps"
+msgstr "ใช้ฟอนต์เหล่านี้ในแอปอื่นด้วย"
+
+#: src/apps/settings/main.cpp:3036
+msgid "Text size in other apps"
+msgstr "ขนาดตัวอักษรในแอปอื่น"
+
+#: src/apps/settings/main.cpp:3050
+msgid "Back to the standard fonts"
+msgstr "กลับไปใช้ฟอนต์มาตรฐาน"
+
+#: src/apps/settings/main.cpp:3075
+msgid "%1 fonts on this computer"
+msgstr "มี %1 ฟอนต์ในเครื่องนี้"
 

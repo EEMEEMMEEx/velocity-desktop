@@ -983,3 +983,53 @@ msgstr "กำลังโหลด…"
 msgid "No sound output"
 msgstr "ไม่มีอุปกรณ์เสียงออก"
 
+#: src/apps/files/main.cpp:1629
+msgid "%1 alias"
+msgstr "%1 นามแฝง"
+
+#: src/apps/files/main.cpp:1641
+msgid "The alias couldn't be made."
+msgstr "สร้างนามแฝงไม่ได้"
+
+#: src/apps/files/main.cpp:1660
+msgid "The alias “%1” can't be opened because the original item can't be found."
+msgstr "เปิดนามแฝง “%1” ไม่ได้ เพราะหารายการต้นฉบับไม่พบ"
+
+#: src/apps/files/main.cpp:1661
+msgid "It points to %1, which isn't there now: it was moved, renamed or deleted, or is on a disk that isn't connected."
+msgstr "นามแฝงนี้ชี้ไปที่ %1 ซึ่งตอนนี้ไม่มีอยู่แล้ว อาจถูกย้าย เปลี่ยนชื่อ หรือลบ หรืออยู่ในดิสก์ที่ไม่ได้เชื่อมต่อ"
+
+#: src/apps/files/main.cpp:1663
+msgid "Delete Alias"
+msgstr "ลบนามแฝง"
+
+#: src/apps/files/main.cpp:1798
+#: src/apps/files/main.cpp:1880
+msgid "Make Alias"
+msgstr "สร้างนามแฝง"
+
+#: src/apps/files/main.cpp:1802
+#: src/apps/files/main.cpp:1881
+msgid "Show Original"
+msgstr "แสดงต้นฉบับ"
+
+#: src/apps/files/common.cpp:115
+msgid "Alias"
+msgstr "นามแฝง"
+
+#: src/apps/files/info.cpp:365
+msgid "Original:"
+msgstr "ต้นฉบับ:"
+
+#: src/apps/files/info.cpp:365
+msgid "%1 (can't be found)"
+msgstr "%1 (หาไม่พบ)"
+
+#: src/apps/files/undo.cpp:243
+msgid "Redo Make Alias"
+msgstr "ทำซ้ำการสร้างนามแฝง"
+
+#: src/apps/files/undo.cpp:243
+msgid "Undo Make Alias"
+msgstr "เลิกทำการสร้างนามแฝง"
+

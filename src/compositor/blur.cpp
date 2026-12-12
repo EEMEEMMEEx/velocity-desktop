@@ -418,6 +418,16 @@ static void mgrBind(wl_client* c, void* data, uint32_t version, uint32_t id) {
     ext_background_effect_manager_v1_send_capabilities(r, s->lite || !s->blurGL ? 0 : EXT_BACKGROUND_EFFECT_MANAGER_V1_CAPABILITY_BLUR);
 }
 
+void Server::setBlurScale(float k) {
+    if (blurBaseSigma < 0) blurBaseSigma = blurSigma;
+    if (blurBaseSigma <= 0) return;   // turned off by hand
+    float want = blurBaseSigma * std::clamp(k, 0.2f, 2.f);
+    if (want == blurSigma) return;
+    blurSigma = want;
+    for (BlurSurf* b : blurs) b->sig = 0;   // every backdrop again
+    for (Output* o : outputs) wlr_output_schedule_frame(o->out);
+}
+
 void Server::setupBlur() {
     if (const char* e = getenv("VELOCITY_BLUR_SIGMA")) blurSigma = std::max(0.f, (float)atof(e));
     if (const char* e = getenv("VELOCITY_BLUR_SATURATION")) blurSaturation = (float)atof(e);

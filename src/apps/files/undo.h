@@ -14,6 +14,7 @@ namespace files::undo {
 //   putback:   b = the item where it is put back; c = where it is in the Trash (while undone)
 //   move:      a = where it was, b = where it went
 //   copy:      a = the original, b = the copy; c = where the copy is in the Trash (while undone)
+//   duplicate, alias: as copy (alias: b = the link made)
 // replaced: what a copy or move replaced {a = the path, c = where it is in the Trash (while done)}
 struct Item { std::string a, b, c; };
 struct Step {

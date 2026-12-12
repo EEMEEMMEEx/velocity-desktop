@@ -138,6 +138,12 @@ struct Overview {
     double t0 = 0, dur = 0;
     bool closing = false;
     bool dimmed = false;            // the dim is all the way in
+    float dimNow = 0, dimFrom = 0;  // the dim drawn last; where the way back starts from
+    // three fingers up on a trackpad: the windows follow them (fingers: 0..1, the opening's progress)
+    bool follow = false;
+    float fingers = 0;
+    // the switcher held by a trackpad swipe (not by Alt): it picks when the fingers lift
+    bool held = false;
     // Mission Control: outline + title of the chosen window
     wlr_scene_buffer* ring = nullptr;
     wlr_scene_buffer* label = nullptr;
@@ -352,6 +358,8 @@ static void closeMission(Server* s, View* target) {
     if (!o || o->closing) return;
     setHover(s, o, -1);
     o->closing = true;
+    o->follow = false;
+    o->dimFrom = o->dimNow;
     for (Thumb& t : o->items) {
         t.from = t.at;
         t.slot = t.v->frameBox();
@@ -367,7 +375,7 @@ static void closeMission(Server* s, View* target) {
 }
 
 static void tickMission(Server* s, Overview* o, double now) {
-    float p = o->dur > 0 ? mo::clamp01((float)((now - o->t0) / o->dur)) : 1.f;
+    float p = o->follow ? o->fingers : o->dur > 0 ? mo::clamp01((float)((now - o->t0) / o->dur)) : 1.f;
     float e = kGlide(p);
     for (Thumb& t : o->items) {
         t.at = lerpBox(t.from, t.slot, e);
@@ -377,11 +385,12 @@ static void tickMission(Server* s, Overview* o, double now) {
     }
     // the dim follows the open / close; a re-layout (a window went) keeps it
     float dim = kDim;
-    if (o->closing) dim = kDim * (1 - mo::easeInOut(p));
+    if (o->closing) dim = o->dimFrom * (1 - mo::easeInOut(p));
     else if (!o->dimmed) {
         dim = kDim * mo::easeOut(p);
-        o->dimmed = p >= 1;
+        o->dimmed = p >= 1 && !o->follow;
     }
+    o->dimNow = dim;
     for (wlr_scene_rect* r : o->dims) {
         float c[4] = {0, 0, 0, dim};
         wlr_scene_rect_set_color(r, c);
@@ -391,7 +400,36 @@ static void tickMission(Server* s, Overview* o, double now) {
         destroyOverview(s);
         return;
     }
-    if (p < 1) scheduleAll(s);
+    if (p < 1 && !o->follow) scheduleAll(s);
+}
+
+bool Server::missionFollowBegin() {
+    if (ov && ov->mode == Overview::Switch) return false;
+    if (ov && !ov->closing) return false;   // open already
+    if (ov) destroyOverview(this);
+    openMission(this);
+    ov->follow = true;
+    ov->fingers = 0;
+    return true;
+}
+
+void Server::missionFollow(float p) {
+    if (!ov || ov->mode != Overview::Mission || !ov->follow) return;
+    ov->fingers = mo::clamp01(p);
+    scheduleAll(this);
+}
+
+void Server::missionFollowEnd(bool open) {
+    Overview* o = ov;
+    if (!o || o->mode != Overview::Mission || !o->follow) return;
+    if (!open) {   // back where they were, from where the fingers left them
+        closeMission(this, nullptr);
+        return;
+    }
+    // the rest of the way at the usual pace, from where the fingers left it
+    o->follow = false;
+    o->t0 = mo::now() - o->fingers * o->dur;
+    scheduleAll(this);
 }
 
 void Server::missionControl(int want) {
@@ -535,7 +573,9 @@ static void stepSwitcher(Server* s, int d) {
     if (o->shown) drawPanel(s, o);
 }
 
-void Server::switcher(bool backward) {
+void Server::switcherDone(bool apply) { commitSwitcher(this, apply); }
+
+void Server::switcher(bool backward, bool held) {
     if (ov && ov->mode == Overview::Mission) return;
     if (ov) {
         stepSwitcher(this, backward ? -1 : 1);
@@ -549,6 +589,7 @@ void Server::switcher(bool backward) {
     auto* o = new Overview;
     o->mode = Overview::Switch;
     o->before = focused;
+    o->held = held;
     for (View* v : list) {
         Thumb t;
         t.v = v;
@@ -564,7 +605,7 @@ void Server::switcher(bool backward) {
         if (!s->ov || s->ov->mode != Overview::Switch) return 0;
         // Alt already up (a scripted Alt-Tab): just switch
         wlr_keyboard* kb = wlr_seat_get_keyboard(s->seat);
-        if (kb && !(wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_ALT)) {
+        if (!s->ov->held && kb && !(wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_ALT)) {
             commitSwitcher(s, true);
             return 0;
         }
@@ -658,7 +699,7 @@ bool Server::overviewKey(uint32_t mods, xkb_keysym_t sym, bool pressed) {
 }
 
 void Server::overviewModifiers(uint32_t mods) {
-    if (ov && ov->mode == Overview::Switch && !(mods & WLR_MODIFIER_ALT)) commitSwitcher(this, true);
+    if (ov && ov->mode == Overview::Switch && !ov->held && !(mods & WLR_MODIFIER_ALT)) commitSwitcher(this, true);
 }
 
 static int thumbAt(Overview* o, double x, double y) {

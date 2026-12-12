@@ -55,6 +55,7 @@ struct BlurSurf;
 struct BlurGL;
 struct Anim;
 struct Overview;
+struct Gestures;
 struct Shot;
 struct FullBar;
 
@@ -284,6 +285,8 @@ struct Server {
     std::vector<wlr_texture*> tempTextures;
     BlurGL* blurGL = nullptr;
     float blurSigma = 14;                     // logical px
+    float blurBaseSigma = -1;                 // as started (VELOCITY_BLUR_SIGMA); blurSigma is it * the glass's scale
+    void setBlurScale(float k);               // the control fifo's "blur-scale K" (the shell: Appearance's glass)
     float blurSaturation = 1.6f;
     void setupBlur();
     void updateBlur();
@@ -319,7 +322,13 @@ struct Server {
     // overview.cpp: Mission Control (every window side by side) and the window switcher (Alt-Tab)
     Overview* ov = nullptr;
     void missionControl(int want);           // -1 toggle, 0 leave, 1 enter
-    void switcher(bool backward);            // Alt-Tab: show it, or step to the next / previous window
+    void switcher(bool backward, bool held = false);   // Alt-Tab: show it, or step to the next / previous window
+                                             // (held: a trackpad swipe keeps it up, not Alt; switcherDone picks)
+    void switcherDone(bool apply);           // the held switcher: bring the picked window forward (or not)
+    // three fingers up: Mission Control follows them (0..1), then opens the rest of the way or goes back
+    bool missionFollowBegin();               // false: it was open already (or the switcher is)
+    void missionFollow(float p);
+    void missionFollowEnd(bool open);
     bool overviewKey(uint32_t mods, xkb_keysym_t sym, bool pressed);   // true: the key is used up
     void overviewModifiers(uint32_t mods);   // the switcher picks its window when Alt goes up
     bool overviewMotion();                   // true: the pointer is the overview's
@@ -428,6 +437,21 @@ struct Server {
     void touchMotion(int32_t id, double lx, double ly, uint32_t timeMs);
     void touchUp(int32_t id, uint32_t timeMs);
     void touchCancel(int32_t id, uint32_t timeMs);
+
+    // gesture.cpp: the trackpad's gestures (three fingers and more: Mission Control, the switcher,
+    // Launchpad; fewer: the app's) and the pointers' settings (libinput: tap, scrolling, speed...)
+    Gestures* gest = nullptr;
+    wlr_pointer_gestures_v1* pointerGestures = nullptr;
+    void setupGestures();                    // after setupInput (the cursor's events)
+    void addPointer(wlr_input_device* dev);  // a mouse or trackpad came: its settings, kept for later changes
+    void setPointerPrefs(const char* line);  // the control fifo's "pointer k=v ..." (from the shell)
+    void gestureLine(const char* line);      // tests: the control fifo's "gesture ..."
+    void gestureSwipeBegin(uint32_t t, uint32_t fingers);
+    void gestureSwipeUpdate(uint32_t t, uint32_t fingers, double dx, double dy);
+    void gestureSwipeEnd(uint32_t t, bool cancelled);
+    void gesturePinchBegin(uint32_t t, uint32_t fingers);
+    void gesturePinchUpdate(uint32_t t, double dx, double dy, double scale, double rotation);
+    void gesturePinchEnd(uint32_t t, bool cancelled);
     // an app's move / resize from a touch (serial): the touch drives the pointer from now on (true)
     bool touchGrab(wlr_surface* origin, uint32_t serial);
     void beginMove(View* v);

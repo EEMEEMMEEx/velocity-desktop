@@ -1,4 +1,5 @@
 #include "sphere/theme.h"
+#include "sphere/settings.h"
 #include "sphere/system.h"
 #include <cmath>
 #include <cstdlib>
@@ -87,6 +88,54 @@ GlassStyle liquidGlass() {
         g.dark = false;
     }
     return g;
+}
+
+Color accentColor() {
+    static const std::pair<const char*, Color> cols[] = {
+        {"blue", Color::rgb(10, 122, 255)}, {"purple", Color::rgb(175, 82, 222)}, {"pink", Color::rgb(255, 55, 95)},
+        {"red", Color::rgb(255, 59, 48)}, {"orange", Color::rgb(255, 149, 0)}, {"yellow", Color::rgb(255, 204, 0)},
+        {"green", Color::rgb(52, 199, 89)}, {"teal", Color::rgb(48, 176, 199)}, {"slate", Color::rgb(142, 142, 147)}};
+    std::string a = sys::gsString("org.gnome.desktop.interface", "accent-color", "blue");
+    for (auto& [n, c] : cols)
+        if (a == n) return c;
+    return cols[0].second;
+}
+
+gfx::GlassTuning glassTuningFor(int style, float opacity, bool accent, bool edges) {
+    gfx::GlassTuning t;
+    switch (style) {
+    case GlassClear:   // almost nothing between you and what is behind: thin blur, little tint
+        t.tint = 0.35f; t.frost = 0.3f; t.chroma = 0.7f; t.veil = 0.3f; t.saturation = 1.05f;
+        break;
+    case GlassRealistic:   // a thick lens: strong bending and colour fringes at the rim, bright edges
+        t.tint = 0.75f; t.frost = 0.75f; t.refract = 1.6f; t.chroma = 1.6f; t.rim = 1.35f; t.veil = 0.8f; t.saturation = 1.1f;
+        break;
+    case GlassFrosted:   // milky, calm, easiest to read over busy pictures
+        t.tint = 1.6f; t.frost = 1.7f; t.refract = 0.5f; t.chroma = 0.3f; t.veil = 1.6f; t.saturation = 0.95f;
+        break;
+    default: break;
+    }
+    // opacity 0..1 around the style's own (0.5): half as milky .. twice
+    t.tint *= std::pow(2.f, (std::clamp(opacity, 0.f, 1.f) - 0.5f) * 2);
+    t.edges = edges;
+    if (accent) {
+        t.color = accentColor();
+        t.colorAmount = 0.35f;
+    }
+    return t;
+}
+
+void applyGlass(const Settings& s) {
+    gfx::setGlassTuning(glassTuningFor((int)s.num("glass.style"), s.num("glass.opacity"), s.flag("glass.accent"), s.flag("glass.edges")));
+}
+
+float glassBlurScale(const Settings& s) {
+    switch ((int)s.num("glass.style")) {
+    case GlassClear: return 0.45f;
+    case GlassRealistic: return 0.8f;
+    case GlassFrosted: return 1.5f;
+    default: return 1;
+    }
 }
 
 void popoverBorder(gfx::Renderer& r, const Rect& f, float rad) {

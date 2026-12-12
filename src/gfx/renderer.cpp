@@ -660,7 +660,30 @@ void Renderer::glass(const Rect& r, float radius, const GlassStyle& g) {
     quad(glass_, r.inset(-1));
 }
 
-void Renderer::glassUniforms(const Rect& r, float radius, const GlassStyle& g) {
+static GlassTuning gTuning;
+void setGlassTuning(const GlassTuning& t) { gTuning = t; }
+const GlassTuning& glassTuning() { return gTuning; }
+
+void Renderer::glassUniforms(const Rect& r, float radius, const GlassStyle& style) {
+    // the person's glass (Appearance) over the style asked for
+    const GlassTuning& t = gTuning;
+    GlassStyle g = style;
+    g.tintAmount = std::min(0.95f, g.tintAmount * t.tint);
+    if (g.seeAmount >= 0) g.seeAmount = std::min(0.95f, g.seeAmount * t.tint);
+    g.frost = std::max(0.f, g.frost * t.frost);
+    g.refract = std::clamp(g.refract * t.refract, 0.f, 1.f);
+    g.chroma = std::clamp(g.chroma * t.chroma, 0.f, 1.5f);
+    g.veil = std::clamp(g.veil * t.veil, 0.f, 0.4f);
+    g.saturation = 1 + (g.saturation - 1) * t.saturation;
+    g.rim.a = std::min(1.f, g.rim.a * t.rim);
+    if (!t.edges) g.edgeLight = false;
+    if (t.colorAmount > 0) {   // leaning to a colour: some tint even on the clearest glass
+        float k = std::clamp(t.colorAmount, 0.f, 1.f);
+        g.tint = Color{g.tint.r + (t.color.r - g.tint.r) * k, g.tint.g + (t.color.g - g.tint.g) * k,
+                       g.tint.b + (t.color.b - g.tint.b) * k, 1};
+        g.tintAmount = std::max(g.tintAmount, 0.14f * k);
+        if (g.seeAmount >= 0) g.seeAmount = std::max(g.seeAmount, 0.14f * k);
+    }
     // lite: the see-through path (tint + rim, no backdrop) with a tint that covers
     bool flat = lite_ && !seeThrough_;
     glass_.set("uSee", seeThrough_ || flat ? 1.f : 0.f);

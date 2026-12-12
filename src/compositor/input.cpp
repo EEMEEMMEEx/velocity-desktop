@@ -713,19 +713,7 @@ static Keyboard* addKeyboard(Server* s, wlr_input_device* dev) {
 }
 
 static void newPointer(Server* s, wlr_input_device* dev) {
-    if (wlr_input_device_is_libinput(dev)) {
-        libinput_device* li = wlr_libinput_get_device_handle(dev);
-        auto on = [](const char* var, bool def) {
-            const char* v = getenv(var);
-            return v ? (strcmp(v, "1") == 0 || strcmp(v, "true") == 0 || strcmp(v, "yes") == 0) : def;
-        };
-        if (libinput_device_config_tap_get_finger_count(li) > 0) {
-            libinput_device_config_tap_set_enabled(li, on("VELOCITY_TAP", true) ? LIBINPUT_CONFIG_TAP_ENABLED : LIBINPUT_CONFIG_TAP_DISABLED);
-            if (libinput_device_config_scroll_has_natural_scroll(li))
-                libinput_device_config_scroll_set_natural_scroll_enabled(li, on("VELOCITY_NATURAL_SCROLL", true));
-            libinput_device_config_dwt_set_enabled(li, LIBINPUT_CONFIG_DWT_ENABLED);
-        }
-    }
+    s->addPointer(dev);   // gesture.cpp: tap to click, scrolling, speed... as set
     wlr_cursor_attach_input_device(s->cursor, dev);
 }
 
@@ -737,6 +725,7 @@ void Server::setupInput() {
     xcursor = wlr_xcursor_manager_create(theme, size > 0 ? size : 24);
     seat = wlr_seat_create(dpy, "seat0");
     relPointer = wlr_relative_pointer_manager_v1_create(dpy);
+    setupGestures();   // (before any device comes: they take its settings)
 
     // tests (the control FIFO's "touch" lines): a touch screen without one
     static const bool fakeTouch = getenv("VELOCITY_FAKE_TOUCH") != nullptr;
@@ -947,6 +936,9 @@ void Server::setupControl(const char* socket) {
                 }
             }
             else if (!strncmp(line, "graphics ", 9)) s->setGraphics(line + 9);
+            else if (!strncmp(line, "blur-scale ", 11)) s->setBlurScale((float)atof(line + 11));   // Appearance's glass
+            else if (!strncmp(line, "pointer ", 8)) s->setPointerPrefs(line + 8);   // the shell: System Settings' choices
+            else if (!strncmp(line, "gesture ", 8)) s->gestureLine(line + 8);     // tests
             else if (!strcmp(line, "mission-control")) s->missionControl(-1);   // the shell's Mission Control
             else if (!strcmp(line, "switcher")) s->switcher(false);
             else if (!strcmp(line, "screenshot")) s->screenshot("");   // the shell: Spotlight, menus

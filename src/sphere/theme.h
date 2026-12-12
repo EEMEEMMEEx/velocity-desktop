@@ -6,6 +6,8 @@
 
 namespace sphere {
 
+class Settings;
+
 // ---- palette
 // Light or dark appearance: org.gnome.desktop.interface color-scheme
 // ("prefer-dark" = dark, anything else light, as Control Center's Dark Mode
@@ -48,6 +50,21 @@ gfx::GlassStyle menuGlass();     // dark frosted popover
 gfx::GlassStyle liquidGlass();   // lens glass (dock, capsules)
 // lens glass for controls over app content (toolbar capsules, buttons, pop-ups)
 gfx::GlassStyle controlGlass(bool hot = false);
+
+// ---- the person's glass (System Settings > Appearance, settings.conf):
+//   glass.style      0 clear, 1 standard, 2 realistic (strong lens, colour fringes, bright edges), 3 frosted
+//   glass.opacity    0..1, 0.5 as the style has it: less (clearer) or more (milkier)
+//   glass.accent     the glass leans to the accent colour
+//   glass.edges      edge light on glass
+enum GlassLook { GlassClear, GlassStandard, GlassRealistic, GlassFrosted };
+gfx::GlassTuning glassTuningFor(int style, float opacity, bool accent, bool edges);
+// reads the settings and sets the renderer's glass (gfx::setGlassTuning); the App and the shell call it
+// at start and when the settings change
+void applyGlass(const Settings& s);
+// what the compositor's backdrop blur (behind windows' sidebars, menus) is scaled by for this glass
+float glassBlurScale(const Settings& s);
+// the accent colour (org.gnome.desktop.interface accent-color; blue when unset)
+Color accentColor();
 
 // ---- painters
 // thin dark outline + inner light hairline used by popovers

@@ -348,7 +348,7 @@ void Info::build(ui::Node& root, bool focused) {
     };
 
     if (ui::Node* b = section(General)) {
-        std::string kind = path_ == "/" ? tr("Volume") : files::kindName(e_.type);
+        std::string kind = path_ == "/" ? tr("Volume") : kindOf(e_);
         row(*b, tr("Kind:"), kind);
         if (e_.dir) {
             std::string s = sizing ? tr("Calculating…")
@@ -362,6 +362,7 @@ void Info::build(ui::Node& root, bool focused) {
             row(*b, tr("Size:"), e_.size == 1 ? trf("%1 byte (%2 on disk)", bytes, onDisk) : trf("%1 bytes (%2 on disk)", bytes, onDisk));
         }
         row(*b, tr("Where:"), path_ == "/" ? "/" : tilde(files::parentOf(path_)));
+        if (e_.link) row(*b, tr("Original:"), e_.broken ? trf("%1 (can't be found)", e_.target) : tilde(originalOf(path_)));
         row(*b, tr("Created:"), created_ ? longDate(created_) : "--");
         row(*b, tr("Modified:"), longDate(e_.mtime));
         ui::Node& checks = L.box().row().gap(16).padEdge(YGEdgeLeft, keyW_ + 10).margin(YGEdgeTop, 4);

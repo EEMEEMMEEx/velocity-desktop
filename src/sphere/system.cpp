@@ -3610,6 +3610,11 @@ void gsSetString(const char* schema, const char* key, const std::string& v) {
     g_settings_set_value(gs(schema), key, g_variant_new_string(v.c_str()));
     g_settings_sync();
 }
+void gsReset(const char* schema, const char* key) {
+    if (!gsHas(schema, key)) return;
+    g_settings_reset(gs(schema), key);
+    g_settings_sync();
+}
 std::vector<std::string> gsChoices(const char* schema, const char* key) {
     std::vector<std::string> out;
     GSettingsSchemaKey* k = gsKey(schema, key);

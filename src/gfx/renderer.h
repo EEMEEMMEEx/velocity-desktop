@@ -35,6 +35,23 @@ struct GlassStyle {
     float seeAmount = -1;
 };
 
+// The person's glass (System Settings > Appearance): every glass style drawn is adjusted by it, so
+// the whole desktop goes clearer, more lens-like or more frosted together. Multipliers, 1 = as drawn.
+struct GlassTuning {
+    float tint = 1;         // tint and see-through tint opacity (how milky)
+    float frost = 1;        // blur
+    float refract = 1;      // lens strength at the rim
+    float chroma = 1;       // colour fringes at the rim
+    float rim = 1;          // edge light
+    float veil = 1;         // white veil
+    float saturation = 1;   // vibrancy of what shows through
+    bool edges = true;      // false: no edge light at all
+    Color color = Color::white();   // a colour the glass leans to (the accent)...
+    float colorAmount = 0;          // ...this much (0..1)
+};
+void setGlassTuning(const GlassTuning& t);
+const GlassTuning& glassTuning();
+
 // Immediate-mode 2D renderer. All coordinates are logical pixels with a
 // top-left origin; the scene is drawn into an offscreen target so that glass
 // panels can sample a blurred copy of whatever was drawn beneath them.
@@ -67,6 +84,8 @@ public:
     // whether captureBackdrop() ran during this frame: glass that samples the backdrop must not use a
     // copy from an earlier frame (it would hold that glass itself, and refract it again every frame)
     bool backdropCurrent() const { return capFrame_ == frame_; }
+    // the capture is out of date (more was drawn since): the next glass control captures again
+    void forgetBackdrop() { capFrame_ = 0; }
     // Scales the frosted blur radius (1 = sigma 16 px).
     void setBlurScale(float k) { blurScale_ = k; }
     // The compositor blurs what is behind the surface (ext-background-effect):

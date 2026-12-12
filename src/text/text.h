@@ -15,6 +15,19 @@ namespace text {
 
 enum Font { Regular = 0, Medium, Semibold, Bold, Display, Mono, MonoBold, FontCount };
 
+// The fonts the person chose (System Settings > Appearance > Advanced > Fonts; "" = Velocity OS's):
+// `ui` for Latin, Greek, Cyrillic and most scripts, `thai` for Thai, `cjk` for Chinese, Japanese and
+// Korean, `mono` for monospaced text. Thai / CJK characters take their font even when `ui` has them.
+struct FontChoice {
+    std::string ui, thai, cjk, mono;
+    bool operator==(const FontChoice&) const = default;
+};
+// true: different from before (TextSystem::reloadFonts() then picks it up)
+bool setFontChoice(const FontChoice& c);
+const FontChoice& fontChoice();
+// Velocity OS's own fonts' folder (Inter, Google Sans) as this process found it; "" if none
+const std::string& appFontsDir();
+
 // Text rendering:
 //  * HarfBuzz shaping (GPOS kerning, ligatures, contextual alternates; Inter
 //    keeps its kerning in GPOS, which plain FreeType kerning can't see);
@@ -32,6 +45,8 @@ enum Font { Regular = 0, Medium, Semibold, Bold, Display, Mono, MonoBold, FontCo
 class TextSystem {
 public:
     bool init(float scale);
+    // the fonts again (fontChoice() changed): every face, glyph and shaped run is dropped
+    bool reloadFonts();
     void setScale(float s);
     GLuint atlas() const { return atlasTex_; }
 
@@ -86,6 +101,8 @@ private:
     // the colour emoji font (for emoji presentation: a character followed by VS16), -1 if none
     int emojiFace();
     int emojiFace_ = -3;   // -3: not looked up yet
+    bool loadSlots();      // the slots' faces, from fontChoice() and Velocity OS's defaults
+    void dropFaces();
 
     FT_Library lib_ = nullptr;
     std::vector<FaceInfo> faces_ = std::vector<FaceInfo>(kSlots);   // the slots, then fallbacks found on demand

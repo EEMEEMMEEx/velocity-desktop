@@ -202,6 +202,7 @@ enum Act {
     ActColumns, ActGallery, ActCopyPath, ActDeleteNow, ActDeleteNowSure, ActMoveHere, ActLibrary, ActSearchHere,
     ActSearchHome, ActUndo, ActRedo, ActInvertSelection,
     ActClashStop, ActClashSkip, ActClashKeepBoth, ActClashReplace,
+    ActMakeAlias, ActShowOriginal, ActDeleteAlias,
     ActQuestion = 120,   // + a server's question's choice
     ActFilter = 150,     // + index into the panel's filters
     ActOpenWith = 200,   // + index into openers_
@@ -364,6 +365,10 @@ private:
     void newFolder();
     void trashSelection();
     void putBack();
+    void makeAlias();                         // a link to each selected item, here ("x alias")
+    void showOriginal();                      // the selected alias's original, selected in its folder
+    void brokenAlias(const FileEntry& e);     // "the original can't be found": Delete Alias / OK
+    std::string brokenAlias_;                 // ... the alias that asked
     void copySelection(bool cut);
     void paste();
     void duplicate();
@@ -564,11 +569,16 @@ static FileEntry entryOf(const fs::directory_entry& de, bool sniff) {
     fe.name = de.path().filename().string();
     fe.path = de.path().string();
     fe.dir = de.is_directory(ec);
-    if (!fe.dir) fe.size = de.file_size(ec);
+    if (!fe.dir) {
+        fe.size = de.file_size(ec);
+        if (ec) fe.size = 0;
+    }
     struct stat st;
     if (stat(fe.path.c_str(), &st) == 0) fe.mtime = st.st_mtime;
     fe.type = files::contentType(fe.path, fe.dir);
-    if (sniff) sniffProgram(fe);
+    std::error_code e2;
+    if (de.is_symlink(e2)) readLink(fe);
+    if (sniff && !fe.broken) sniffProgram(fe);
     return fe;
 }
 
@@ -1427,6 +1437,10 @@ static bool haveSphereApp(const std::string& id) {
 void Files::openEntry(int i) {
     if (i < 0 || i >= (int)entries_.size()) return;
     FileEntry e = entries_[i];
+    if (e.link && e.broken) {
+        brokenAlias(e);
+        return;
+    }
     if (e.dir) {
         navigate(e.path);
         return;
@@ -1604,6 +1618,51 @@ void Files::duplicate() {
     startTransfer(paths, cwd_, false, "duplicate");
 }
 
+void Files::makeAlias() {
+    auto paths = selectedPaths();
+    if (paths.empty() || isVirtual() || isTrash()) return;
+    files::undo::Step step{"alias", {}, {}};
+    std::vector<std::string> made;
+    std::string err;
+    for (auto& p : paths) {
+        // the alias points at the original's whole path, so it still works moved elsewhere
+        std::string name = files::freeName(cwd_, trf("%1 alias", files::baseName(p)), false);
+        std::string to = files::join(cwd_, name);
+        if (symlink(p.c_str(), to.c_str()) != 0) {
+            err = trf("“%1”: %2", files::baseName(p), strerror(errno));
+            continue;
+        }
+        step.items.push_back({p, to, ""});
+        made.push_back(name);
+    }
+    files::undo::push(step);
+    reload();
+    if (!made.empty()) selectNames(made);
+    if (!err.empty()) alert(tr("The alias couldn't be made."), err);
+}
+
+void Files::showOriginal() {
+    auto s = selection();
+    if (s.size() != 1 || !entries_[s[0]].link) return;
+    FileEntry e = entries_[s[0]];
+    if (e.broken) {
+        brokenAlias(e);
+        return;
+    }
+    std::string orig = originalOf(e.path);
+    if (orig.empty()) return;
+    navigate(files::parentOf(orig));
+    selectNames({files::baseName(orig)});
+}
+
+void Files::brokenAlias(const FileEntry& e) {
+    brokenAlias_ = e.path;
+    alert(trf("The alias “%1” can't be opened because the original item can't be found.", e.name),
+          trf("It points to %1, which isn't there now: it was moved, renamed or deleted, or is on a disk that isn't connected.",
+              e.target),
+          {{N_("Delete Alias"), ActDeleteAlias}, {N_("OK"), 0}});
+}
+
 void Files::spawnInfo(const std::vector<std::string>& paths) {
     // one Info window per item (each its own process)
     for (auto& p : paths) {
@@ -1639,7 +1698,7 @@ void Files::getInfo() {
         if (!a.comment.empty()) lines.push_back(a.comment);
     } else {
         name = e->name;
-        lines.push_back(trf("Kind: %1", files::kindName(e->type)));
+        lines.push_back(trf("Kind: %1", kindOf(*e)));
         if (e->dir) {
             std::error_code ec;
             size_t n = 0;
@@ -1735,6 +1794,14 @@ void Files::contextMenu(int item, float x, float y) {
             sym("pencil");
             it.push_back({tr("Duplicate"), ActDuplicate});
             sym("plus.square.on.square");
+            if (!isNet()) {
+                it.push_back({tr("Make Alias"), ActMakeAlias});
+                sym("link");
+            }
+            if (n == 1 && e.link) {
+                it.push_back({tr("Show Original"), ActShowOriginal});
+                sym("magnifyingglass");
+            }
             sep();
             it.push_back({n == 1 ? trf("Copy “%1”", shortName) : trf("Copy %1 Items", n), ActCopy});
             sym("doc.on.doc");
@@ -1809,7 +1876,9 @@ std::vector<Menu> Files::menus() {
                   item(tr("Open"), "⌘O", ActOpen, n == 0), item(tr("New Terminal at Folder"), "", ActTerminalHere, notFolder()), sep,
                   item(tr("Get Info"), "⌘I", ActInfo), item(tr("Quick Look"), "Space", ActQuickLook, n == 0),
                   item(tr("Rename"), "↩", ActRename, n != 1 || !canFile),
-                  item(tr("Duplicate"), "⌘D", ActDuplicate, n == 0 || !canFile), sep,
+                  item(tr("Duplicate"), "⌘D", ActDuplicate, n == 0 || !canFile),
+                  item(tr("Make Alias"), "⌘L", ActMakeAlias, n == 0 || !canFile || isVirtual()),
+                  item(tr("Show Original"), "⌘R", ActShowOriginal, n != 1 || !entries_[*sel_.begin()].link), sep,
                   isTrash() ? item(tr("Put Back"), "", ActPutBack, n == 0) : item(tr("Move to Trash"), "⌘⌫", ActTrash, n == 0 || !canFile),
                   optionItem(item(tr("Delete Immediately…"), "⌥⌘⌫", ActDeleteNow, n == 0 || isVirtual())),
                   item(tr("Empty Trash…"), "⇧⌘⌫", ActEmptyTrash, files::trashCount() == 0), sep,
@@ -1932,6 +2001,16 @@ void Files::action(int id) {
         if (sel_.size() == 1) startRename(*sel_.begin());
         break;
     case ActDuplicate: duplicate(); break;
+    case ActMakeAlias: makeAlias(); break;
+    case ActShowOriginal: showOriginal(); break;
+    case ActDeleteAlias:   // the broken alias asked: to the Trash (Undo puts it back)
+        for (int i = 0; i < (int)entries_.size(); i++)
+            if (entries_[i].path == brokenAlias_) {
+                selectOnly(i);
+                trashSelection();
+                break;
+            }
+        break;
     case ActTrash: trashSelection(); break;
     case ActPutBack: putBack(); break;
     case ActEmptyTrash:
@@ -2158,7 +2237,9 @@ bool Files::key(const platform::InputEvent& e) {
         case XKB_KEY_l: case XKB_KEY_L:
             if (e.alt) action(ActDownloads);
             else if (e.shift) action(ActLibrary);
+            else action(ActMakeAlias);
             return true;
+        case XKB_KEY_r: action(ActShowOriginal); return true;
         case XKB_KEY_k: action(ActConnect); return true;
         case XKB_KEY_K: action(ActNetwork); return true;
         }
@@ -3041,10 +3122,10 @@ void Files::build(ui::Node& root, bool focused) {
             Color c2 = sel && on ? Color::white(0.85f) : kInk2;
             if ((int)i == renaming_) row.add(nameField((int)i, 13, 0, 0).grow().shrink(1));
             else row.add(L.label(fe.name, Regular, 13, sel && on ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) ? fg(0.42f) : kInk).grow().shrink(1));
-            std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
+            std::string kind = kindOf(fe);
             std::string date = fe.app >= 0 ? "--" : dateOf(fe.mtime);
             std::string size = fe.size && fe.type.rfind("x-sphere/", 0) == 0 && fe.type != "x-sphere/share" ? humanBytes(fe.size)
-                               : fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "--" : humanBytes(fe.size);
+                               : fe.dir || fe.broken || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "--" : humanBytes(fe.size);
             row.add(L.label(ts().ellipsize(Regular, 12, date, colDate), Regular, 12, c2).w(colDate));
             row.add(L.label(ts().ellipsize(Regular, 12, size, colSize), Regular, 12, c2, 2).w(colSize));
             row.add(L.label(ts().ellipsize(Regular, 12, kind, colKind), Regular, 12, c2).w(colKind).margin(YGEdgeLeft, 14));
@@ -3330,7 +3411,7 @@ ui::Node& Files::buildColumns(bool focused, const NameField& nameField, ui::Node
         col.add(pic);
         for (auto& l : wrapText(Semibold, 13, fe.name, std::max(120.f, side + 40)))
             col.add(L.label(l, Semibold, 13, kInk, 1).h(17));
-        std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
+        std::string kind = kindOf(fe);
         std::string size = fe.avail >= 0 ? " — " + trf("%1 available of %2", humanBytes(fe.avail), humanBytes(fe.size))
                            : fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
         col.add(L.label(kind + size, Regular, 12, kInk2, 1).h(16).margin(YGEdgeTop, 2));
@@ -3359,7 +3440,7 @@ ui::Node& Files::buildGallery(bool focused, ui::Node*& scrollee) {
         if (hidden) pic.fade(0.45f);
         stage.add(pic);
         stage.add(L.label(fe.name, Semibold, 15, kInk, 1).h(20).alignSelf(YGAlignStretch));
-        std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
+        std::string kind = kindOf(fe);
         std::string size = fe.avail >= 0 ? " — " + trf("%1 available of %2", humanBytes(fe.avail), humanBytes(fe.size))
                            : fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
         std::string date = fe.mtime ? " — " + dateOf(fe.mtime) : "";

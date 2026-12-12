@@ -54,6 +54,28 @@ ICONS = {
     "drive-hdd": "drive hdd",
     "drive-m2": "drive m2",
     "drive-network": "drive network",
+    # Files: kinds of document (by MIME type: apps/files/common.cpp)
+    "text-plain": "file text",
+    "text-markdown": "file markdown",
+    "text-html": "file html",
+    "text-x-source": "file source",
+    "text-x-script": "file script",
+    "application-json": "file json",
+    "application-pdf": "file pdf",
+    "application-x-cd-image": "file disc image",
+    "audio-x-generic": "file audio",
+    "video-x-generic": "file video",
+    "image-x-generic": "file image",
+    "font-x-generic": "file font",
+    "package-x-generic": "file package",
+    "x-office-document": "file document",
+    "x-office-spreadsheet": "file spreadsheet",
+    "x-office-presentation": "file presentation",
+    # aliases (symbolic links) and launchers
+    "file-alias": "alias file",
+    "folder-alias": "alias folder",
+    "app-shortcut": "alias app",
+    "emblem-shortcut": "emblem alias",
 }
 
 

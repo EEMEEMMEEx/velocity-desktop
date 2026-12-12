@@ -12,6 +12,7 @@
 //   velocity-settings privacy camera | microphone | location | screenshot | background | speakers |
 //                   notification | disks     (what was allowed in the "Allow … ?" dialogs)
 #include "sphere/app.h"
+#include "sphere/fonts.h"
 #include "sphere/sysinfo.h"
 #include "sphere/version.h"
 #include "sphere/system.h"
@@ -279,7 +280,7 @@ const std::vector<Topic>& topics() {
         {"general", "datetime", N_("Date & Time"), N_("clock time zone 24-hour date")},
         {"general", "sharing", N_("Sharing"), N_("file sharing remote login ssh screen sharing samba hostname")},
         {"accessibility", "", nullptr, N_("reduce motion transparency zoom contrast larger text vision")},
-        {"appearance", "", nullptr, N_("dark mode light mode accent color highlight theme")},
+        {"appearance", "", nullptr, N_("dark mode light mode accent color highlight theme glass transparency font fonts typeface")},
         {"controlcenter", "", nullptr, N_("menu bar status items modules")},
         {"dock", "", nullptr, N_("desktop dock magnification hide minimize hot corners windows")},
         {"displays", "", nullptr, N_("monitor screen resolution brightness night shift scale refresh rate graphics renderer gpu nvidia touch screen")},
@@ -376,6 +377,10 @@ private:
     struct Level { std::string title; Builder build; float scroll = 0; bool raw = false; };
     static std::string shown(const Level& l) { return l.raw ? l.title : tr(l.title); }
     void openPane(int i);
+    Group glassGroup();   // Appearance > Glass
+    Page advancedAppearance();                 // Appearance > Advanced: fonts
+    Page fontList(int which);                  // 0 International, 1 Thai, 2 CJK, 3 monospaced
+    void setFonts(const sphere::fonts::Prefs& p);   // saved, here at once, everywhere else
     void push(const std::string& title, Builder b, bool raw = false);
     void back();
     void fwd();
@@ -579,6 +584,9 @@ void SystemSettings::started(const std::vector<std::string>& args) {
         openDownloadServer();
     } else if (!sub.empty()) {
         openSub(sub);
+    } else if (!args.empty() && args[0] == "fonts") {   // Appearance > Advanced
+        openPane(paneIndex("appearance"));
+        push(N_("Advanced"), [this] { return advancedAppearance(); });
     } else if (args.size() > 1 && args[0] == "privacy") {   // privacy camera | microphone | ... | disks
         if (args[1] == "disks") push(N_("Disks"), [this] { return disksPage(); });
         for (const auto& k : appaccess::kinds())
@@ -2812,6 +2820,82 @@ Page SystemSettings::accessibility() {
 }
 
 // ---------------------------------------------------------- Appearance
+// Appearance > Glass: how the desktop's glass looks (the menu bar's and the Dock's, menus, sidebars, controls):
+// four looks, each shown as a lens over a colourful scene, then opacity, the accent's tint, edge light
+Group SystemSettings::glassGroup() {
+    Group g{tr("Glass"), tr("Glass in the menu bar, the Dock, menus, sidebars and controls.")};
+    Row pick;
+    pick.kind = Kind::Custom;
+    pick.height = 112;
+    int cur = (int)settings().num("glass.style");
+    float opacity = settings().num("glass.opacity");
+    bool accent = settings().flag("glass.accent"), edges = settings().flag("glass.edges");
+    pick.custom = [this, cur, opacity, accent, edges](ui::Node& n) {
+        auto& L = layout();
+        auto& R = r();
+        n.row().align(YGAlignCenter).justify(YGJustifySpaceAround).pad(10, 0);
+        const char* names[4] = {NC_("glass", "Clear"), NC_("glass", "Standard"), NC_("glass", "Realistic"), NC_("glass", "Frosted")};
+        for (int k = 0; k < 4; k++) {
+            bool sel = k == cur;
+            ui::Node& opt = L.box().column().align(YGAlignCenter).gap(7).w(104).hit("glass:" + std::to_string(k));
+            ui::Node& th = L.box().size(88, 58);
+            th.onPaint([&R, k, sel, opacity, accent, edges](const Rect& f) {
+                // a small colourful scene: sky, sun, hills, stripes (what glass shows best)
+                R.pushClip(f);
+                R.rectGradient(f, 8, Color::rgb(70, 150, 255), Color::rgb(255, 140, 90));
+                R.rect({f.x + f.w * 0.62f, f.y + 7, 18, 18}, 9, Color::rgb(255, 214, 80));
+                R.rect({f.x - 10, f.y + f.h * 0.58f, f.w * 0.7f, f.h}, f.h * 0.5f, Color::rgb(40, 170, 110));
+                R.rect({f.x + f.w * 0.45f, f.y + f.h * 0.66f, f.w * 0.8f, f.h}, f.h * 0.5f, Color::rgb(30, 120, 90));
+                for (int i = 0; i < 5; i++) R.rect({f.x + 8 + i * 16.f, f.y + 14, 5, f.h - 22}, 2.5f, Color::white(0.85f));
+                R.popClip();
+                // the lens over it, as this look draws glass
+                gfx::GlassTuning keep = gfx::glassTuning();
+                gfx::setGlassTuning(glassTuningFor(k, opacity, accent, edges));
+                bool see = R.seeThrough();
+                R.setSeeThrough(false);
+                R.captureBackdrop();
+                Rect lens{f.x + 10, f.y + f.h * 0.5f - 13, f.w - 20, 26};
+                R.shadow(lens.offset(0, 2), 13, 6, Color::black(0.25f));
+                R.glass(lens, 13, liquidGlass());
+                R.setSeeThrough(see);
+                gfx::setGlassTuning(keep);
+                R.forgetBackdrop();   // (what is drawn later: the next glass captures again)
+                if (sel) R.rectBorder(f.inset(-3), 11, Color::black(0), 2.5f, kAccent);
+                else R.rectBorder(f, 8, Color::black(0), 0.5f, fg(0.15f));
+            });
+            opt.add(th);
+            opt.add(L.label(trc("glass", names[k]), sel ? Semibold : Regular, 11.5f, sel ? kInk : kInk2));
+            n.add(opt);
+        }
+    };
+    g.rows.push_back(pick);
+    g.rows.push_back(slider(tr("Opacity"), opacity, [this](float v) {
+        settings().set("glass.opacity", v);
+        applyGlass(settings());
+        saveSettings();
+    }));
+    g.rows.push_back(toggle(tr("Tint glass with the accent color"), accent, [this](bool v) {
+        settings().setFlag("glass.accent", v);
+        applyGlass(settings());
+        saveSettings();
+        redraw();
+    }));
+    g.rows.push_back(toggle(tr("Edge highlights"), edges, [this](bool v) {
+        settings().setFlag("glass.edges", v);
+        applyGlass(settings());
+        saveSettings();
+        redraw();
+    }, tr("Light catching the rim of glass")));
+    Row reset = button(tr("Back to the standard glass"), tr("Reset"), [this] {
+        for (const char* k : {"glass.style", "glass.opacity", "glass.accent", "glass.edges"}) settings().unset(k);
+        applyGlass(settings());
+        saveSettings();
+        redraw();
+    });
+    g.rows.push_back(reset);
+    return g;
+}
+
 Page SystemSettings::appearance() {
     Page p;
     Group g;
@@ -2881,15 +2965,122 @@ Page SystemSettings::appearance() {
         g.rows.push_back(acc);
     }
     p.groups.push_back(g);
+    p.groups.push_back(glassGroup());
     Group s;
     s.rows.push_back(gsToggle(tr("Always show scroll bars"), IFACE, "overlay-scrolling", true));
-    s.rows.push_back(gsEnum(tr("Font smoothing"), IFACE, "font-antialiasing",
-                            {{"grayscale", tr("Standard")}, {"rgba", tr("Subpixel (LCD)")}, {"none", tr("Off")}}));
-    s.rows.push_back(gsEnum(tr("Font hinting"), IFACE, "font-hinting",
-                            {{"none", tr("None")}, {"slight", tr("Slight")}, {"medium", tr("Medium")}, {"full", tr("Full")}}));
-    s.rows.push_back(value(tr("Interface font"), S::gsString(IFACE, "font-name", "—")));
     s.rows.push_back(value(tr("Icon theme"), S::gsString(IFACE, "icon-theme", "—")));
     p.groups.push_back(s);
+    Group adv;
+    adv.rows.push_back(withIcon(link(tr("Advanced"), [this] { push(N_("Advanced"), [this] { return advancedAppearance(); }); },
+                                     tr("Fonts")), "textformat.size", cGray));
+    p.groups.push_back(adv);
+    return p;
+}
+
+// ---- Appearance > Advanced: fonts for each kind of writing, for Velocity OS and the other apps
+static const char* fontDefault(int which) {
+    static const char* d[4] = {"Inter", "Google Sans", "Noto Sans CJK", "JetBrains Mono"};
+    return d[which];
+}
+
+void SystemSettings::setFonts(const sphere::fonts::Prefs& p) {
+    namespace F = sphere::fonts;
+    F::save(settings(), p);
+    if (F::useHere(p)) ts().reloadFonts();   // this window at once
+    F::apply(p);                             // fontconfig, GTK, Qt
+    saveSettings();                          // the shell and the other apps
+    redraw();
+}
+
+Page SystemSettings::advancedAppearance() {
+    namespace F = sphere::fonts;
+    Page p;
+    F::Prefs fp = F::load(settings());
+    Group g{tr("Fonts"), tr("Velocity OS apps change at once. Other apps use the fonts the next time they open.")};
+    auto shownName = [](const std::string& chosen, int which) {
+        return chosen.empty() ? trf("Default (%1)", fontDefault(which)) : chosen;
+    };
+    const char* labels[4] = {N_("International"), N_("Thai"), N_("Chinese, Japanese, Korean"), N_("Monospaced")};
+    const char* details[4] = {N_("Latin, Greek, Cyrillic and most other writing"), N_("Thai text"),
+                              N_("Han characters, kana and Hangul"), N_("Code, Terminal")};
+    const std::string* vals[4] = {&fp.ui, &fp.thai, &fp.cjk, &fp.mono};
+    const char* icons[4] = {"globe", "textformat.size", "globe.asia.australia.fill", "terminal.fill"};
+    for (int k = 0; k < 4; k++) {
+        const char* title = labels[k];
+        Row r = link(tr(labels[k]), [this, k, title] { push(title, [this, k] { return fontList(k); }); }, shownName(*vals[k], k));
+        r.detail = tr(details[k]);
+        g.rows.push_back(withIcon(r, icons[k], k == 3 ? cGray : cBlue));
+    }
+    // a line in each, as Velocity OS draws it now
+    Row sample;
+    sample.kind = Kind::Custom;
+    sample.height = 92;
+    sample.custom = [this](ui::Node& n) {
+        auto& L = layout();
+        n.column().justify(YGJustifyCenter).pad(14, 8).gap(4);
+        n.add(L.label("The quick brown fox jumps over the lazy dog", Regular, 15, kInk));
+        n.add(L.label("สวัสดีครับ ภาษาไทยอ่านง่าย · 你好，世界 · こんにちは · 안녕하세요", Regular, 15, kInk));
+        n.add(L.label("int main() { return 0; }  // 0O 1lI", Mono, 13, kInk2));
+    };
+    g.rows.push_back(sample);
+    p.groups.push_back(g);
+
+    Group o{tr("Other Apps"), tr("GTK 3 and 4, Qt, browsers and other apps that ask fontconfig.")};
+    o.rows.push_back(toggle(tr("Use these fonts in other apps"), fp.others, [this](bool v) {
+        auto q = sphere::fonts::load(settings());
+        q.others = v;
+        setFonts(q);
+    }));
+    std::vector<std::string> sizes;
+    for (int s = 8; s <= 16; s++) sizes.push_back(std::to_string(s));
+    Row size = popup(tr("Text size in other apps"), sizes, std::clamp(fp.size - 8, 0, 8), [this](int i) {
+        auto q = sphere::fonts::load(settings());
+        q.size = 8 + i;
+        setFonts(q);
+    });
+    size.enabled = fp.others;
+    o.rows.push_back(size);
+    o.rows.push_back(gsEnum(tr("Font smoothing"), IFACE, "font-antialiasing",
+                            {{"grayscale", tr("Standard")}, {"rgba", tr("Subpixel (LCD)")}, {"none", tr("Off")}}));
+    o.rows.push_back(gsEnum(tr("Font hinting"), IFACE, "font-hinting",
+                            {{"none", tr("None")}, {"slight", tr("Slight")}, {"medium", tr("Medium")}, {"full", tr("Full")}}));
+    p.groups.push_back(o);
+
+    Group r;
+    r.rows.push_back(button(tr("Back to the standard fonts"), tr("Reset"), [this] {
+        sphere::fonts::Prefs q;
+        setFonts(q);
+    }));
+    p.groups.push_back(r);
+    return p;
+}
+
+// one kind of writing's font: the default, then every installed family that can write it
+Page SystemSettings::fontList(int which) {
+    namespace F = sphere::fonts;
+    Page p;
+    F::Prefs fp = F::load(settings());
+    std::string* cur = which == 0 ? &fp.ui : which == 1 ? &fp.thai : which == 2 ? &fp.cjk : &fp.mono;
+    std::vector<std::string> fams;
+    if (which == 1) fams = F::families("th");
+    else if (which == 2) {   // any of Chinese, Japanese, Korean
+        for (const char* l : {"zh-cn", "ja", "ko"})
+            for (auto& f : F::families(l))
+                if (std::find(fams.begin(), fams.end(), f) == fams.end()) fams.push_back(f);
+        std::sort(fams.begin(), fams.end(), [](const std::string& a, const std::string& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+    } else {
+        fams = F::families(which == 0 ? "en" : "", which == 3);
+    }
+    const char* heads[4] = {N_("International"), N_("Thai"), N_("Chinese, Japanese, Korean"), N_("Monospaced")};
+    Group g{tr(heads[which]), trf("%1 fonts on this computer", std::to_string(fams.size()))};
+    auto choose = [this, which](const std::string& fam) {
+        auto q = sphere::fonts::load(settings());
+        (which == 0 ? q.ui : which == 1 ? q.thai : which == 2 ? q.cjk : q.mono) = fam;
+        setFonts(q);
+    };
+    g.rows.push_back(check(trf("Default (%1)", fontDefault(which)), cur->empty(), [choose] { choose(""); }));
+    for (auto& f : fams) g.rows.push_back(check(f, *cur == f, [choose, f] { choose(f); }));
+    p.groups.push_back(g);
     return p;
 }
 
@@ -4218,6 +4409,20 @@ Page SystemSettings::trackpad() {
     s.rows.push_back(gsToggle(tr("Two-finger scrolling"), TOUCH, "two-finger-scrolling-enabled"));
     s.rows.push_back(gsToggle(tr("Edge scrolling"), TOUCH, "edge-scrolling-enabled"));
     p.groups.push_back(s);
+    // three-finger gestures (velocity-compositor's; settings.conf: the shell passes them on)
+    Group ge{tr("More Gestures"), tr("Two-finger gestures, such as pinch to zoom, go to the app you are using.")};
+    auto gesture = [this](const std::string& label, const std::string& key, const std::string& detail, const char* icon, Color tile) {
+        Row r = toggle(label, settings().flag(key), [this, key](bool v) {
+            settings().setFlag(key, v);
+            saveSettings();   // the shell tells velocity-compositor
+            redraw();
+        }, detail);
+        return withIcon(r, icon, tile);
+    };
+    ge.rows.push_back(gesture(tr("Mission Control"), "gesture.mission", tr("Swipe up with three fingers, down to leave"), "rectangle.3.group", cBlue));
+    ge.rows.push_back(gesture(tr("Switch between apps"), "gesture.apps", tr("Swipe left or right with three fingers"), "rectangle.on.rectangle", cPurple));
+    ge.rows.push_back(gesture(tr("Launchpad"), "gesture.launchpad", tr("Pinch with your thumb and three fingers, spread to leave"), "square.grid.3x3.fill", cGray));
+    p.groups.push_back(ge);
     Group o;
     o.rows.push_back(gsEnum(tr("Trackpad"), TOUCH, "send-events",
                             {{"enabled", tr("On")}, {"disabled-on-external-mouse", tr("Off with an External Mouse")}, {"disabled", tr("Off")}}));
@@ -4318,6 +4523,11 @@ void SystemSettings::click(const std::string& part, bool) {
         S::gsSetString(IFACE, "color-scheme", part.substr(7));
     } else if (part.rfind("accent:", 0) == 0) {
         S::gsSetString(IFACE, "accent-color", part.substr(7));
+        if (settings().flag("glass.accent")) saveSettings();   // glass that leans to the accent: everyone again
+    } else if (part.rfind("glass:", 0) == 0) {   // Appearance: the glass's style
+        settings().set("glass.style", (float)atoi(part.c_str() + 6));
+        saveSettings();
+        applyGlass(settings());   // this window too, now
     } else if (part == "arr" || part == "arrw") {   // the screens' arrangement
         const ArrScreen* hitScreen = nullptr;
         for (auto& a : arrShown_)

@@ -12,6 +12,9 @@ static const std::map<std::string, float>& defaults() {
         {"dock.size", 48}, {"dock.magnify", 1}, {"dock.magnify.size", 1.6f},
         {"dock.indicators", 1}, {"dock.autohide", 0}, {"dock.hide", 0}, {"dock.animate", 1},
         {"dock.minimizeToApp", 0},
+        {"gesture.mission", 1}, {"gesture.apps", 1}, {"gesture.launchpad", 1},
+        {"font.size", 11}, {"font.others", 1},
+        {"glass.style", 1}, {"glass.opacity", 0.5f}, {"glass.accent", 0}, {"glass.edges", 1},
         {"display.brightness", 0.72f}, {"sound.volume", 0.45f},
         {"wifi", 1}, {"bluetooth", 1}, {"nearby", 0}, {"focus", 0}, {"menubar.spotlight", 1},
     };
@@ -63,6 +66,10 @@ float Settings::num(const std::string& key) const {
 }
 
 void Settings::set(const std::string& key, float v) { v_[key] = v; }
+void Settings::unset(const std::string& key) {
+    v_.erase(key);
+    if (auto it = defaults().find(key); it != defaults().end()) v_[key] = it->second;
+}
 
 std::string Settings::str(const std::string& key) const {
     auto it = s_.find(key);

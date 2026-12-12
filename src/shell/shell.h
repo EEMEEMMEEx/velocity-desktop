@@ -277,6 +277,8 @@ private:
     bool noteShowing() const;
     void noteClick(const std::string& hit);   // the banner's and Notification Center's buttons
     void settingsChanged(Client* from);
+    void sendPointerPrefs();
+    void sendGlassBlur();      // the Appearance glass's blur strength, to velocity-compositor   // the trackpad's, the mouse's settings and the gestures, to velocity-compositor
 
     // top bar (topbar.cpp)
     std::vector<MenuEntry> sphereMenu() const;

@@ -383,6 +383,7 @@ double gsDouble(const char* schema, const char* key, double def = 0);
 void gsSetDouble(const char* schema, const char* key, double v);
 std::string gsString(const char* schema, const char* key, const std::string& def = "");  // s or enum
 void gsSetString(const char* schema, const char* key, const std::string& v);
+void gsReset(const char* schema, const char* key);   // back to the schema's default
 std::vector<std::string> gsChoices(const char* schema, const char* key);    // enum values
 
 // -------------------------------------------------------------- session
