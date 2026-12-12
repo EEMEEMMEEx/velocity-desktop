@@ -8,6 +8,7 @@
 #include "gfx/renderer.h"
 #include "platform/wayland.h"
 #include "shell/appmenus.h"
+#include "shell/cliphist.h"
 #include "shell/tray.h"
 #include "sphere/app.h"
 #include "sphere/appindex.h"
@@ -228,6 +229,9 @@ private:
     void symbol(const Rect& box, const std::string& name, Color c, int fallback) { icons_.symbol(R(), box, name, c, fallback); }
     void symbolScaled(const Rect& box, const std::string& name, Color c, int fallback) { icons_.symbolScaled(R(), box, name, c, fallback); }
     void appIcon(const Rect& f, int procId, const std::string& file);
+    // a picture's thumbnail in place of an icon (a screenshot's notification): fitted in f, rounded,
+    // outlined; false while it is still being read (or isn't there)
+    bool pictureThumb(const Rect& f, const std::string& path);
     gfx::Texture themeIcon(const std::string& file) { return icons_.themeIcon(R(), file); }
 
     // menus
@@ -247,6 +251,9 @@ private:
     void probeDockTouch();
     void openDesktopMenu(float x, float y);
     void startApp(const std::string& appId, const std::string& arg = "", const std::string& bounceId = "");
+    // where an app is on disk, to show in Files: Velocity's own program (velocity-files), else its
+    // desktop entry ("" if not found)
+    std::string appFile(const std::string& appId);
     void activateApp(const std::string& appId);
     std::vector<Client*> clientsOf(const std::string& appId);
     // Force Quit Applications (velocity-forcequit, forcequit.cpp): the open apps as an "apps" message (key, name,
@@ -352,6 +359,9 @@ private:
     void startNotificationServer();
     void notificationCall(::_GDBusConnection* bus, const char* method, ::_GVariant* p, ::_GDBusMethodInvocation* inv);
     ::_GDBusConnection* notifyBus_ = nullptr;
+    // org.freedesktop.FileManager1: "show in folder" from other apps opens Files (filemanager.cpp)
+    void startFileManagerService();
+    void fileManagerCall(const char* method, ::_GVariant* p);
     uint32_t noteSeq_ = 0, noteId_ = 0;
 
     // mission control (missioncontrol.cpp)
@@ -362,6 +372,21 @@ private:
     void snapshotReady(Client& c, const sphere::Msg& m);
 
 public:
+    // the clipboard's history, Super+V (cliphist.h; the panel: clipboard.cpp)
+    void drawClipboard();
+    void openClipboard();
+    void closeClipboard();
+    void clipboardClick(const std::string& hit);
+    void clipboardKey(const platform::InputEvent& e);
+    void clipboardScroll(float dy);
+    ClipHistory clips_;
+    bool cbOpen_ = false;
+    sphere::motion::Tween cbAppear_;
+    int cbSel_ = 0;
+    float cbScroll_ = 0, cbMaxScroll_ = 0, cbViewH_ = 0;
+    std::vector<float> cbRowTop_, cbRowH_;
+    Rect cbPanel_;
+
     // Spotlight (spotlight.cpp)
     struct SpResult {
         enum Kind { App, File, Folder, Setting, Action, Calc, Clip };
@@ -451,6 +476,12 @@ private:
     bool doNotDisturb() const;
     void ccToggle(const std::string& what);
     float statusChecked_ = -10;
+    // the menu bar's battery: read when the kernel says something changed (a charger in or out), and
+    // every few seconds for the level; not on every frame (each read can ask the embedded controller)
+    int batPct_ = -1;
+    bool batChg_ = false;
+    float batReadAt_ = -100;
+    bool readBattery();   // true: it changed
     float blur_ = 1;
 
     std::vector<DockItem> dock_;
@@ -479,6 +510,7 @@ private:
     bool trashFull_ = false;
     float trashChecked_ = -10;
     std::string dockMenuFor_;
+    bool dockMenuAlt_ = false;   // a Dock menu built with ⌥ (Alt) held: its Option items (rebuilt as ⌥ changes)
     float dockMenuX_ = 0, dockMenuY_ = 0;
     std::vector<MenuEntry> dockMenu_;
     std::vector<std::function<void()>> dockMenuFns_;
@@ -621,6 +653,7 @@ private:
 
     std::string noteTitle_, noteBody_, noteFile_;
     int noteIcon_ = 0;
+    bool noteClipPic_ = false;   // the banner's picture: the clipboard's newest (a screenshot copied, not saved)
     float noteTime_ = -100;
     Rect noteRect_;
     bool noteExpanded_ = false, noteClosing_ = false;   // the banner opened up / going after its ✕

@@ -9,6 +9,10 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <sstream>
+
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 
 namespace finder::drives {
 
@@ -209,6 +213,58 @@ void callMount(MountCall* c) {
 }
 
 } // namespace
+
+namespace {
+std::string readLine(const std::filesystem::path& p) {
+    std::ifstream f(p);
+    std::string s;
+    std::getline(f, s);
+    return s;
+}
+// where a folder's filesystem comes from (/proc/self/mountinfo: the longest mount point above it)
+std::string mountSource(const std::string& path) {
+    std::ifstream f("/proc/self/mountinfo");
+    std::string line, best, src;
+    while (std::getline(f, line)) {
+        // id parent maj:min root mountpoint opts... - fstype source superopts
+        std::istringstream in(line);
+        std::string id, parent, mm, root, mp;
+        in >> id >> parent >> mm >> root >> mp;
+        size_t dash = line.find(" - ");
+        if (dash == std::string::npos) continue;
+        std::istringstream rest(line.substr(dash + 3));
+        std::string fstype, source;
+        rest >> fstype >> source;
+        bool above = path == mp || mp == "/" || path.rfind(mp + "/", 0) == 0;
+        if (above && mp.size() >= best.size()) best = mp, src = source;
+    }
+    return src;
+}
+} // namespace
+
+std::string diskKind(const std::string& pathOrDevice) {
+    namespace fs = std::filesystem;
+    std::string dev = pathOrDevice.rfind("/dev/", 0) == 0 ? pathOrDevice : mountSource(pathOrDevice);
+    struct stat st{};
+    if (dev.rfind("/dev/", 0) != 0 || stat(dev.c_str(), &st) != 0 || !S_ISBLK(st.st_mode)) return "";
+    std::error_code ec;
+    fs::path p = fs::canonical("/sys/dev/block/" + std::to_string(major(st.st_rdev)) + ":" + std::to_string(minor(st.st_rdev)), ec);
+    for (int depth = 0; !ec && depth < 4; depth++) {
+        if (fs::exists(p / "partition", ec)) p = p.parent_path();   // a partition: its disk
+        if (fs::is_directory(p / "slaves", ec) && !fs::is_empty(p / "slaves", ec)) {   // LUKS, LVM: the disk below
+            fs::path below = fs::directory_iterator(p / "slaves", ec)->path();
+            p = fs::canonical(below, ec);
+            continue;
+        }
+        break;
+    }
+    if (ec) return "";
+    std::string name = p.filename().string();
+    if (p.string().find("/usb") != std::string::npos || readLine(p / "removable") == "1") return "usb";
+    if (name.rfind("nvme", 0) == 0) return "nvme";
+    if (name.rfind("loop", 0) == 0 || name.rfind("dm-", 0) == 0) return "";
+    return readLine(p / "queue/rotational") == "1" ? "hdd" : "ssd";
+}
 
 bool fake() {
     static bool f = getenv("VELOCITY_FAKE_DRIVES") && *getenv("VELOCITY_FAKE_DRIVES") && strcmp(getenv("VELOCITY_FAKE_DRIVES"), "0");

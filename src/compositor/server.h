@@ -439,6 +439,13 @@ struct Server {
     void pointerRefocusSoon();
     wl_event_source* refocusIdle = nullptr;
     void dragModifiers(uint32_t mods);   // Option / Shift during a drag: copy or move
+    // A layer surface clicked without the keyboard (the Dock): its client is told the modifiers too
+    // (wl_keyboard.modifiers, no enter), at the click and as they change after it, so a right-click with
+    // ⌥ held opens the Dock's menu with its Option items. Until a click elsewhere.
+    wl_client* modsHint = nullptr;
+    wl_listener modsHintGone{};
+    void hintModifiers(wl_client* to);   // to: the client clicked (nullptr: stop)
+    void sendModsHint();
     wlr_scene_tree* dragIcon = nullptr;  // the drag icon on lDrag, while there is one
 };
 

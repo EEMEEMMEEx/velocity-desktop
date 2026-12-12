@@ -28,11 +28,11 @@ using namespace text;
 
 namespace {
 
-enum Tab { TCpu, TMemory, TDisk, TNetwork, TabCount };
+enum Tab { TCpu, TMemory, TDisk, TNetwork, TGpu, TabCount };
 // English (N_): shown through tr()
-const char* const kTabNames[] = {"CPU", N_("Memory"), N_("Disk"), N_("Network")};
+const char* const kTabNames[] = {"CPU", N_("Memory"), N_("Disk"), N_("Network"), "GPU"};
 
-enum Col { CName, CCpu, CCpuTime, CThreads, CPid, CUser, CMem, CPrivate, CSwap, CWritten, CRead, CSockets };
+enum Col { CName, CCpu, CCpuTime, CThreads, CPid, CUser, CMem, CPrivate, CSwap, CWritten, CRead, CSockets, CGpu, CGpuMem, CGpuTime };
 struct Column {
     Col id;
     const char* title;
@@ -48,10 +48,13 @@ std::vector<Column> columnsFor(int tab) {
         return {name, {CMem, N_("Memory"), 88, 2}, {CPrivate, N_("Private Memory"), 112, 2}, {CSwap, N_("Swap"), 80, 2}, thr, pid, user};
     case TDisk: return {name, {CWritten, N_("Bytes Written"), 112, 2}, {CRead, N_("Bytes Read"), 112, 2}, pid, user};
     case TNetwork: return {name, {CSockets, N_("Sockets"), 72, 2}, thr, pid, user};
+    case TGpu: return {name, {CGpu, "% GPU", 70, 2}, {CGpuMem, N_("GPU Memory"), 104, 2}, {CGpuTime, N_("GPU Time"), 92, 2}, pid, user};
     default: return {name, {CCpu, "% CPU", 70, 2}, {CCpuTime, N_("CPU Time"), 92, 2}, thr, pid, user};
     }
 }
-Col defaultSort(int tab) { return tab == TMemory ? CMem : tab == TDisk ? CWritten : tab == TNetwork ? CSockets : CCpu; }
+Col defaultSort(int tab) {
+    return tab == TMemory ? CMem : tab == TDisk ? CWritten : tab == TNetwork ? CSockets : tab == TGpu ? CGpu : CCpu;
+}
 
 enum View { VAll, VTree, VMine, VSystem, VOthers, VActive, ViewCount };
 // English (N_): shown through tr()
@@ -69,7 +72,7 @@ enum Act {
 };
 
 const Color kRed = Color::rgb(255, 69, 58), kBlue = Color::rgb(10, 132, 255), kGreen = Color::rgb(48, 209, 88),
-            kYellow = Color::rgb(255, 214, 10);
+            kYellow = Color::rgb(255, 214, 10), kPurple = Color::rgb(191, 90, 242);
 
 std::string lower(std::string s) {
     for (auto& c : s) c = (char)tolower((unsigned char)c);
@@ -123,14 +126,14 @@ protected:
             sortDesc_[t] = true;
         }
         if (const char* e = getenv("VELOCITY_ACTIVITY_TAB")) tab_ = std::clamp(atoi(e), 0, TabCount - 1);
-        mon_.sample(tab_ == TDisk, tab_ == TNetwork);
+        mon_.sample(tab_ == TDisk, tab_ == TNetwork, tab_ == TGpu);
         nextSample_ = now() + 0.5f;   // the first real numbers (CPU needs two samples)
         rebuild();
         setTitle(tr("Activity Monitor"));
     }
     void tick() override {
         if (now() >= nextSample_) {
-            mon_.sample(tab_ == TDisk, tab_ == TNetwork);
+            mon_.sample(tab_ == TDisk, tab_ == TNetwork, tab_ == TGpu);
             nextSample_ = now() + (float)kEvery[every_];
             rebuild();
             redraw();
@@ -262,6 +265,9 @@ bool ActivityMonitor::less(const am::Proc& a, const am::Proc& b) const {
     case CWritten: return num((double)a.writtenBytes, (double)b.writtenBytes);
     case CRead: return num((double)a.readBytes, (double)b.readBytes);
     case CSockets: return num(a.sockets, b.sockets);
+    case CGpu: return num(a.gpu, b.gpu);
+    case CGpuMem: return num((double)a.gpuMem, (double)b.gpuMem);
+    case CGpuTime: return num((double)a.gpuNs, (double)b.gpuNs);
     case CUser: {
         std::string x = lower(a.user), y = lower(b.user);
         if (x == y) return byName();
@@ -587,7 +593,7 @@ void ActivityMonitor::action(int id) {
         int was = tab_;
         tab_ = id - ActTab;
         // the disk and network columns are only read while they show
-        if ((tab_ == TDisk || tab_ == TNetwork) && was != tab_) nextSample_ = now();
+        if ((tab_ == TDisk || tab_ == TNetwork || tab_ == TGpu) && was != tab_) nextSample_ = now();
         rebuild();
     } else if (id >= ActView && id < ActView + (int)ViewCount) {
         view_ = id - ActView;
@@ -623,7 +629,7 @@ void ActivityMonitor::action(int id) {
 std::vector<Column> ActivityMonitor::columns(float width) const {
     auto cols = columnsFor(tab_);
     // dropped in this order while the name would get less than kMinName
-    static const Col dropOrder[] = {CSwap, CCpuTime, CRead, CPrivate, CThreads, CUser, CPid};
+    static const Col dropOrder[] = {CSwap, CCpuTime, CGpuTime, CRead, CPrivate, CThreads, CUser, CPid};
     auto need = [&] {
         float w = 2 * kPadX + kMinName;
         for (auto& c : cols) w += c.w + kGap;
@@ -720,6 +726,9 @@ void ActivityMonitor::paintTable(const Rect& f, bool focused) {
             case CWritten: s = am::bytes(p.writtenBytes); break;
             case CRead: s = am::bytes(p.readBytes); break;
             case CSockets: s = p.sockets < 0 ? "—" : std::to_string(p.sockets); break;
+            case CGpu: s = p.gpu < 0 ? "—" : am::percent(p.gpu); break;
+            case CGpuMem: s = p.gpuMem <= 0 ? "—" : am::bytes(p.gpuMem); break;
+            case CGpuTime: s = p.gpu < 0 ? "—" : am::cpuTime(p.gpuNs / 10000000ULL, 100); break;   // (in 1/100 s)
             }
             if (cols[c].align == 0) cell = {cell.x + kTextInset, cell.y, cell.w - kTextInset, cell.h};
             ts().drawIn(R, Regular, 12.5f, cell, ts().ellipsize(Regular, 12.5f, s, cell.w), ink2, cols[c].align);
@@ -737,11 +746,16 @@ void ActivityMonitor::graph(const Rect& f, int kind) {
     float bw = in.w / (float)am::Monitor::kHistory;
     R.pushClip(in);
     auto colAt = [&](size_t k) { return in.right() - (float)(h.size() - k) * bw; };
-    if (kind == TCpu || kind == TMemory) {
+    if (kind == TCpu || kind == TMemory || kind == TGpu) {
         for (float g = 0.25f; g < 1; g += 0.25f) R.rect({in.x, in.bottom() - in.h * g, in.w, 1}, 0, fg(0.05f));
         for (size_t k = 0; k < h.size(); k++) {
             float x = colAt(k);
-            if (kind == TCpu) {
+            if (kind == TGpu) {   // the load, with how full its memory is as a line over it
+                float gh = h[k].gpu * in.h;
+                R.rectGradient({x, in.bottom() - gh, bw + 0.3f, gh}, 0, Color{kPurple.r, kPurple.g, kPurple.b, 0.95f},
+                               Color{kBlue.r, kBlue.g, kBlue.b, 0.85f});
+                if (h[k].gpuMem > 0) R.rect({x, in.bottom() - h[k].gpuMem * in.h - 1, bw + 0.3f, 1.5f}, 0, kYellow);
+            } else if (kind == TCpu) {
                 float sh = h[k].system * in.h, uh = h[k].user * in.h;
                 R.rect({x, in.bottom() - sh, bw + 0.3f, sh}, 0, kRed);
                 R.rect({x, in.bottom() - sh - uh, bw + 0.3f, uh}, 0, kBlue);
@@ -828,6 +842,26 @@ void ActivityMonitor::buildPanel(ui::Node& content) {
                {tr("Data read/sec:"), am::rate((double)m.diskRate.bytesA), kBlue},
                {tr("Data written/sec:"), am::rate((double)m.diskRate.bytesB), kRed}});
         break;
+    case TGpu: {
+        const am::Gpu* g = m.gpu();
+        if (!g) {
+            ui::Node& none = L.box().grow().center();
+            none.add(L.label(tr("No graphics card found"), Medium, 13, fg(0.4f)));
+            panel.add(none);
+            break;
+        }
+        char temp[32] = "—";
+        if (g->temp >= 0) snprintf(temp, sizeof temp, "%.0f °C", g->temp);
+        stats({{g->busyFromProcs ? tr("Your apps:") : tr("Utilization:"), g->busy < 0 ? "—" : am::percent(g->busy), kPurple},
+               {tr("Clock:"), am::mhz(g->freq), kInk}, {tr("Max clock:"), am::mhz(g->maxFreq), kInk},
+               {tr("Temperature:"), temp, kInk}});
+        graphBox(tr("GPU LOAD") + "  " + g->name, TGpu);
+        std::string memTotal = g->memTotal > 0 ? am::bytes(g->memTotal) : g->integrated ? tr("Shared") : "—";
+        stats({{g->integrated ? tr("Used by your apps:") : tr("Memory used:"), am::bytes(g->memUsed), g->memTotal > 0 ? kYellow : kInk},
+               {tr("GPU memory:"), memTotal, kInk}, {tr("Processes:"), std::to_string(g->clients), kInk},
+               {tr("Driver:"), g->driver, kInk}});
+        break;
+    }
     default:
         stats({{tr("Packets in:"), am::count(m.net.a), kInk}, {tr("Packets out:"), am::count(m.net.b), kInk},
                {tr("Packets in/sec:"), am::count(m.netRate.a), kBlue}, {tr("Packets out/sec:"), am::count(m.netRate.b), kRed}});
@@ -1120,6 +1154,10 @@ void ActivityMonitor::buildInfo(ui::Node& root) {
             line(tr("Memory:"), am::bytes(copy.rss));
             line(tr("Private Memory:"), am::bytes(copy.anon));
             line(tr("Swap:"), am::bytes(copy.swap));
+            if (copy.gpu > 0 || copy.gpuMem > 0) {   // (read on the GPU tab)
+                line("% GPU:", am::percent(copy.gpu));
+                line(tr("GPU Memory:"), am::bytes(copy.gpuMem));
+            }
             card.add(L.box().h(6));
             line(tr("Executable:"), copy.exe.empty() ? tr("(not readable: another user's)") : copy.exe);
             line(tr("Command:"), copy.cmdline);

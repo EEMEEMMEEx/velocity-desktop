@@ -1,0 +1,4 @@
+# Velocity OS's own defaults (read in the Velocity OS session only: XDG_CURRENT_DESKTOP=VelocityOS, and this
+# prefix's share/ first in XDG_DATA_DIRS). Yours in ~/.config/mimeapps.list still come first.
+[Default Applications]
+inode/directory=org.velocityos.files.desktop;

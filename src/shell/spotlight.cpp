@@ -270,9 +270,25 @@ std::vector<Shell::SpResult> Shell::spotlightResults() const {
     if (q.empty() && all) return out;
     int perKind = all ? 5 : 60;
 
-    if (spMode_ == 3) {   // the clipboard's text
-        if (!spClip_.empty() && (q.empty() || lower(spClip_).find(q) != std::string::npos))
-            out.push_back({SpResult::Clip, spClip_, tr("Clipboard"), "list.clipboard"});
+    if (spMode_ == 3) {   // the clipboard's history (its text), or what is on it now
+        auto firstLine = [](std::string s) {
+            size_t a = s.find_first_not_of(" \t\r\n");
+            s = a == std::string::npos ? "" : s.substr(a);
+            if (size_t nl = s.find('\n'); nl != std::string::npos) s = s.substr(0, nl) + " …";
+            if (s.size() > 200) s = s.substr(0, 200) + "…";
+            return s;
+        };
+        if (clips_.available()) {
+            bool first = true;
+            for (const auto& it : clips_.items()) {
+                if (it.image || (!q.empty() && lower(it.text).find(q) == std::string::npos)) continue;
+                out.push_back({SpResult::Clip, firstLine(it.text), first ? tr("On the clipboard") : tr("Clipboard history · Return to copy"),
+                               "list.clipboard", std::to_string(it.id)});
+                first = false;
+            }
+        } else if (!spClip_.empty() && (q.empty() || lower(spClip_).find(q) != std::string::npos)) {
+            out.push_back({SpResult::Clip, firstLine(spClip_), tr("Clipboard"), "list.clipboard"});
+        }
         return out;
     }
     std::string val;
@@ -350,8 +366,12 @@ void Shell::spotlightOpen(const SpResult& r) {
     case SpResult::File: spawnDetached({"gio", "open", r.arg}); break;
     case SpResult::Setting: startApp("settings", r.arg); break;
     case SpResult::Calc:
-        spawnDetached({"wl-copy", "--", r.arg});
+        if (clips_.available()) clips_.copyText(r.arg);
+        else spawnDetached({"wl-copy", "--", r.arg});
         notify(tr("Copied"), r.arg, 0, "");
+        break;
+    case SpResult::Clip:   // an item of the history: on the clipboard again
+        if (!r.arg.empty()) clips_.copy(std::stoull(r.arg));
         break;
     case SpResult::Action:
         if (r.arg == "mission-control") openMissionControl();
@@ -377,11 +397,8 @@ void Shell::spotlightMode(int m) {
     spMode_ = spMode_ == m ? -1 : m;
     spSel_ = 0;
     spScroll_ = 0;
-    if (spMode_ == 3) {   // what is on the clipboard now (wl-clipboard), first line
+    if (spMode_ == 3 && !clips_.available())   // what is on the clipboard now (wl-clipboard)
         spClip_ = sysinfo::runCommand(sysinfo::homeDir(), "timeout 0.4 wl-paste -n -t text 2>/dev/null", 1);
-        if (size_t nl = spClip_.find('\n'); nl != std::string::npos) spClip_ = spClip_.substr(0, nl) + " …";
-        if (spClip_.size() > 200) spClip_ = spClip_.substr(0, 200) + "…";
-    }
 }
 
 // ------------------------------------------------------------------- input

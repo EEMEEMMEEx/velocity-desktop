@@ -20,6 +20,8 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <fstream>
+#include <set>
+#include <gio/gdesktopappinfo.h>
 
 namespace shell {
 
@@ -52,7 +54,7 @@ static void usage() {
            "  --screenshot FILE    render, write a PNG and exit (implies --fullscreen)\n"
            "  --frames N           minimum frames before the screenshot (default 3)\n"
            "  --wallpaper-only     draw only the wallpaper\n"
-           "  --send CMD           tell the running shell: mission-control | launchpad | spotlight |\n"
+           "  --send CMD           tell the running shell: mission-control | launchpad | spotlight | clipboard |\n"
            "                       volume-up | volume-down | volume-mute | brightness-up | brightness-down |\n"
            "                       menu-item MENU ITEM (the active app's menu bar)\n"
            "  --askpass [PROMPT]   ask for a password in the running shell, print it (SUDO_ASKPASS)\n"
@@ -159,10 +161,14 @@ int Shell::run(int argc, char** argv) {
     // (not in scripted tests, which must not take the session's name, unless asked: VELOCITY_NOTIFY_SERVER=1)
     if (script.empty() || getenv("VELOCITY_NOTIFY_SERVER")) {
         startNotificationServer();
+        startFileManagerService();
         appMenus_.startRegistrar();   // Qt / KDE / Electron menus (com.canonical.dbusmenu)
         tray_.start();                // tray icons (StatusNotifierItem)
         startPolkitAgent();   // only where no other agent serves this session (not under GNOME)
     }
+    if (!single_) clips_.start(dpy_.display());   // the clipboard's history (Super+V)
+    // the menu bar's settings changed in System Settings (Show battery percentage...): shown at once
+    sys::gsWatch("org.gnome.desktop.interface", [this] { redrawAll(); });
     if (!getenv("VELOCITY_NO_DISKS")) startDiskWatch();   // plugged-in disks ask before they open
     if (const char* t = getenv("VELOCITY_TEST_DISK")) {   // tests: a disk asking to connect ("Name|Drive")
         std::string n = t;
@@ -178,6 +184,21 @@ int Shell::run(int argc, char** argv) {
 
 // App icons: the Velocity OS icon theme by name, a file by absolute path
 // (installed apps, other apps' notifications), else the procedural tile.
+bool Shell::pictureThumb(const Rect& f, const std::string& path) {
+    if (path.empty() || path[0] != '/') return false;
+    if (R().takeDecoded()) animating_ = true;   // (it arrives on a later frame)
+    int px = (int)std::lround(std::max(f.w, f.h) * R().scale() * 1.5f);
+    gfx::Texture t = R().loadImageAsync(path, px, px, true);
+    if (!t || t.w <= 0) return false;
+    float k = std::min(f.w / t.w, f.h / t.h);
+    Rect d{f.cx() - t.w * k / 2, f.cy() - t.h * k / 2, t.w * k, t.h * k};
+    d = {std::round(d.x), std::round(d.y), std::round(d.w), std::round(d.h)};
+    R().shadow(d.offset(0, 1.5f), 5, 5, Color::black(0.28f));
+    R().image(d, t.id, 5);
+    R().rectBorder(d, 5, Color::black(0), 0.5f, Color::white(isDark() ? 0.18f : 0.5f));
+    return true;
+}
+
 void Shell::appIcon(const Rect& f, int procId, const std::string& file) {
     if (procId == kBatteryIcon && file.rfind("battery:", 0) == 0) {   // a battery at its level (notifications)
         int pct = std::clamp(atoi(file.c_str() + 8), 0, 100);
@@ -483,7 +504,7 @@ int Shell::dockExclusive() const {
 
 bool Shell::overlayNeeded() const {
     return menuOpen_ >= 0 || !dockMenuFor_.empty() || ccOpen_ || ccAppear_ > 0 || lpOpen_ || lpAppear_ > 0 ||
-           spOpen_ || spAppear_.value() > 0.001f ||
+           spOpen_ || spAppear_.value() > 0.001f || cbOpen_ || cbAppear_.value() > 0.001f ||
            ncOpen_ || ncAppear_ > 0 || alert_.open || alertAppear_ > 0 || auth_.open || authAppear_ > 0 ||
            share_.open || shareAppear_ > 0 || !asks_.empty() || askAppear_ > 0 || mcOpen_ || mcAppear_ > 0 ||
            !wpFor_.empty() || wpTw_.value() > 0.001f || dlOpen_ || dlTw_.value() > 0.001f ||
@@ -504,10 +525,10 @@ void Shell::updateOverlay() {
         c.exclusive = -1;
         c.width = c.height = 0;
         c.ns = "velocity-popups";
-        c.keyboard = lpOpen_ || spOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || mcOpen_ ? 1 : 0;   // typing / Esc / Return
+        c.keyboard = lpOpen_ || spOpen_ || cbOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || mcOpen_ ? 1 : 0;   // typing / Esc / Return
         attach(POverlay, dpy_.create(c));
     } else if (need && o.surf) {
-        o.surf->setKeyboardInteractivity(lpOpen_ || spOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || mcOpen_ ? 1 : 0);
+        o.surf->setKeyboardInteractivity(lpOpen_ || spOpen_ || cbOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || mcOpen_ ? 1 : 0);
     } else if (!need && o.surf) {
         dpy_.destroy(o.surf);
         o.surf = nullptr;   // (the renderer stays for the next time)
@@ -548,6 +569,11 @@ void Shell::renderPart(Part p) {
     // otherwise anything that eases on frameDt_ jumps on the first frame
     frameDt_ = v.animated ? std::clamp(t - v.lastFrame, 0.001f, 0.05f) : 1 / 60.f;
     v.lastFrame = t;
+    // ⌥ pressed or let go while a Dock menu is open: it shows (or hides) its Option items
+    if (dockMenuFor_.rfind("dock:", 0) == 0 && dpy_.altHeld() != dockMenuAlt_) {
+        openDockMenu(dockMenuFor_);
+        redrawAll();
+    }
     if (p == PWall && single_ && !script_.empty()) {
         platform::InputEvent ev = script_.front();
         script_.erase(script_.begin());
@@ -594,6 +620,7 @@ void Shell::renderPart(Part p) {
             drawNotificationCenter();
             drawLaunchpad();
             drawSpotlight();
+            drawClipboard();
             drawMenu();
             drawWindowPicker();
             drawDownloads();
@@ -644,6 +671,7 @@ void Shell::renderPart(Part p) {
             drawNotificationCenter();
             drawLaunchpad();
             drawSpotlight();
+            drawClipboard();
             drawMenu();
             drawWindowPicker();
             drawDownloads();
@@ -691,7 +719,7 @@ void Shell::renderPart(Part p) {
                 }
             }
         } else if (p == POverlay) {
-            if (menuOpen_ >= 0 || !dockMenuFor_.empty() || ccOpen_ || ncOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || spOpen_ || dlOpen_)
+            if (menuOpen_ >= 0 || !dockMenuFor_.empty() || ccOpen_ || ncOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || spOpen_ || cbOpen_ || dlOpen_)
                 v.surf->setInputRegionAll();
             else if (!wpFor_.empty() && wpRect_.w > 0) {
                 // the window picker and the gap down to its icon (the Dock keeps the rest)
@@ -1062,9 +1090,10 @@ void Shell::drawMenuBar() {
     }
     if (doNotDisturb()) glyph("moon.fill", 123, 13, 13, "status:focus");
     if (sys::bluetooth().present ? sys::bluetooth().powered : settings_.flag("bluetooth")) glyph("bluetooth", 121, 15, 15, "status:bt");
-    int bat = sysinfo::batteryPercent();
+    if (batReadAt_ < -50) readBattery();   // (the first time)
+    int bat = batPct_;
     if (bat >= 0) {
-        bool chg = sysinfo::batteryCharging();
+        bool chg = batChg_;
         const char* lv = bat >= 88 ? "100" : bat >= 63 ? "75" : bat >= 38 ? "50" : bat >= 13 ? "25" : "0";
         std::string sym = chg ? "battery.100percent.bolt" : std::string("battery.") + lv + "percent";
         ui::Node& b = L.box().row().h(kMenuBarH).pad(8, 0).center().gap(5).hit("status:battery");
@@ -1725,9 +1754,34 @@ void Shell::dockClick(const std::string& h) {
     }
 }
 
+std::string Shell::appFile(const std::string& appId) {
+    if (findApp(appId)) {
+        std::error_code ec;
+        auto dir = fs::read_symlink("/proc/self/exe", ec).parent_path();
+        std::string p = (dir / ("velocity-" + appId)).string();
+        if (!ec && access(p.c_str(), F_OK) == 0) return p;
+    }
+    std::vector<std::string> ids = {appMenus_.info(appId).desktopId};
+    for (auto& t : foreignForPin(appId)) ids.push_back(appMenus_.info(t.appId).desktopId);   // a pin standing for another app
+    for (auto id : ids) {
+        if (id.empty()) continue;
+        if (id.size() < 8 || id.compare(id.size() - 8, 8, ".desktop") != 0) id += ".desktop";
+        if (GDesktopAppInfo* info = g_desktop_app_info_new(id.c_str())) {
+            const char* f = g_desktop_app_info_get_filename(info);
+            std::string p = f ? f : "";
+            g_object_unref(info);
+            if (!p.empty()) return p;
+        }
+    }
+    return "";
+}
+
 void Shell::openDockMenu(const std::string& h) {
     dockMenu_.clear();
     dockMenuFns_.clear();
+    // ⌥ (Alt) held: Quit becomes Force Quit, Show in Files, Empty Trash without asking
+    const bool alt = dpy_.altHeld();
+    dockMenuAlt_ = alt;
     auto add = [&](const std::string& label, std::function<void()> fn, bool disabled = false) {
         dockMenu_.push_back({label, "", fn ? 1 : 0, false, disabled || !fn});
         dockMenuFns_.push_back(std::move(fn));
@@ -1761,6 +1815,10 @@ void Shell::openDockMenu(const std::string& h) {
         bool hasAny = !cs.empty() || !fw.empty();
         if (hasAny) sep();
         add(!hasAny ? tr("Open") : tr("New Window"), [this, appId] { startApp(appId); });
+        if (alt) {   // the app's program (Velocity's own) or its desktop entry, selected in Files
+            std::string where = appFile(appId);
+            add(tr("Show in Files"), where.empty() ? nullptr : std::function<void()>([this, where] { startApp("files", where); }));
+        }
         if (hasAny) {
             add(tr("Hide"), [this, appId] {
                 for (Client* c : clientsOf(appId)) c->conn->send({"hide"});
@@ -1773,12 +1831,23 @@ void Shell::openDockMenu(const std::string& h) {
                     if (t.appId != appId && pinnedAliasForForeign(t.appId) != appId && !t.minimized)
                         dpy_.toplevelSetMinimized(t.id, true);
             });
-            add(tr("Quit"), [this, appId] {
-                for (Client* c : clientsOf(appId)) c->conn->send({"quit"});
-                std::vector<uint32_t> ids;
-                for (auto& t : foreignForPin(appId)) ids.push_back(t.id);
-                for (uint32_t id : ids) dpy_.toplevelClose(id);
-            });
+            if (alt)
+                add(tr("Force Quit"), [this, appId] {
+                    std::set<int> pids;
+                    for (Client* c : clientsOf(appId))
+                        if (c->pid > 0) pids.insert(c->pid);
+                    for (int pid : pids) forceQuit("sphere:" + std::to_string(pid));
+                    std::set<std::string> other;
+                    for (auto& t : foreignForPin(appId)) other.insert(t.appId);
+                    for (auto& a : other) forceQuit("wl:" + a);
+                });
+            else
+                add(tr("Quit"), [this, appId] {
+                    for (Client* c : clientsOf(appId)) c->conn->send({"quit"});
+                    std::vector<uint32_t> ids;
+                    for (auto& t : foreignForPin(appId)) ids.push_back(t.id);
+                    for (uint32_t id : ids) dpy_.toplevelClose(id);
+                });
         }
     } else if (h.rfind("dock:fapp:", 0) == 0) {
         std::string app = h.substr(10);
@@ -1803,17 +1872,34 @@ void Shell::openDockMenu(const std::string& h) {
             for (auto& t : dpy_.toplevels())
                 if (t.appId != app && !t.minimized) dpy_.toplevelSetMinimized(t.id, true);
         });
-        add(tr("Quit"), [this, app] {
-            std::vector<uint32_t> ids;
-            for (auto& t : dpy_.toplevels())
-                if (t.appId == app) ids.push_back(t.id);
-            for (uint32_t id : ids) dpy_.toplevelClose(id);
-        });
+        if (alt) {
+            std::string where = appFile(app);
+            add(tr("Show in Files"), where.empty() ? nullptr : std::function<void()>([this, where] { startApp("files", where); }));
+            add(tr("Force Quit"), [this, app] { forceQuit("wl:" + app); });
+        } else {
+            add(tr("Quit"), [this, app] {
+                std::vector<uint32_t> ids;
+                for (auto& t : dpy_.toplevels())
+                    if (t.appId == app) ids.push_back(t.id);
+                for (uint32_t id : ids) dpy_.toplevelClose(id);
+            });
+        }
     } else if (h.rfind("dock:min:", 0) == 0) {
         uint32_t id = (uint32_t)strtoul(h.c_str() + 9, nullptr, 10);
         add(tr("Show Window"), [this, h] { dockClick(h); });
         sep();
         add(tr("Close Window"), [this, id] { dpy_.toplevelClose(id); });
+        if (alt) {   // every minimised window of its app
+            std::string app;
+            for (auto& t : dpy_.toplevels())
+                if (t.id == id) app = t.appId;
+            add(tr("Close All Minimized Windows"), app.empty() ? nullptr : std::function<void()>([this, app] {
+                std::vector<uint32_t> ids;
+                for (auto& t : dpy_.toplevels())
+                    if (t.appId == app && t.minimized) ids.push_back(t.id);
+                for (uint32_t x : ids) dpy_.toplevelClose(x);
+            }));
+        }
     } else if (h == "dock:downloads") {
         // the stack shows the newest files in ~/Downloads, then the folder itself
         std::string dir = sysinfo::homeDir() + "/Downloads";
@@ -1831,14 +1917,21 @@ void Shell::openDockMenu(const std::string& h) {
             if (name.empty() || name[0] == '.') continue;
             std::string path = e.path().string();
             add(name, [path] { spawnDetached({"gio", "open", path}); });
-            if (++shown == 8) break;
+            if (++shown == (alt ? 30 : 8)) break;   // ⌥: more of them
         }
         if (shown) sep();
         add(tr("Open in Files"), [this] { startApp("files", "downloads"); });
+        if (alt) add(tr("Open in Terminal"), [this, dir] { startApp("terminal", dir); });
     } else if (h == "dock:trash") {
         add(tr("Open"), [this] { startApp("files", "trash"); });
         sep();
-        add(tr("Empty Trash"), trashFull_ ? std::function<void()>([this] { shellAction(SEmptyTrash); }) : nullptr, !trashFull_);
+        if (alt)   // ⌥: no question first
+            add(tr("Empty Trash Now"), trashFull_ ? std::function<void()>([this] {
+                sys::emptyTrash();
+                trashChecked_ = -10;
+            }) : nullptr, !trashFull_);
+        else
+            add(tr("Empty Trash"), trashFull_ ? std::function<void()>([this] { shellAction(SEmptyTrash); }) : nullptr, !trashFull_);
     } else if (h.size() > 5 && isdigit((unsigned char)h[5])) {
         add(tr("Open"), [this, h] { dockClick(h); });
     }
@@ -2436,6 +2529,7 @@ void Shell::notify(const std::string& title, const std::string& body, int icon, 
     noteBody_ = body;
     noteIcon_ = icon;
     noteFile_ = file;
+    noteClipPic_ = false;
     noteOpen_.clear();
     noteTime_ = now();
     noteExpanded_ = noteClosing_ = false;
@@ -2575,8 +2669,12 @@ void Shell::drawNotification() {
     R().shadow(f.offset(0, 10), 18, 28, Color::black(isDark() ? 0.35f : 0.18f));
     R().glass(f, 18, menuGlass());
     popoverBorder(R(), f, 18);
-    if (noteIcon_ == 107)
-        symbol({f.x + 14, f.y + 16, 36, 36}, "photo", Color::rgb(100, 178, 255), 106);
+    if (noteIcon_ == 107) {   // a screenshot: the picture itself (the symbol while it is read, or with none)
+        std::string pic = noteFile_;
+        if (noteClipPic_ && !clips_.items().empty() && clips_.items().front().image) pic = clips_.items().front().text;
+        if (!pictureThumb({f.x + 10, f.y + 12, 44, 44}, pic))
+            symbol({f.x + 14, f.y + 16, 36, 36}, "photo", Color::rgb(100, 178, 255), 106);
+    }
     else if (noteIcon_ == 108)
         symbol({f.x + 14, f.y + 16, 36, 36}, "externaldrive", menuInk(), 116);
     else if (noteIcon_ == 106 || noteIcon_ == 105)
@@ -2745,15 +2843,30 @@ void Shell::clientMessage(Client& c, const Msg& m) {
     } else if (v == "launchpad") {
         if (lpOpen_) closeLaunchpad();
         else openLaunchpad();
-    } else if (v == "screenshot" && m.size() >= 2) {   // velocity-screenshot saved one: flash, tell
+    } else if (v == "screenshot" && m.size() >= 2) {   // a screenshot was saved: flash, tell
+        // velocity-compositor has put it on the clipboard too ("copied"); velocity-screenshot (labwc...)
+        // hasn't: the shell does
+        bool copied = m.size() >= 3 && m[2] == "copied";
+        if (!copied && clips_.available()) {
+            std::ifstream in(m[1], std::ios::binary);
+            auto png = std::make_shared<std::vector<unsigned char>>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (png->size() > 8) {
+                clips_.copyPng(png);
+                copied = true;
+            }
+        }
         flashTime_ = now();
-        notify(tr("Screenshot"), tr("Saved to Pictures ▸ Screenshots"), 107, "");
+        notify(tr("Screenshot"), copied ? tr("Saved and copied to the clipboard") : tr("Saved to Pictures ▸ Screenshots"), 107, m[1]);
         noteOpen_ = m[1];
         redrawAll();
     } else if (v == "screenshot-copied") {   // velocity-compositor: Ctrl held, the picture is on the clipboard
         flashTime_ = now();
         notify(tr("Screenshot"), tr("Copied to the clipboard"), 107, "");
+        noteClipPic_ = true;
         redrawAll();
+    } else if (v == "clipboard") {   // velocity-shell --send clipboard (Super+V): the clipboard's history
+        if (cbOpen_) closeClipboard();
+        else openClipboard();
     } else if (v == "spotlight") {   // velocity-shell --send spotlight (⌘Space)
         if (spOpen_) closeSpotlight();
         else openSpotlight();
@@ -3050,6 +3163,13 @@ void Shell::onInput(const platform::InputEvent& e) {
             }
             closeSpotlight();   // a click elsewhere (the menu bar, the Dock) closes it and goes through
         }
+        if (cbOpen_) {
+            if (h.rfind("cb:", 0) == 0) {
+                clipboardClick(h);
+                break;
+            }
+            closeClipboard();   // a click elsewhere closes it and goes through
+        }
         if (ccOpen_ && h.rfind("cc", 0) != 0 && h != "status:control") {
             ccOpen_ = false;
             break;
@@ -3101,7 +3221,8 @@ void Shell::onInput(const platform::InputEvent& e) {
     }
 
     case EventType::Scroll:
-        if (spOpen_) spotlightScroll(e.scroll);
+        if (cbOpen_) clipboardScroll(e.scroll);
+        else if (spOpen_) spotlightScroll(e.scroll);
         else if (lpOpen_) launchpadScroll(e.scroll);
         break;
 
@@ -3131,6 +3252,10 @@ void Shell::onInput(const platform::InputEvent& e) {
         }
         if (mcOpen_) {
             if (e.keysym == XKB_KEY_Escape) closeMissionControl();
+            break;
+        }
+        if (cbOpen_ && menuOpen_ < 0 && dockMenuFor_.empty()) {
+            clipboardKey(e);
             break;
         }
         if (spOpen_ && menuOpen_ < 0 && dockMenuFor_.empty()) {
@@ -3335,8 +3460,27 @@ void Shell::ccToggle(const std::string& what) {
     redrawAll();
 }
 
+bool Shell::readBattery() {
+    batReadAt_ = now();
+    int p = sysinfo::batteryPercent();
+    bool c = p >= 0 && sysinfo::batteryCharging();
+    if (p == batPct_ && c == batChg_) return false;
+    batPct_ = p;
+    batChg_ = c;
+    return true;
+}
+
 void Shell::tick() {
     sys::pump();
+    if (clips_.poll() && (cbOpen_ || spOpen_)) redrawAll();   // something new on the clipboard
+    // the battery: at once when a charger comes or goes (the kernel's event; the battery's own state
+    // follows a moment later: read again after a second), else every 5 s
+    if (sysinfo::powerEvent()) {
+        if (readBattery()) redrawAll();
+        batReadAt_ = now() - 4;
+    } else if (now() - batReadAt_ > 5 && readBattery()) {
+        redrawAll();
+    }
     if (ccOpen_ && now() >= mediaPollAt_) {   // Now Playing follows the players while Control Center is open
         mediaPollAt_ = now() + 1;
         if (refreshMedia()) redrawAll();
@@ -3453,7 +3597,7 @@ void Shell::tick() {
 
     if (hideMode != DockHideNever) {
         bool keep = mouseInDock_ || dockDragging_ || menuOpen_ >= 0 || !dockMenuFor_.empty() || ccOpen_ ||
-                    ncOpen_ || lpOpen_ || mcOpen_ || spOpen_ || alert_.open || auth_.open || share_.open;
+                    ncOpen_ || lpOpen_ || mcOpen_ || spOpen_ || cbOpen_ || alert_.open || auth_.open || share_.open;
         if (keep) dockLastInside_ = now();
         bool wantHide = (hideMode == DockHideAuto) || (hideMode == DockHideSmart && dockTouched_);
         float target = (!wantHide || keep || now() - dockLastInside_ < 0.45f) ? 0.f : 1.f;
@@ -3491,7 +3635,7 @@ void Shell::probeDockTouch() {
     // Floating windows: probe the 1px strip just above the Dock's top edge against the wallpaper
     if (single_ || !dpy_.hasScreencopy() || wallBand_.empty() || dockSmartW_ <= 0) return;
     if (mouseInDock_ || dockDragging_ || menuOpen_ >= 0 || !dockMenuFor_.empty() || ccOpen_ ||
-        ncOpen_ || lpOpen_ || mcOpen_ || spOpen_ || alert_.open || auth_.open || share_.open) return;
+        ncOpen_ || lpOpen_ || mcOpen_ || spOpen_ || cbOpen_ || alert_.open || auth_.open || share_.open) return;
     if (dockHide_ > 0.02f && dockHide_ < 0.98f) return;
     for (const auto& kv : dockAnim_)
         if (kv.second.bounce >= 0 || kv.second.scale > 1.03f) return;

@@ -4,11 +4,15 @@
 // on disk (GFileMonitor), and does what a file manager does to files: new folder, rename in place, duplicate,
 // copy / cut / paste (between Files windows), Move to Trash, Put Back, Empty Trash, Get Info, and drag and
 // drop (Wayland's text/uri-list): items out to other Files windows and apps, and files dropped onto a
-// folder, a sidebar place, the Trash or the window's own folder.
+// folder, a sidebar place, the Trash or the window's own folder. Copies and moves show their progress (Pause,
+// Stop) and ask about names already taken; Undo / Redo take back what was done to files (undo.h), and the
+// windows open when Files quits come back next time (state.h).
 #include "common.h"
 #include "network.h"
 #include "drives.h"
 #include "ops.h"
+#include "state.h"
+#include "undo.h"
 #include "sphere/app.h"
 #include "sphere/appindex.h"
 #include "sphere/sysinfo.h"
@@ -62,6 +66,7 @@ std::vector<Place> places() {
         {N_("Videos"), home + "/Videos", "film", 113},
         {N_("Home"), home, "house", 111},
         {N_("Locations"), "", "", 0, true},
+        {N_("This Computer"), kComputerPlace, "display", 116},
         {"Velocity HD", "/", "internaldrive", 116, false, true},
     };
     // USB sticks, other partitions, phones...; then the servers' shares connected (SMB, NFS...: network.cpp)
@@ -98,6 +103,79 @@ std::vector<Place> places() {
     return p;
 }
 
+// This Computer: the system disk, the other disks (mounted, or not yet: "drive:<id>", mounted when opened),
+// the servers' shares connected and the Network; disks with their size and free space, drawn as the kind
+// of disk they are (NVMe, SSD, hard disk)
+std::vector<FileEntry> computerItems() {
+    std::vector<FileEntry> v;
+    auto iconFor = [](const std::string& kind) {
+        return kind == "nvme" ? "drive m2" : kind == "hdd" ? "drive hdd" : "drive ssd";
+    };
+    auto disk = [&](const std::string& name, const std::string& path, bool removable) {
+        FileEntry fe;
+        fe.name = name;
+        fe.path = path;
+        fe.dir = true;
+        std::string kind = drives::diskKind(path);
+        fe.type = path != "/" && (removable || kind == "usb") ? "x-sphere/removable" : "x-sphere/disk";
+        fe.icon = iconFor(kind);
+        std::error_code ec;
+        auto sp = fs::space(path, ec);
+        if (!ec && sp.capacity > 0) {
+            fe.size = sp.capacity;
+            fe.avail = (long long)sp.available;
+        }
+        v.push_back(fe);
+    };
+    disk("Velocity HD", "/", false);
+    static GVolumeMonitor* vm = g_volume_monitor_get();
+    GList* mounts = g_volume_monitor_get_mounts(vm);
+    auto shares = net::mountedShares();
+    auto isShare = [&](const std::string& path) {
+        return std::any_of(shares.begin(), shares.end(), [&](const net::Mounted& m) { return m.path == path; });
+    };
+    for (GList* l = mounts; l; l = l->next) {
+        GMount* m = G_MOUNT(l->data);
+        if (g_mount_is_shadowed(m)) continue;
+        GFile* root = g_mount_get_root(m);
+        gchar* path = g_file_get_path(root);
+        gchar* name = g_mount_get_name(m);
+        if (path && std::string(path) != "/" && !isShare(path)) disk(name ? name : path, path, g_mount_can_eject(m));
+        g_free(path);
+        g_free(name);
+        g_object_unref(root);
+    }
+    g_list_free_full(mounts, g_object_unref);
+    for (auto& f : drives::fakeMounted()) disk(f.name, f.path, true);
+    for (auto& d : drives::unmounted()) {
+        FileEntry fe;
+        fe.name = d.name.empty() ? trf("%1 Volume", humanBytes(d.size)) : d.name;
+        fe.path = "drive:" + d.id;
+        std::string kind = drives::fake() ? (d.removable ? "usb" : "hdd") : drives::diskKind(d.device);
+        fe.type = d.removable || kind == "usb" ? "x-sphere/removable" : "x-sphere/disk";
+        fe.icon = iconFor(kind);
+        fe.size = d.size;
+        v.push_back(fe);
+    }
+    for (auto& s : shares) {   // (no free space: asking a server can take a while)
+        FileEntry fe;
+        fe.name = s.name;
+        fe.path = s.path;
+        fe.dir = true;
+        fe.type = "x-sphere/netdrive";
+        fe.icon = "drive network";
+        v.push_back(fe);
+    }
+    FileEntry net;
+    net.name = tr("Network");
+    net.path = kNetPlace;
+    net.type = "x-sphere/network";
+    net.icon = "network";
+    v.push_back(net);
+    return v;
+}
+bool notMounted(const FileEntry& e) { return e.path.rfind("drive:", 0) == 0; }
+
 // ---- the open / save panel (velocity-files --choose ..., run by the file chooser portal)
 struct Filter {
     std::string name;
@@ -111,6 +189,7 @@ struct Chooser {
     int filter = 0;
 };
 Chooser gChooser;
+volatile sig_atomic_t gTerm = 0;   // SIGTERM: quit (tick() sees it)
 
 enum Act {
     ActNewWindow = 1, ActNewTerminal, ActIcons, ActList, ActBack, ActForward, ActUp, ActHome, ActDesktop,
@@ -119,9 +198,10 @@ enum Act {
     ActHidden, ActSortName, ActSortDate, ActSortSize, ActSortKind, ActFind, ActTerminalHere, ActDismiss,
     ActQuickLook,
     ActChooseReplace,
-    ActNetwork, ActConnect,
+    ActNetwork, ActConnect, ActComputer,
     ActColumns, ActGallery, ActCopyPath, ActDeleteNow, ActDeleteNowSure, ActMoveHere, ActLibrary, ActSearchHere,
-    ActSearchHome,
+    ActSearchHome, ActUndo, ActRedo, ActInvertSelection,
+    ActClashStop, ActClashSkip, ActClashKeepBoth, ActClashReplace,
     ActQuestion = 120,   // + a server's question's choice
     ActFilter = 150,     // + index into the panel's filters
     ActOpenWith = 200,   // + index into openers_
@@ -129,14 +209,32 @@ enum Act {
 
 class Files : public FilesApp {
 public:
-    Files() : FilesApp(940, 560) {}
+    Files(int w, int h) : FilesApp(w, h) {}
+    // what this window was (its folder, view, size... files/state.h), to open as it again
+    void restoreFrom(const files::state::Window& w) {
+        restore_ = w;
+        restoring_ = true;
+    }
+    // after run(): this window's state stays to reopen, or goes (closed)
+    void finish();
+    // a new window starts as the last one closed did (view, sort, hidden files)
+    void startLike(const files::state::Window& w) {
+        view_ = w.view;
+        sortKey_ = w.sort;
+        sortDesc_ = w.desc;
+        showHidden_ = w.hidden;
+    }
 
 protected:
     void started(const std::vector<std::string>& args) override {
         // disks and shares come and go: the sidebar with them
         GVolumeMonitor* vm = g_volume_monitor_get();
         for (const char* sig : {"mount-added", "mount-removed", "mount-changed"})
-            g_signal_connect(vm, sig, G_CALLBACK(+[](GVolumeMonitor*, GMount*, gpointer self) { static_cast<Files*>(self)->redraw(); }),
+            g_signal_connect(vm, sig, G_CALLBACK(+[](GVolumeMonitor*, GMount*, gpointer self) {
+                                 auto* me = static_cast<Files*>(self);
+                                 if (me->isComputer()) me->reload();
+                                 me->redraw();
+                             }),
                              this);
         std::string home = sysinfo::homeDir();
         std::string p = args.empty() ? home : args[0];
@@ -151,10 +249,27 @@ protected:
             navigate(p, false);
             return;
         }
+        if (restoring_) {   // reopened as it was when Files quit
+            const auto& w = restore_;
+            view_ = w.view;
+            sortKey_ = w.sort;
+            sortDesc_ = w.desc;
+            showHidden_ = w.hidden;
+            std::error_code ec;
+            bool virt = w.path == kAppsPlace || w.path == kComputerPlace || w.path.rfind(kNetPlace, 0) == 0;
+            navigate(virt || fs::is_directory(w.path, ec) ? w.path : home, false);
+            for (auto& b : w.back) back_.push_back(b);
+            for (auto& f : w.fwd) fwd_.push_back(f);
+            selectNames(w.selected);
+            scroll_ = w.scroll;   // (kept in range once the listing is laid out)
+            revealPending_ = false;
+            return;
+        }
         if (p == "downloads") p = home + "/Downloads";
         else if (p == "trash") p = files::trashFiles();
         else if (p == "applications") p = kAppsPlace;
         else if (p == "network") p = kNetPlace;
+        else if (p == "computer") p = kComputerPlace;
         else if (p.find("://") != std::string::npos && p.rfind("file://", 0) != 0) {   // smb://nas/share: connect
             navigate(kNetPlace, false);
             connectTo(p);
@@ -166,11 +281,22 @@ protected:
             g_free(f);
         }
         std::error_code ec;
-        if (p != kAppsPlace && p != kNetPlace && !fs::is_directory(p, ec)) {
-            // a file: show it selected in its folder
-            std::string sel = files::baseName(p);
-            navigate(files::parentOf(p), false);
-            selectNames({sel});
+        if (p != kAppsPlace && p != kNetPlace && p != kComputerPlace && !fs::is_directory(p, ec)) {
+            // a file: show it selected in its folder (with the other files given in the same folder:
+            // "show in folder" for several, org.freedesktop.FileManager1 in the shell)
+            std::string dir = files::parentOf(p);
+            std::vector<std::string> sel = {files::baseName(p)};
+            for (size_t i = 1; i < args.size(); i++) {
+                std::string o = args[i];
+                if (o.rfind("file://", 0) == 0) {
+                    gchar* f = g_filename_from_uri(o.c_str(), nullptr, nullptr);
+                    o = f ? f : "";
+                    g_free(f);
+                }
+                if (!o.empty() && files::parentOf(o) == dir) sel.push_back(files::baseName(o));
+            }
+            navigate(dir, false);
+            selectNames(sel);
             return;
         }
         navigate(p, false);
@@ -193,6 +319,7 @@ protected:
         scrollTo(scroll_ + dy * 2.5f);
     }
     void tick() override;
+    void closing(Closing why) override;
     void build(ui::Node& root, bool focused) override;
     void drag(float x, float y) override;
     // the scroll bar's knob is dragged; a file moved sideways is dragged out
@@ -215,7 +342,9 @@ private:
     bool isApps() const { return cwd_ == kAppsPlace; }
     // the Network: "network:" (the computers found), "network:smb://host/" (a server's shares)
     bool isNet() const { return cwd_.rfind(kNetPlace, 0) == 0; }
-    bool isVirtual() const { return isApps() || isNet(); }
+    bool isComputer() const { return cwd_ == kComputerPlace; }
+    bool isVirtual() const { return isApps() || isNet() || isComputer(); }
+    bool notFolder() const { return isApps() || isComputer(); }   // lists things that aren't files
     bool isTrash() const { return cwd_ == files::trashFiles(); }
 
     // ---- selection
@@ -254,7 +383,9 @@ private:
     void spawnInfo(const std::vector<std::string>& paths);
 
     // ---- drag and drop
-    struct { bool armed = false, deferSelect = false; float x = 0, y = 0; int item = -1; } press_;   // may become a drag
+    // a press on an item, that may become a drag. deferSelect: a plain click on a selection picks the one item
+    // on release; toggleOff: a ⌘-click on a selected item takes it out on release (a ⌘-drag drags it, a copy)
+    struct { bool armed = false, deferSelect = false, toggleOff = false; float x = 0, y = 0; int item = -1; } press_;
     std::vector<std::string> dragging_;   // what we are dragging out (until it lands)
     void beginDrag();
     void paintDragImage(const Rect& f, const std::vector<FileEntry>& shown, size_t n, bool thumbs);
@@ -314,6 +445,7 @@ private:
     int anchor_ = -1, lead_ = -1;
     int side_ = -1;
     float scroll_ = 0, maxScroll_ = 0, areaH_ = 0, topPad_ = 0;
+    bool revealPending_ = false;   // ensureVisible() before the first layout: done once the listing has a size
     float sideScroll_ = 0, sideMax_ = 0;   // the sidebar, when its places don't fit
     // the overlay scroll bar: shown while scrolling (and when the pointer comes near), dragged by its
     // knob, a click on its track pages
@@ -379,13 +511,45 @@ private:
     float caretT0_ = 0;
 
     // option: MenuEntry::OptAlternate (takes the place of the item before it while ⌥ is held) / OptOnly
-    struct CItem { std::string label; int act = 0; bool disabled = false, sep = false, header = false, checked = false; int option = 0; };
+    // sym: its symbol (data/symbols) on the left; app: an app's icon there instead (Open With: index into apps::all())
+    struct CItem { std::string label; int act = 0; bool disabled = false, sep = false, header = false, checked = false; int option = 0;
+                   std::string sym; int app = -1; };
     struct { bool open = false; float x = 0, y = 0; std::vector<CItem> items; } menu_;
-    struct { bool open = false; std::string title, msg; std::vector<std::pair<std::string, int>> buttons; } alert_;
+    // check: a checkbox over the buttons ("Apply to All"), "" for none
+    struct { bool open = false; std::string title, msg; std::vector<std::pair<std::string, int>> buttons; std::string check; } alert_;
     std::vector<files::Opener> openers_;
     std::string openersFor_;
 
     std::vector<std::shared_ptr<files::Transfer>> transfers_;   // copies / moves going on
+    // copies and moves, as they show: shown after a moment (quick ones never), their paused time left out
+    struct TransferShown { float since = 0, pausedAt = -1, pausedFor = 0; };
+    std::map<const files::Transfer*, TransferShown> shownT_;
+    void startTransfer(const std::vector<std::string>& paths, const std::string& dest, bool move, const char* kind);
+    void transferEnded(const std::shared_ptr<files::Transfer>& t);
+    void buildTransfers(ui::Node& content);
+    std::shared_ptr<files::Transfer> clashing_;   // its question is the alert now
+    bool clashAll_ = false;                       // the alert's "Apply to All"
+    void askClash();
+
+    // ---- Undo / Redo (files/undo.h: shared by every Files window)
+    void undoRedo(bool redo);
+
+    // ---- drag a box round items to select them (Icons and List); ⌘ / Shift add to what was selected
+    struct {
+        bool armed = false, on = false, add = false;
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // y: in the listing (scroll_ added)
+        std::set<int> base;                      // selected when it started
+    } band_;
+    Rect areaRect_{};
+    void bandTo(float x, float y);
+    std::vector<int> itemsIn(const Rect& r) const;   // r: in the listing (scroll_ added)
+
+    // ---- the window over time (files/state.h)
+    files::state::Window restore_;
+    bool restoring_ = false;
+    bool closedByHand_ = false;   // its close button / ⌘W: forgotten (quitting keeps it to reopen)
+    float stateAt_ = -10;
+    files::state::Window snapshot() const;
     GFileMonitor* monitor_ = nullptr;
     bool dirty_ = false;
     float lastReload_ = 0;
@@ -488,6 +652,10 @@ void Files::reload() {
             if (q.empty() || lower(it.name).find(q) != std::string::npos) entries_.push_back(fe);
         }
         hasFree_ = false;
+    } else if (isComputer()) {
+        for (auto& fe : computerItems())
+            if (q.empty() || lower(fe.name).find(q) != std::string::npos) entries_.push_back(fe);
+        hasFree_ = false;
     } else if (deepSearch()) {   // this folder and the ones in it (stepSearch fills it in)
         std::string root = searchScope_ ? sysinfo::homeDir() : cwd_;
         if (search_.root != root || search_.q != q || search_.hidden != showHidden_) {
@@ -511,7 +679,7 @@ void Files::reload() {
         freeBytes_ = ec ? 0 : sp.available;
     }
     if (!deepSearch()) search_ = {};
-    sortEntries(entries_);
+    if (!isComputer()) sortEntries(entries_);   // (This Computer: the system disk first, the Network last)
     sel_.clear();
     lead_ = -1;
     for (size_t i = 0; i < entries_.size(); i++) {
@@ -706,7 +874,7 @@ void Files::answer(const std::vector<std::string>& paths) {
 }
 
 void Files::choose() {
-    if (isApps() || (isTrash() && !gChooser.save)) return;
+    if (notFolder() || (isTrash() && !gChooser.save)) return;
     if (gChooser.save) {
         std::string n = nameEdit_.text;
         if (std::string bad = files::checkName(n); !bad.empty()) {
@@ -784,8 +952,8 @@ void Files::buildPanelBar(ui::Node& content) {
     }
     bar.add(L.spacer());
     bool can;
-    if (gChooser.save) can = !nameEdit_.text.empty() && !isApps() && !isTrash();
-    else if (gChooser.directory) can = !isApps() && !isTrash();
+    if (gChooser.save) can = !nameEdit_.text.empty() && !notFolder() && !isTrash();
+    else if (gChooser.directory) can = !notFolder() && !isTrash();
     else {
         can = false;
         for (int i : sel_)
@@ -905,11 +1073,30 @@ void Files::quickLookClose() {
 }
 
 void Files::tick() {
+    if (gTerm) {
+        quit();
+        return;
+    }
+    if (band_.on) {   // the pointer held above or below the listing: it scrolls, the box grows with it
+        float top = areaRect_.y + topPad_, bottom = areaRect_.bottom();
+        float y = mouseY(), d = y < top + 12 ? y - (top + 12) : y > bottom - 12 ? y - (bottom - 12) : 0;
+        if (d != 0) {
+            float before = scroll_;
+            scrollTo(scroll_ + std::clamp(d * 0.35f, -24.f, 24.f));
+            if (scroll_ != before) bandTo(mouseX(), y);
+        }
+        animate();
+    }
+    if (now() - stateAt_ > 1.f && !gChooser.on) {   // this window's state, for reopening it (files/state.h)
+        stateAt_ = now();
+        files::state::write(snapshot());   // (written only when it changed)
+    }
     quickLookFollow();
     stepSearch();
     while (g_main_context_iteration(nullptr, FALSE)) {}   // file monitor, volume monitor
     // the Network fills in as computers answer (Bonjour, WS-Discovery): read it again now and then
     if (cwd_ == kNetPlace && !netLoading_ && !login_.open && now() - netBrowsedAt_ > 8) browseNet();
+    if (isComputer() && !band_.on && now() - lastReload_ > 3) reload();   // disks plugged in, free space
     if (r().takeDecoded()) redraw();                        // thumbnails
     if (dirty_ && renaming_ < 0 && now() - lastReload_ > 0.25f) reload();
     for (size_t k = 0; k < transfers_.size();) {
@@ -919,16 +1106,11 @@ void Files::tick() {
             continue;
         }
         transfers_.erase(transfers_.begin() + (long)k);
-        if (t->dest == cwd_) {
-            reload();
-            std::vector<std::string> names;
-            for (auto& p : t->created) names.push_back(files::baseName(p));
-            selectNames(names);
-        } else if (t->move) {
-            dirty_ = true;   // moved out of here (the file monitor says so too, a little later)
-        }
-        if (!t->error.empty()) alert(t->move ? tr("The items couldn't be moved.") : tr("The items couldn't be copied."), t->error);
-        redraw();
+        transferEnded(t);
+    }
+    if (!transfers_.empty()) {
+        askClash();
+        animate();   // the progress moves
     }
     if (renaming_ >= 0 || searching_ || connect_.open || login_.open) {   // caret blink
         static bool phase = true;
@@ -937,6 +1119,218 @@ void Files::tick() {
             phase = p;
             redraw();
         }
+    }
+}
+
+// ======================================================================= copies and moves
+
+void Files::startTransfer(const std::vector<std::string>& paths, const std::string& dest, bool move, const char* kind) {
+    auto t = files::transfer(paths, dest, move);
+    t->kind = kind;
+    transfers_.push_back(t);
+    shownT_[t.get()] = {now()};
+    animate();
+    redraw();
+}
+
+void Files::transferEnded(const std::shared_ptr<files::Transfer>& t) {
+    shownT_.erase(t.get());
+    if (clashing_ == t) {
+        clashing_.reset();
+        alert_.open = false;
+    }
+    {   // what it did (all of it, or as far as it got when stopped), for Undo
+        std::lock_guard<std::mutex> l(t->m);
+        files::undo::Step st{t->kind, {}, {}};
+        for (auto& [from, to] : t->items) st.items.push_back({from, to, ""});
+        for (auto& [path, at] : t->replaced) st.replaced.push_back({path, "", at});
+        files::undo::push(st);
+    }
+    if (t->dest == cwd_) {
+        reload();
+        std::vector<std::string> names;
+        for (auto& p : t->created) names.push_back(files::baseName(p));
+        selectNames(names);
+    } else if (t->move) {
+        dirty_ = true;   // moved out of here (the file monitor says so too, a little later)
+    }
+    if (!t->error.empty()) alert(t->move ? tr("The items couldn't be moved.") : tr("The items couldn't be copied."), t->error);
+    redraw();
+}
+
+// a copy waiting on a name already taken: its question, as the alert (one at a time)
+void Files::askClash() {
+    if (clashing_ || alert_.open) return;
+    for (auto& t : transfers_) {
+        std::lock_guard<std::mutex> l(t->m);
+        if (!t->asking) continue;
+        const files::Clash& c = t->clash;
+        clashing_ = t;
+        clashAll_ = false;
+        std::string title = c.dstDir ? trf("A folder named “%1” already exists in this location.", c.name)
+                                     : trf("An item named “%1” already exists in this location.", c.name);
+        std::string msg;
+        if (c.dstDir) msg = tr("Replacing it moves the folder that's there, and everything in it, to the Trash.");
+        else {
+            msg = t->move ? tr("Do you want to replace it with the one you're moving?") : tr("Do you want to replace it with the one you're copying?");
+            if (!c.srcDir && c.srcTime != c.dstTime)
+                msg += " " + (c.srcTime > c.dstTime ? trf("The one there is older (%1).", dateOf(c.dstTime))
+                                                    : trf("The one there is newer (%1).", dateOf(c.dstTime)));
+            msg += " " + tr("What's there goes to the Trash.");
+        }
+        alert(title, msg, {{N_("Stop"), ActClashStop}, {N_("Skip"), ActClashSkip}, {N_("Keep Both"), ActClashKeepBoth},
+                           {N_("Replace"), ActClashReplace}});
+        alert_.check = t->clashesLeft > 0 ? tr("Apply to All") : "";
+        redraw();
+        return;
+    }
+}
+
+// a size or time as Files writes it: "2 minutes"
+static std::string timeLeft(double s) {
+    if (s < 5) return tr("A few seconds left");
+    if (s < 60) return trn("About %1 second left", "About %1 seconds left", (long long)(std::ceil(s / 5) * 5));
+    if (s < 3600) return trn("About %1 minute left", "About %1 minutes left", (long long)std::ceil(s / 60));
+    return trn("About %1 hour left", "About %1 hours left", (long long)std::ceil(s / 3600));
+}
+
+// Copies and moves taking more than a moment: a row each over the status bar (what, how far, the time left),
+// with Pause / Resume and Stop
+void Files::buildTransfers(ui::Node& content) {
+    auto& L = layout();
+    auto& R = r();
+    std::vector<std::shared_ptr<files::Transfer>> shown;
+    for (auto& t : transfers_)
+        if (now() - shownT_[t.get()].since > 0.4f) shown.push_back(t);
+    if (shown.empty()) return;
+    ui::Node& box = L.box().column().pad(14, 6).gap(2);
+    box.onPaint([&R](const Rect& f) { R.rect({f.x, f.y, f.w, 1}, 0, kLine); });
+    for (auto& t : shown) {
+        TransferShown& ts_ = shownT_[t.get()];
+        bool paused = t->paused;
+        if (paused && ts_.pausedAt < 0) ts_.pausedAt = now();
+        if (!paused && ts_.pausedAt >= 0) {
+            ts_.pausedFor += now() - ts_.pausedAt;
+            ts_.pausedAt = -1;
+        }
+        std::string cur;
+        {
+            std::lock_guard<std::mutex> l(t->m);
+            cur = t->current;
+        }
+        std::string where = placeName(t->dest);
+        std::string title = t->count == 1 && !cur.empty()
+                                ? (t->move ? trf("Moving “%1” to “%2”", cur, where) : trf("Copying “%1” to “%2”", cur, where))
+                                : (t->move ? trf("Moving %1 items to “%2”", t->count, where) : trf("Copying %1 items to “%2”", t->count, where));
+        long long done = t->bytes, total = t->total;
+        float frac = total > 0 ? (float)std::min(1.0, (double)done / total) : t->count ? (float)t->finished / t->count : 0;
+        std::string detail;
+        bool waiting;
+        {
+            std::lock_guard<std::mutex> l(t->m);
+            waiting = t->asking;
+        }
+        if (t->preparing) detail = tr("Preparing…");
+        else if (waiting) detail = tr("Waiting for your answer…");
+        else {
+            detail = total > 0 ? trf("%1 of %2", humanBytes((uintmax_t)done), humanBytes((uintmax_t)total))
+                               : trf("%1 of %2 items", (int)t->finished, t->count);
+            double active = now() - ts_.since - ts_.pausedFor - (paused ? now() - ts_.pausedAt : 0);
+            if (paused) detail += " — " + tr("Paused");
+            else if (total > 0 && done > 0 && active > 1.5) detail += " — " + timeLeft((total - done) / (done / active));
+        }
+        std::string key = std::to_string((uintptr_t)t.get());
+        ui::Node& row = L.box().row().h(44).gap(10).align(YGAlignCenter);
+        ui::Node& text = L.box().column().grow().shrink(1).gap(4);
+        text.add(L.label(ts().ellipsize(Medium, 12, title, 520), Medium, 12, kInk));
+        ui::Node& bar = L.box().h(5).wPct(100);
+        bar.onPaint([&R, frac, paused](const Rect& f) {
+            R.rect(f, 2.5f, fg(0.1f));
+            if (frac > 0) R.rect({f.x, f.y, std::max(5.f, f.w * frac), f.h}, 2.5f, paused ? fg(0.35f) : kAccent);
+        });
+        text.add(bar);
+        text.add(L.label(detail, Regular, 11, kInk2));
+        row.add(text);
+        auto button = [&](const std::string& hid, const char* sym, int fallback) {
+            bool hot = hover() == hid;
+            ui::Node& b = L.box().size(22, 22).hit(hid);
+            b.onPaint([this, &R, hot, sym, fallback](const Rect& f) {
+                if (hot) R.rect(f, 11, fg(0.1f));
+                symbol(f.inset(5), sym, hot ? kInk : kInk2, fallback);
+            });
+            row.add(b);
+        };
+        if (!t->preparing) button("tpause:" + key, paused ? "play.fill" : "pause.fill", -1);
+        button("tstop:" + key, "xmark.circle.fill", -1);
+        box.add(row);
+    }
+    content.add(box);
+}
+
+// ======================================================================= Undo / Redo
+
+void Files::undoRedo(bool redo) {
+    if (renaming_ >= 0) return;
+    std::string err;
+    std::vector<std::string> paths;
+    if (!files::undo::perform(redo, err, paths)) return;
+    reload();
+    std::vector<std::string> here;
+    for (auto& p : paths)
+        if (files::parentOf(p) == cwd_) here.push_back(files::baseName(p));
+    if (!here.empty()) selectNames(here);
+    if (!err.empty()) alert(redo ? tr("The action couldn't be redone.") : tr("The action couldn't be undone."), err);
+    redraw();
+}
+
+// ======================================================================= the window over time
+
+files::state::Window Files::snapshot() const {
+    files::state::Window w;
+    w.path = cwd_;
+    w.view = view_;
+    w.sort = sortKey_;
+    w.desc = sortDesc_;
+    w.hidden = showHidden_;
+    Rect win = window();
+    w.w = (int)win.w;
+    w.h = (int)win.h;
+    w.scroll = scroll_;
+    size_t from = back_.size() > 20 ? back_.size() - 20 : 0;
+    w.back.assign(back_.begin() + (long)from, back_.end());
+    w.fwd = fwd_;
+    for (int i : sel_)
+        if (i < (int)entries_.size()) w.selected.push_back(entries_[i].name);
+    return w;
+}
+
+void Files::closing(Closing why) {
+    if (why == CloseWindow) closedByHand_ = true;
+    if (why == QuitApp) files::state::quitOthers();   // Quit Files: every window goes (and reopens next time)
+}
+
+void Files::finish() {
+    if (gChooser.on) return;
+    quickLookClose();
+    // copies still going stop with the window (what was done so far stays, and can be undone)
+    for (auto& t : transfers_) t->cancel();
+    for (auto& t : transfers_) {
+        for (int k = 0; k < 300 && !t->done; k++) usleep(10000);
+        if (!t->done) continue;
+        std::lock_guard<std::mutex> l(t->m);
+        files::undo::Step st{t->kind, {}, {}};
+        for (auto& [from, to] : t->items) st.items.push_back({from, to, ""});
+        for (auto& [path, at] : t->replaced) st.replaced.push_back({path, "", at});
+        files::undo::push(st);
+    }
+    if (closedByHand_ && files::state::othersRunning()) {
+        files::state::forget();
+    } else if (closedByHand_) {   // the last window closed: none to reopen, but new ones start like it
+        files::state::keepAsLast(snapshot());
+        files::state::forget();
+    } else {
+        files::state::write(snapshot());   // quit: reopened next time
+        files::state::keepAsLast(snapshot());
     }
 }
 
@@ -985,7 +1379,10 @@ void Files::moveSelection(int dx, int dy, bool extend) {
 }
 
 void Files::ensureVisible(int i) {
-    if (areaH_ <= 0) return;
+    if (areaH_ <= 0) {   // not laid out yet ("Show in Folder" when the window opens)
+        revealPending_ = true;
+        return;
+    }
     float top, h;
     if (view_ == ViewGallery) {   // the strip scrolls sideways
         float left = 14 + i * 80.f, w = areaW_ > 0 ? areaW_ : 600;
@@ -1032,6 +1429,14 @@ void Files::openEntry(int i) {
     FileEntry e = entries_[i];
     if (e.dir) {
         navigate(e.path);
+        return;
+    }
+    if (notMounted(e)) {   // This Computer: a disk not mounted yet
+        mountDrive(e.path.substr(6));
+        return;
+    }
+    if (e.type == "x-sphere/network") {
+        navigate(kNetPlace);
         return;
     }
     if (e.type == "x-sphere/server") {   // its shares
@@ -1105,7 +1510,7 @@ void Files::openSelection() {
 }
 
 void Files::startRename(int i) {
-    if (i < 0 || i >= (int)entries_.size() || isApps() || isTrash()) return;
+    if (i < 0 || i >= (int)entries_.size() || notFolder() || isTrash()) return;
     selectOnly(i);
     renaming_ = i;
     const std::string& n = entries_[i].name;
@@ -1130,18 +1535,20 @@ void Files::commitRename() {
         alert(trf("“%1” can't be renamed.", entries_[i].name), err);
         return;
     }
+    if (newPath != entries_[i].path) files::undo::push({"rename", {{entries_[i].path, newPath, ""}}, {}});
     reload();
     selectNames({to});
 }
 
 void Files::newFolder() {
-    if (isApps() || isTrash()) return;
+    if (notFolder() || isTrash()) return;
     std::string made;
     std::string err = files::makeFolder(cwd_, &made);
     if (!err.empty()) {
         alert(tr("The folder couldn't be created."), err);
         return;
     }
+    files::undo::push({"newfolder", {{"", made, ""}}, {}});
     reload();
     for (size_t i = 0; i < entries_.size(); i++)
         if (entries_[i].path == made) startRename((int)i);
@@ -1149,9 +1556,13 @@ void Files::newFolder() {
 
 void Files::trashSelection() {
     auto paths = selectedPaths();
-    if (paths.empty() || isApps()) return;
+    if (paths.empty() || notFolder()) return;
     if (isTrash()) return;
-    std::string err = files::trash(paths);
+    std::vector<std::pair<std::string, std::string>> where;
+    std::string err = files::trash(paths, &where);
+    files::undo::Step st{"trash", {}, {}};
+    for (auto& [p, at] : where) st.items.push_back({"", p, at});
+    files::undo::push(st);
     if (!err.empty()) alert(tr("The items couldn't be moved to the Trash."), err);
     sel_.clear();
     reload();
@@ -1159,8 +1570,14 @@ void Files::trashSelection() {
 
 void Files::putBack() {
     std::string err;
-    for (auto& p : selectedPaths())
-        if (std::string e = files::putBack(p); !e.empty() && err.empty()) err = e;
+    files::undo::Step st{"putback", {}, {}};
+    for (auto& p : selectedPaths()) {
+        std::string to = files::trashOrigin(p);
+        if (std::string e = files::putBack(p); !e.empty()) {
+            if (err.empty()) err = e;
+        } else st.items.push_back({"", to, ""});
+    }
+    files::undo::push(st);
     if (!err.empty()) alert(tr("The item couldn't be put back."), err);
     reload();
 }
@@ -1175,16 +1592,16 @@ void Files::copySelection(bool cut) {
 void Files::paste() {
     std::vector<std::string> paths;
     bool cut = false;
-    if (isApps() || isTrash() || !files::clipGet(paths, cut)) return;
-    transfers_.push_back(files::transfer(paths, cwd_, cut));
+    if (notFolder() || isTrash() || !files::clipGet(paths, cut)) return;
+    startTransfer(paths, cwd_, cut, cut ? "move" : "copy");
     if (cut) files::clipClear();   // moved: nothing left to paste
     redraw();
 }
 
 void Files::duplicate() {
     auto paths = selectedPaths();
-    if (paths.empty() || isApps() || isTrash()) return;
-    transfers_.push_back(files::transfer(paths, cwd_, false));
+    if (paths.empty() || notFolder() || isTrash()) return;
+    startTransfer(paths, cwd_, false, "duplicate");
 }
 
 void Files::spawnInfo(const std::vector<std::string>& paths) {
@@ -1199,7 +1616,7 @@ void Files::getInfo() {
     auto s = selection();
     {
         std::vector<std::string> paths = selectedPaths();
-        if (s.empty() && !isApps()) paths = {cwd_};
+        if (s.empty() && !notFolder()) paths = {cwd_};
         if (!paths.empty()) {
             spawnInfo(paths);
             return;
@@ -1245,7 +1662,7 @@ void Files::getInfo() {
 }
 
 void Files::alert(const std::string& title, const std::string& msg, std::vector<std::pair<std::string, int>> buttons) {
-    alert_ = {true, title, msg, std::move(buttons)};
+    alert_ = {true, title, msg, std::move(buttons), ""};
     menu_.open = false;
     redraw();
 }
@@ -1267,9 +1684,10 @@ void Files::contextMenu(int item, float x, float y) {
     menu_.y = y;
     auto& it = menu_.items;
     auto sep = [&] { it.push_back({"", 0, false, true}); };
+    auto sym = [&](const char* s) { it.back().sym = s; };   // the item just added gets this symbol
     std::vector<std::string> clip;
     bool cut = false;
-    bool canPaste = files::clipGet(clip, cut) && !isApps() && !isTrash();
+    bool canPaste = files::clipGet(clip, cut) && !notFolder() && !isTrash();
     std::string pasteLabel = clip.size() == 1 ? tr("Paste Item") : trf("Paste %1 Items", clip.size());
     if (item >= 0) {
         if (!sel_.count(item)) selectOnly(item);
@@ -1277,60 +1695,86 @@ void Files::contextMenu(int item, float x, float y) {
         size_t n = sel_.size();
         std::string shortName = ts().ellipsize(Regular, 13, e.name, 220);   // long names
         it.push_back({tr("Open"), ActOpen, isTrash()});
+        sym("arrow.up.forward.app");
         openers_.clear();
         if (n == 1 && !e.dir && e.app < 0 && !isTrash()) {
             openers_ = files::openers(e.path);
             if (!openers_.empty()) {
                 it.push_back({tr("Open With"), 0, false, false, true});
-                for (size_t k = 0; k < openers_.size(); k++)
-                    it.push_back({"   " + (openers_[k].isDefault ? trf("%1 (default)", openers_[k].name) : openers_[k].name),
-                                  ActOpenWith + (int)k});
+                const auto& all = apps::all();
+                for (size_t k = 0; k < openers_.size(); k++) {
+                    it.push_back({openers_[k].isDefault ? trf("%1 (default)", openers_[k].name) : openers_[k].name, ActOpenWith + (int)k});
+                    for (size_t a = 0; a < all.size(); a++)   // its icon
+                        if (all[a].id == openers_[k].id) it.back().app = (int)a;
+                    if (it.back().app < 0) sym("app");
+                }
             }
         }
+        // a terminal in the folder (a file: the folder it is in)
+        bool termHere = !isTrash() && e.app < 0 && !isNet() && !notMounted(e) && e.type != "x-sphere/network" &&
+                        (!e.path.empty() && e.path[0] == '/');
+        if (termHere && n == 1) {
+            it.push_back({tr("Open in Terminal"), ActTerminalHere});
+            sym("terminal");
+        }
         sep();
-        if (isTrash()) it.push_back({tr("Put Back"), ActPutBack});
-        else if (e.app < 0) it.push_back({tr("Move to Trash"), ActTrash});
-        if (e.app < 0 && !isNet()) it.push_back({tr("Delete Immediately…"), ActDeleteNow, false, false, false, false,
-                                                  isTrash() ? (int)MenuEntry::OptOnly : (int)MenuEntry::OptAlternate});
+        if (isTrash()) it.push_back({tr("Put Back"), ActPutBack}), sym("trash.restore");
+        else if (e.app < 0 && !isComputer()) it.push_back({tr("Move to Trash"), ActTrash}), sym("trash");
+        if (e.app < 0 && !isNet() && !isComputer()) it.push_back({tr("Delete Immediately…"), ActDeleteNow, false, false, false, false,
+                                                  isTrash() ? (int)MenuEntry::OptOnly : (int)MenuEntry::OptAlternate}),
+                                                  sym("xmark.circle");
         sep();
         it.push_back({tr("Get Info"), ActInfo});
-        if (e.app < 0) it.push_back({n == 1 ? trf("Quick Look “%1”", shortName) : trf("Quick Look %1 Items", n), ActQuickLook});
-        if (e.app < 0 && !isTrash()) {
+        sym("info.circle");
+        if (e.app < 0 && !isComputer()) {
+            it.push_back({n == 1 ? trf("Quick Look “%1”", shortName) : trf("Quick Look %1 Items", n), ActQuickLook});
+            sym("eye");
+        }
+        if (e.app < 0 && !isTrash() && !isComputer()) {
             it.push_back({tr("Rename"), ActRename, n != 1});
+            sym("pencil");
             it.push_back({tr("Duplicate"), ActDuplicate});
+            sym("plus.square.on.square");
             sep();
             it.push_back({n == 1 ? trf("Copy “%1”", shortName) : trf("Copy %1 Items", n), ActCopy});
+            sym("doc.on.doc");
             it.push_back({n == 1 ? trf("Copy “%1” as Pathname", shortName) : tr("Copy as Pathname"), ActCopyPath, false, false, false, false,
                           MenuEntry::OptAlternate});
+            sym("link");
             it.push_back({n == 1 ? trf("Cut “%1”", shortName) : trf("Cut %1 Items", n), ActCut});
-        }
-        if (e.dir && n == 1) {
-            sep();
-            it.push_back({tr("New Terminal at Folder"), ActTerminalHere});
+            sym("scissors");
         }
     } else {
         sel_.clear();
-        if (!isApps() && !isTrash()) it.push_back({tr("New Folder"), ActNewFolder});
-        if (isTrash()) it.push_back({tr("Empty Trash"), ActEmptyTrash, entries_.empty()});
+        if (!notFolder() && !isTrash()) it.push_back({tr("New Folder"), ActNewFolder}), sym("folder.badge.plus");
+        if (isTrash()) it.push_back({tr("Empty Trash"), ActEmptyTrash, entries_.empty()}), sym("trash");
+        if (!notFolder() && !isNet() && !isTrash()) it.push_back({tr("Open in Terminal"), ActTerminalHere}), sym("terminal");
         sep();
         it.push_back({tr("Get Info"), ActInfo});
+        sym("info.circle");
         sep();
         it.push_back({canPaste ? pasteLabel : tr("Paste"), ActPaste, !canPaste});
+        sym("doc.on.clipboard");
         it.push_back({clip.size() == 1 ? tr("Move Item Here") : tr("Move Items Here"), ActMoveHere, !canPaste, false, false, false,
                       MenuEntry::OptAlternate});
+        sym("arrow.move");
         sep();
         it.push_back({tr("as Icons"), ActIcons, false, false, false, view_ == ViewIcons});
+        sym("square.grid.2x2");
         it.push_back({tr("as List"), ActList, false, false, false, view_ == ViewList});
+        sym("list.bullet");
         it.push_back({tr("as Columns"), ActColumns, false, false, false, view_ == ViewColumns});
+        sym("rectangle.split.3x1");
         it.push_back({tr("as Gallery"), ActGallery, false, false, false, view_ == ViewGallery});
+        sym("rectangle.grid.1x2");
         it.push_back({tr("Sort By"), 0, false, false, true});
-        it.push_back({"   " + tr("Name"), ActSortName, false, false, false, sortKey_ == 0});
-        it.push_back({"   " + tr("Date Modified"), ActSortDate, false, false, false, sortKey_ == 1});
-        it.push_back({"   " + tr("Size"), ActSortSize, false, false, false, sortKey_ == 2});
-        it.push_back({"   " + tr("Kind"), ActSortKind, false, false, false, sortKey_ == 3});
+        it.push_back({tr("Name"), ActSortName, false, false, false, sortKey_ == 0});
+        it.push_back({tr("Date Modified"), ActSortDate, false, false, false, sortKey_ == 1});
+        it.push_back({tr("Size"), ActSortSize, false, false, false, sortKey_ == 2});
+        it.push_back({tr("Kind"), ActSortKind, false, false, false, sortKey_ == 3});
         sep();
-        it.push_back({tr("Show Hidden Files"), ActHidden, isApps(), false, false, showHidden_});
-        if (!isApps()) it.push_back({tr("New Terminal at Folder"), ActTerminalHere});
+        it.push_back({tr("Show Hidden Files"), ActHidden, notFolder(), false, false, showHidden_});
+        sym(showHidden_ ? "eye.slash" : "eye");
     }
     // no separators at the ends or twice in a row
     std::vector<CItem> clean;
@@ -1357,10 +1801,12 @@ std::vector<Menu> Files::menus() {
         m.checked = checked;
         return m;
     };
+    files::undo::Step undoStep, redoStep;
+    bool canUndo = !gChooser.on && files::undo::peek(false, undoStep), canRedo = !gChooser.on && files::undo::peek(true, redoStep);
     std::string pasteLabel = !canPaste ? tr("Paste") : clip.size() == 1 ? tr("Paste Item") : trf("Paste %1 Items", clip.size());
     return {
         {tr("File"), {item(tr("New Window"), "⌘N", ActNewWindow), item(tr("New Folder"), "⇧⌘N", ActNewFolder, !canFile),
-                  item(tr("Open"), "⌘O", ActOpen, n == 0), item(tr("New Terminal at Folder"), "", ActTerminalHere, isApps()), sep,
+                  item(tr("Open"), "⌘O", ActOpen, n == 0), item(tr("New Terminal at Folder"), "", ActTerminalHere, notFolder()), sep,
                   item(tr("Get Info"), "⌘I", ActInfo), item(tr("Quick Look"), "Space", ActQuickLook, n == 0),
                   item(tr("Rename"), "↩", ActRename, n != 1 || !canFile),
                   item(tr("Duplicate"), "⌘D", ActDuplicate, n == 0 || !canFile), sep,
@@ -1368,13 +1814,15 @@ std::vector<Menu> Files::menus() {
                   optionItem(item(tr("Delete Immediately…"), "⌥⌘⌫", ActDeleteNow, n == 0 || isVirtual())),
                   item(tr("Empty Trash…"), "⇧⌘⌫", ActEmptyTrash, files::trashCount() == 0), sep,
                   item(tr("Close Window"), "⌘W", ActClose)}},
-        {tr("Edit"), {item(tr("Undo"), "⌘Z", 0, true), item(tr("Redo"), "⇧⌘Z", 0, true), sep,
-                  item(tr("Cut"), "⌘X", ActCut, n == 0 || !canFile), item(tr("Copy"), "⌘C", ActCopy, n == 0 || isApps()),
+        {tr("Edit"), {item(canUndo ? files::undo::label(undoStep, false) : tr("Undo"), "⌘Z", ActUndo, !canUndo),
+                  item(canRedo ? files::undo::label(redoStep, true) : tr("Redo"), "⇧⌘Z", ActRedo, !canRedo), sep,
+                  item(tr("Cut"), "⌘X", ActCut, n == 0 || !canFile), item(tr("Copy"), "⌘C", ActCopy, n == 0 || notFolder()),
                   optionItem(item(n == 1 ? trf("Copy “%1” as Pathname", ts().ellipsize(Regular, 13, entries_[*sel_.begin()].name, 200))
                                          : tr("Copy as Pathname"), "⌥⌘C", ActCopyPath, isVirtual())),
                   item(pasteLabel, "⌘V", ActPaste, !canPaste),
                   optionItem(item(clip.size() == 1 ? tr("Move Item Here") : tr("Move Items Here"), "⌥⌘V", ActMoveHere, !canPaste)),
-                  item(tr("Select All"), "⌘A", ActSelectAll), sep, item(tr("Find"), "⌘F", ActFind)}},
+                  item(tr("Select All"), "⌘A", ActSelectAll), item(tr("Invert Selection"), "⇧⌘I", ActInvertSelection, entries_.empty()),
+                  sep, item(tr("Find"), "⌘F", ActFind)}},
         {trc("menu", "View"), {item(tr("as Icons"), "⌘1", ActIcons, false, view_ == ViewIcons), item(tr("as List"), "⌘2", ActList, false, view_ == ViewList),
                   item(tr("as Columns"), "⌘3", ActColumns, false, view_ == ViewColumns),
                   item(tr("as Gallery"), "⌘4", ActGallery, false, view_ == ViewGallery), sep,
@@ -1382,14 +1830,14 @@ std::vector<Menu> Files::menus() {
                   item(tr("Sort by Date Modified"), "", ActSortDate, false, sortKey_ == 1),
                   item(tr("Sort by Size"), "", ActSortSize, false, sortKey_ == 2),
                   item(tr("Sort by Kind"), "", ActSortKind, false, sortKey_ == 3), sep,
-                  item(tr("Show Hidden Files"), "⇧⌘.", ActHidden, isApps(), showHidden_)}},
+                  item(tr("Show Hidden Files"), "⇧⌘.", ActHidden, notFolder(), showHidden_)}},
         {tr("Go"), {item(tr("Back"), "⌘[", ActBack, back_.empty()), item(tr("Forward"), "⌘]", ActForward, fwd_.empty()),
-                item(tr("Enclosing Folder"), "⌘↑", ActUp, cwd_ == "/" || isApps() || cwd_ == kNetPlace), sep,
+                item(tr("Enclosing Folder"), "⌘↑", ActUp, notFolder() || cwd_ == kNetPlace), sep,
                 item(tr("Applications"), "⇧⌘A", ActApps), item(tr("Desktop"), "⇧⌘D", ActDesktop),
                 item(tr("Documents"), "⇧⌘O", ActDocuments), item(tr("Downloads"), "⌥⌘L", ActDownloads),
                 item(tr("Home"), "⇧⌘H", ActHome), optionItem(item(tr("Library"), "⇧⌘L", ActLibrary), MenuEntry::OptOnly),
                 item(tr("Pictures"), "", ActPictures), item(tr("Trash"), "", ActGoTrash), sep,
-                item(tr("Network"), "⇧⌘K", ActNetwork), item(tr("Connect to Server…"), "⌘K", ActConnect)}},
+                item(tr("This Computer"), "⇧⌘C", ActComputer), item(tr("Network"), "⇧⌘K", ActNetwork), item(tr("Connect to Server…"), "⌘K", ActConnect)}},
     };
 }
 
@@ -1404,6 +1852,14 @@ void Files::action(int id) {
     }
     if (id >= ActFilter && id < ActFilter + (int)gChooser.filters.size()) {
         gChooser.filter = id - ActFilter;
+        redraw();
+        return;
+    }
+    if (id >= ActClashStop && id <= ActClashReplace) {   // the answer to a name already taken
+        static const int replies[] = {files::ReplyStop, files::ReplySkip, files::ReplyKeepBoth, files::ReplyReplace};
+        if (clashing_) clashing_->answer(replies[id - ActClashStop], clashAll_);
+        clashing_.reset();
+        alert_.open = false;
         redraw();
         return;
     }
@@ -1423,11 +1879,11 @@ void Files::action(int id) {
         return;
     }
     switch (id) {
-    case ActNewWindow: openApp("files", isApps() ? "applications" : cwd_); break;
+    case ActNewWindow: openApp("files", isApps() ? "applications" : isComputer() ? "computer" : cwd_); break;
     case ActNewTerminal: openApp("terminal"); break;
     case ActTerminalHere: {
         auto s = selection();
-        std::string dir = s.size() == 1 && entries_[s[0]].dir ? entries_[s[0]].path : isApps() ? home : cwd_;
+        std::string dir = s.size() == 1 && entries_[s[0]].dir ? entries_[s[0]].path : notFolder() ? home : cwd_;
         openApp("terminal", dir);
         break;
     }
@@ -1451,7 +1907,10 @@ void Files::action(int id) {
             navigate(net::kindOf(uri) == "SMB" ? kNetPlace + "smb://" + net::hostOf(uri) + "/" : kNetPlace);
             break;
         }
-        if (cwd_ != "/" && !isApps()) {
+        if (cwd_ == "/") {   // the system disk: up to This Computer
+            navigate(kComputerPlace);
+            selectNames({"Velocity HD"});
+        } else if (!notFolder()) {
             std::string from = files::baseName(cwd_);
             navigate(files::parentOf(cwd_));
             selectNames({from});
@@ -1465,6 +1924,7 @@ void Files::action(int id) {
     case ActApps: navigate(kAppsPlace); break;
     case ActGoTrash: navigate(files::trashFiles()); break;
     case ActNetwork: navigate(kNetPlace); break;
+    case ActComputer: navigate(kComputerPlace); break;
     case ActConnect: openConnect(); break;
     case ActNewFolder: newFolder(); break;
     case ActOpen: openSelection(); break;
@@ -1496,11 +1956,12 @@ void Files::action(int id) {
         std::vector<std::string> paths;
         bool cut = false;
         if (isVirtual() || isTrash() || !files::clipGet(paths, cut)) break;
-        transfers_.push_back(files::transfer(paths, cwd_, true));
+        startTransfer(paths, cwd_, true, "move");
         files::clipClear();
         break;
     }
     case ActDeleteNow: {   // ⌥ Move to Trash: gone for good, after asking
+        if (isVirtual()) break;   // (This Computer's disks, Applications, the network: not files to delete)
         deleting_ = selectedPaths();
         if (deleting_.empty()) break;
         std::string what = deleting_.size() == 1 ? trf("Are you sure you want to delete “%1”?", files::baseName(deleting_[0]))
@@ -1516,6 +1977,12 @@ void Files::action(int id) {
             std::error_code ec;
             fs::remove_all(p, ec);
             if (ec && err.empty()) err = files::baseName(p) + ": " + ec.message();
+            // deleted from a Trash (<trash>/files/x): its note (<trash>/info/x.trashinfo) goes too
+            fs::path fp(p);
+            std::string trash = fp.parent_path().parent_path().filename().string();   // Trash, .Trash-1000, .Trash/1000
+            bool inTrash = trash == "Trash" || trash.rfind(".Trash", 0) == 0 || fp.parent_path().parent_path().parent_path().filename() == ".Trash";
+            if (!ec && inTrash && fp.parent_path().filename() == "files")
+                fs::remove(fp.parent_path().parent_path() / "info" / (fp.filename().string() + ".trashinfo"), ec);
         }
         deleting_.clear();
         if (!err.empty()) alert(tr("Some items couldn't be deleted."), err);
@@ -1532,6 +1999,16 @@ void Files::action(int id) {
         sel_.clear();
         for (size_t i = 0; i < entries_.size(); i++) sel_.insert((int)i);
         break;
+    case ActInvertSelection: {
+        std::set<int> inv;
+        for (size_t i = 0; i < entries_.size(); i++)
+            if (!sel_.count((int)i)) inv.insert((int)i);
+        sel_ = inv;
+        anchor_ = lead_ = sel_.empty() ? -1 : *sel_.begin();
+        break;
+    }
+    case ActUndo: undoRedo(false); break;
+    case ActRedo: undoRedo(true); break;
     case ActHidden:
         showHidden_ = !showHidden_;
         reload();
@@ -1554,6 +2031,7 @@ bool Files::key(const platform::InputEvent& e) {
     if (alert_.open) {
         if (e.keysym == XKB_KEY_Escape) {
             alert_.open = false;
+            if (clashing_) action(ActClashStop);
             if (question_) {   // a server's question: cancelled
                 auto q = std::move(question_);
                 question_ = nullptr;
@@ -1656,13 +2134,17 @@ bool Files::key(const platform::InputEvent& e) {
         case XKB_KEY_BackSpace: case XKB_KEY_Delete: action(e.alt ? ActDeleteNow : e.shift ? ActEmptyTrash : ActTrash); return true;
         case XKB_KEY_d: action(ActDuplicate); return true;
         case XKB_KEY_D: action(ActDesktop); return true;
-        case XKB_KEY_c: case XKB_KEY_C: action(e.alt ? ActCopyPath : ActCopy); return true;
+        case XKB_KEY_c: case XKB_KEY_C: action(e.alt ? ActCopyPath : e.shift ? ActComputer : ActCopy); return true;
         case XKB_KEY_x: case XKB_KEY_X: action(ActCut); return true;
         case XKB_KEY_v: case XKB_KEY_V: action(e.alt ? ActMoveHere : ActPaste); return true;
         case XKB_KEY_a: action(ActSelectAll); return true;
         case XKB_KEY_A: action(ActApps); return true;
         case XKB_KEY_H: action(ActHome); return true;
-        case XKB_KEY_i: case XKB_KEY_I: action(ActInfo); return true;
+        case XKB_KEY_i: action(ActInfo); return true;
+        case XKB_KEY_I: action(e.shift ? ActInvertSelection : ActInfo); return true;
+        case XKB_KEY_z: case XKB_KEY_Z:
+            if (!gChooser.on) action(e.shift ? ActRedo : ActUndo);
+            return true;
         case XKB_KEY_f: case XKB_KEY_F: action(ActFind); return true;
         case XKB_KEY_1: action(ActIcons); return true;
         case XKB_KEY_2: action(ActList); return true;
@@ -1733,6 +2215,11 @@ bool Files::key(const platform::InputEvent& e) {
         }
         break;
     case XKB_KEY_BackSpace: if (e.alt || e.shift) {} return true;
+    case XKB_KEY_Delete:
+    case XKB_KEY_KP_Delete:   // Delete: to the Trash; Shift+Delete (and Delete in the Trash): gone for good, after asking
+        if (gChooser.on) return true;   // (not in an Open / Save panel)
+        action(e.shift || isTrash() ? ActDeleteNow : ActTrash);
+        return true;
     }
     // type to select: the first name starting with what was typed in the last second
     if (e.utf32 >= 0x20 && e.utf32 != 0x7F) {
@@ -1764,7 +2251,9 @@ void Files::click(const std::string& part, bool dbl) {
         return;
     }
     if (alert_.open) {
-        if (part.rfind("alert:", 0) == 0) {
+        if (part == "alert:check") {
+            clashAll_ = !clashAll_;
+        } else if (part.rfind("alert:", 0) == 0) {
             size_t i = std::stoul(part.substr(6));
             int act = i < alert_.buttons.size() ? alert_.buttons[i].second : 0;
             alert_.open = false;
@@ -1871,9 +2360,9 @@ void Files::click(const std::string& part, bool dbl) {
         int i = std::stoi(part.substr(5));
         if (i >= (int)entries_.size()) return;
         // a press that moves far enough drags the selection (release() otherwise)
-        press_ = {!dbl && !gChooser.on && !isNet(), false, mouseX(), mouseY(), i};
-        if (clickCmd()) {   // ⌘-click: add or remove one
-            if (sel_.count(i)) sel_.erase(i);
+        press_ = {!dbl && !gChooser.on && !isNet() && !isComputer(), false, false, mouseX(), mouseY(), i};
+        if (clickCmd()) {   // ⌘-click: add or remove one (removed on release: a ⌘-drag from it drags, a copy)
+            if (sel_.count(i)) press_.toggleOff = true;
             else sel_.insert(i);
             anchor_ = lead_ = i;
         } else if (clickShift() && anchor_ >= 0) {   // shift-click: a range
@@ -1942,13 +2431,35 @@ void Files::click(const std::string& part, bool dbl) {
         for (size_t k = 0; k < gChooser.filters.size(); k++)
             menu_.items.push_back({gChooser.filters[k].name, ActFilter + (int)k, false, false, false, (int)k == gChooser.filter});
     }
+    else if (part.rfind("tpause:", 0) == 0 || part.rfind("tstop:", 0) == 0) {   // a copy's Pause / Resume and Stop
+        bool stop = part[1] == 's';
+        std::string key = part.substr(part.find(':') + 1);
+        for (auto& t : transfers_)
+            if (std::to_string((uintptr_t)t.get()) == key) {
+                if (stop) t->cancel();
+                else t->setPaused(!t->paused);
+            }
+    }
     else if (part == "trashsel") trashSelection();
     else if (part == "empty") action(ActEmptyTrash);
     else if (part == "search") {
         if (!searching_) action(ActFind);
     } else if (part == "grid") {
-        sel_.clear();
-        anchor_ = lead_ = -1;
+        // empty space: drag a box round items to select them (⌘ / Shift: added to what is selected)
+        bool add = clickCmd() || clickShift();
+        if (!add) {
+            sel_.clear();
+            anchor_ = lead_ = -1;
+        }
+        bool canBand = (view_ == ViewIcons || view_ == ViewList) && !isNet() && (!gChooser.on || gChooser.multiple);
+        if (canBand && !dbl) {
+            band_ = {};
+            band_.armed = true;
+            band_.add = add;
+            band_.x0 = band_.x1 = mouseX();
+            band_.y0 = band_.y1 = mouseY() + scroll_;
+            band_.base = sel_;
+        }
     }
     redraw();
 }
@@ -1995,6 +2506,10 @@ std::vector<std::string> pathsOf(const std::string& data) {
 } // namespace
 
 void Files::drag(float x, float y) {
+    if (band_.armed) {
+        bandTo(x, y);
+        return;
+    }
     if (barDrag_) {
         float room = barTrack_.h - barKnobH_;
         if (room > 0) scrollTo((y - barGrab_ - barTrack_.y) / room * maxScroll_);
@@ -2013,7 +2528,51 @@ void Files::release() {
         animate();
     }
     if (press_.armed && press_.deferSelect && press_.item < (int)entries_.size()) selectOnly(press_.item);
+    if (press_.armed && press_.toggleOff) {   // a ⌘-click that didn't drag: out of the selection
+        sel_.erase(press_.item);
+        if (lead_ == press_.item) anchor_ = lead_ = sel_.empty() ? -1 : *sel_.rbegin();
+    }
     press_.armed = false;
+    band_.armed = band_.on = false;
+    redraw();
+}
+
+// the items a box (in the listing: scroll_ added) touches, from where the views lay them out
+std::vector<int> Files::itemsIn(const Rect& b) const {
+    std::vector<int> out;
+    const Rect& A = areaRect_;
+    for (size_t i = 0; i < entries_.size(); i++) {
+        Rect it;
+        if (view_ == ViewIcons) {   // 98 x 100 cells, 102 x 106 apart, from (14, 10) under the toolbar
+            int c = (int)i % std::max(1, cols_), row = (int)i / std::max(1, cols_);
+            it = {A.x + 14 + c * 102.f + 12, A.y + topPad_ + 10 + row * 106.f, 74, 96};   // the icon and its name
+        } else {   // List: 24 high rows
+            it = {A.x + 8, A.y + topPad_ + 4 + i * 24.f, A.w - 16, 24};
+        }
+        if (it.x < b.right() && b.x < it.right() && it.y < b.bottom() && b.y < it.bottom()) out.push_back((int)i);
+    }
+    return out;
+}
+
+void Files::bandTo(float x, float y) {
+    band_.x1 = x;
+    band_.y1 = y + scroll_;
+    if (!band_.on && std::hypot(band_.x1 - band_.x0, band_.y1 - band_.y0) < 4) return;
+    band_.on = true;
+    Rect b{std::min(band_.x0, band_.x1), std::min(band_.y0, band_.y1), std::abs(band_.x1 - band_.x0),
+           std::abs(band_.y1 - band_.y0)};
+    sel_ = band_.base;
+    auto in = itemsIn(b);
+    for (int i : in) {
+        // ⌘: the box flips what it covers; Shift and plain: adds
+        if (band_.add && clickCmd() && band_.base.count(i)) sel_.erase(i);
+        else sel_.insert(i);
+    }
+    if (!in.empty()) {
+        lead_ = in.back();
+        if (anchor_ < 0 || !band_.add) anchor_ = in.front();
+    }
+    animate();   // tick() scrolls while the pointer is held at the top or bottom edge
     redraw();
 }
 
@@ -2087,7 +2646,7 @@ Files::DropTarget Files::dropTarget(float x, float y) {
     if (h.rfind("side:", 0) == 0) {
         auto pl = places();
         int i = std::stoi(h.substr(5));
-        if (i < 0 || i >= (int)pl.size() || pl[i].header || pl[i].path.empty() || pl[i].path == kAppsPlace || pl[i].path == kNetPlace ||
+        if (i < 0 || i >= (int)pl.size() || pl[i].header || pl[i].path.empty() || pl[i].path == kAppsPlace || pl[i].path == kNetPlace || pl[i].path == kComputerPlace ||
             dragged(pl[i].path))   // (empty: a drive not mounted)
             return t;
         t.side = i;
@@ -2105,7 +2664,7 @@ Files::DropTarget Files::dropTarget(float x, float y) {
         }
     }
     // anywhere else in the window: this folder
-    if (isApps() || cwd_.empty()) return t;
+    if (notFolder() || cwd_.empty()) return t;
     t.dest = cwd_;
     t.trash = isTrash();
     t.here = true;
@@ -2154,7 +2713,12 @@ void Files::drop(float x, float y, uint32_t action, const std::string&, const st
         for (auto& p : paths)
             if (!files::inTrash(p)) go.push_back(p);
         if (go.empty()) return;
-        if (std::string e = files::trash(go); !e.empty()) alert(tr("The items couldn't be moved to the Trash."), e);
+        std::vector<std::pair<std::string, std::string>> where;
+        std::string e = files::trash(go, &where);
+        files::undo::Step st{"trash", {}, {}};
+        for (auto& [p, at] : where) st.items.push_back({"", p, at});
+        files::undo::push(st);
+        if (!e.empty()) alert(tr("The items couldn't be moved to the Trash."), e);
         dirty_ = true;
         return;
     }
@@ -2168,7 +2732,7 @@ void Files::drop(float x, float y, uint32_t action, const std::string&, const st
                        : trf("“%1” can't be copied into itself.", files::baseName(p)), "");
             return;
         }
-    transfers_.push_back(files::transfer(paths, t.dest, move));
+    startTransfer(paths, t.dest, move, move ? "move" : "copy");
     redraw();
 }
 
@@ -2437,10 +3001,20 @@ void Files::build(ui::Node& root, bool focused) {
             } else {
                 std::string name = ts().ellipsize(Regular, 12, fe.name, 92);
                 float tw = ts().measure(Regular, 12, name);
-                ui::Node& lbl = L.label(name, Regular, 12, sel ? Color::white() : !enabled(fe) ? fg(0.3f) : hid ? fg(0.42f) : kInk, 1)
+                ui::Node& lbl = L.label(name, Regular, 12, sel ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) ? fg(0.42f) : kInk, 1)
                                     .w(tw + 10).h(18).margin(YGEdgeTop, 5);
                 lbl.onPaint([&R, sel](const Rect& f) { if (sel) R.rect(f, 5, kAccent); });
                 cell.add(lbl);
+            }
+            if (fe.avail >= 0 && fe.size > 0) {   // This Computer: how full the disk is
+                float used = 1.f - (float)((double)fe.avail / (double)fe.size);
+                ui::Node& bar = L.box().size(64, 4).margin(YGEdgeTop, 3);
+                bar.onPaint([&R, used](const Rect& f) {
+                    R.rect(f, 2, fg(0.12f));
+                    Color c = used > 0.9f ? Color::rgb(255, 69, 58) : kAccent;
+                    R.rect({f.x, f.y, std::max(f.h, f.w * std::clamp(used, 0.f, 1.f)), f.h}, 2, c);
+                });
+                cell.add(bar);
             }
             inner->add(cell);
         }
@@ -2466,10 +3040,11 @@ void Files::build(ui::Node& root, bool focused) {
             row.add(ic);
             Color c2 = sel && on ? Color::white(0.85f) : kInk2;
             if ((int)i == renaming_) row.add(nameField((int)i, 13, 0, 0).grow().shrink(1));
-            else row.add(L.label(fe.name, Regular, 13, sel && on ? Color::white() : !enabled(fe) ? fg(0.3f) : hid ? fg(0.42f) : kInk).grow().shrink(1));
+            else row.add(L.label(fe.name, Regular, 13, sel && on ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) ? fg(0.42f) : kInk).grow().shrink(1));
             std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
             std::string date = fe.app >= 0 ? "--" : dateOf(fe.mtime);
-            std::string size = fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "--" : humanBytes(fe.size);
+            std::string size = fe.size && fe.type.rfind("x-sphere/", 0) == 0 && fe.type != "x-sphere/share" ? humanBytes(fe.size)
+                               : fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "--" : humanBytes(fe.size);
             row.add(L.label(ts().ellipsize(Regular, 12, date, colDate), Regular, 12, c2).w(colDate));
             row.add(L.label(ts().ellipsize(Regular, 12, size, colSize), Regular, 12, c2, 2).w(colSize));
             row.add(L.label(ts().ellipsize(Regular, 12, kind, colKind), Regular, 12, c2).w(colKind).margin(YGEdgeLeft, 14));
@@ -2519,14 +3094,23 @@ void Files::build(ui::Node& root, bool focused) {
         empty.add(L.label(msg, Medium, 13, fg(0.35f)));
         area.add(empty);
     }
-    area.onPaintAfter([this, scrollee](const Rect& f) {
+    area.onPaintAfter([this, scrollee, &R](const Rect& f) {
         areaW_ = f.w;
+        areaRect_ = f;
         if (view_ == ViewGallery) maxScroll_ = std::max(0.f, 28 + entries_.size() * 80.f - 8 - f.w);   // the strip, sideways
         else if (view_ == ViewColumns) maxScroll_ = std::max(0.f, scrollee->frame.h - (f.h - topPad_));
         else maxScroll_ = std::max(0.f, scrollee->frame.h - f.h);
         scroll_ = std::clamp(scroll_, 0.f, maxScroll_);
         areaH_ = f.h - topPad_;   // what is not under the toolbar
         cols_ = std::max(1, (int)((f.w - 28 + 4) / 102));
+        if (revealPending_ && areaH_ > 0) {
+            revealPending_ = false;
+            if (lead_ >= 0) {
+                ensureVisible(lead_);
+                scroll_ = std::clamp(scroll_, 0.f, maxScroll_);
+                redraw();
+            }
+        }
         if (dropHere_)   // a drag from elsewhere would land in this folder
             r().rectBorder({f.x + 4, f.y + topPad_ + 2, f.w - 8, f.h - topPad_ - 6}, 10, Color::black(0), 3.f,
                            Color{kAccent.r, kAccent.g, kAccent.b, 0.8f});
@@ -2582,7 +3166,9 @@ void Files::build(ui::Node& root, bool focused) {
     ui::Node& status = L.box().row().h(26).center();
     status.onPaint([&R](const Rect& f) { R.rect({f.x, f.y, f.w, 1}, 0, kLine); });
     std::string st;
-    if (!transfers_.empty()) {
+    bool rows = std::any_of(transfers_.begin(), transfers_.end(),
+                            [&](const std::shared_ptr<files::Transfer>& t) { return now() - shownT_[t.get()].since > 0.4f; });
+    if (!transfers_.empty() && !rows) {
         int n = 0;
         bool move = true;
         for (auto& t : transfers_) {
@@ -2596,13 +3182,17 @@ void Files::build(ui::Node& root, bool focused) {
         if (sel_.empty()) st = hasFree_ ? trnf(N_("%1 item, %2 available"), N_("%1 items, %2 available"), n, avail)
                                         : trn("%1 item", "%1 items", n);
         else st = hasFree_ ? trf("%1 of %2 selected, %3 available", sel_.size(), n, avail) : trf("%1 of %2 selected", sel_.size(), n);
+        if (isComputer() && sel_.size() == 1 && entries_[*sel_.begin()].avail >= 0) {
+            const FileEntry& e = entries_[*sel_.begin()];
+            st = trf("“%1”: %2 available of %3", e.name, humanBytes(e.avail), humanBytes(e.size));
+        }
     }
     if (deepSearch() && transfers_.empty() && sel_.size() == 1) {   // where the result is
         const FileEntry& e = entries_[*sel_.begin()];
         st = tilde(files::parentOf(e.path));
     }
     if (!connecting_.empty()) st = trf("Connecting to “%1”…", net::hostOf(connecting_));
-    if (!connecting_.empty() || !transfers_.empty()) {   // busy: a small spinner before the words
+    if (!connecting_.empty() || (!transfers_.empty() && !rows)) {   // busy: a small spinner before the words
         ui::Node& sp = L.box().size(12, 12).margin(YGEdgeRight, 6);
         sp.onPaint([this](const Rect& f) { spinner(f, fg(0.6f)); });
         status.row().align(YGAlignCenter).justify(YGJustifyCenter);
@@ -2610,9 +3200,27 @@ void Files::build(ui::Node& root, bool focused) {
     }
     status.add(L.label(st, Regular, 11.5f, kInk2));
     if (gChooser.on) buildPanelBar(content);
-    else content.add(status);
+    else {
+        buildTransfers(content);
+        content.add(status);
+    }
     root.add(content);
 
+    if (band_.on) {   // the selection box, over the items (and clipped to where they are)
+        ui::Node& box = L.box().absolute(0, 0).size(W.w, W.h);
+        box.onPaint([this, &R](const Rect&) {
+            const Rect& f = areaRect_;
+            float top = f.y + topPad_;
+            float y0 = std::max(std::min(band_.y0, band_.y1) - scroll_, top - 2), y1 = std::max(band_.y0, band_.y1) - scroll_;
+            Rect b{std::min(band_.x0, band_.x1), y0, std::abs(band_.x1 - band_.x0), std::max(0.f, y1 - y0)};
+            R.pushClip({f.x, top, f.w, f.bottom() - top});
+            // grey, so it shows over selected (blue) items too
+            R.rect(b, 3, fg(0.1f));
+            R.rectBorder(b, 3, Color::black(0), 1.f, fg(0.38f));
+            R.popClip();
+        });
+        root.add(box);
+    }
     if ((connectShown_ = presence("connect", connect_.open)).visible) buildConnect(root);
     if ((loginShown_ = presence("login", login_.open)).visible) buildLogin(root);
     if (menu_.open) buildMenu(root);   // menus: no animation
@@ -2723,7 +3331,8 @@ ui::Node& Files::buildColumns(bool focused, const NameField& nameField, ui::Node
         for (auto& l : wrapText(Semibold, 13, fe.name, std::max(120.f, side + 40)))
             col.add(L.label(l, Semibold, 13, kInk, 1).h(17));
         std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
-        std::string size = fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
+        std::string size = fe.avail >= 0 ? " — " + trf("%1 available of %2", humanBytes(fe.avail), humanBytes(fe.size))
+                           : fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
         col.add(L.label(kind + size, Regular, 12, kInk2, 1).h(16).margin(YGEdgeTop, 2));
         if (fe.mtime) col.add(L.label(trf("Modified %1", dateOf(fe.mtime)), Regular, 12, kInk2, 1).h(16));
         inner.add(col);
@@ -2751,7 +3360,8 @@ ui::Node& Files::buildGallery(bool focused, ui::Node*& scrollee) {
         stage.add(pic);
         stage.add(L.label(fe.name, Semibold, 15, kInk, 1).h(20).alignSelf(YGAlignStretch));
         std::string kind = fe.app >= 0 ? tr("Application") : files::kindName(fe.type);
-        std::string size = fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
+        std::string size = fe.avail >= 0 ? " — " + trf("%1 available of %2", humanBytes(fe.avail), humanBytes(fe.size))
+                           : fe.dir || fe.app >= 0 || fe.type.rfind("x-sphere/", 0) == 0 ? "" : " — " + humanBytes(fe.size);
         std::string date = fe.mtime ? " — " + dateOf(fe.mtime) : "";
         stage.add(L.label(kind + size + date, Regular, 12, kInk2, 1).h(16).alignSelf(YGAlignStretch));
     }
@@ -2806,7 +3416,8 @@ void Files::buildMenu(ui::Node& root) {
     for (auto& c : menu_.items)   // all of them: the menu keeps its width as ⌥ comes and goes
         if (!c.sep) w = std::max(w, ts().measure(c.header ? Semibold : Regular, c.header ? 11 : 13, c.label));
     for (size_t i : shown) h += menu_.items[i].sep ? sepH : itemH;
-    w = std::max(w + 52, 180.f);
+    bool icons = std::any_of(menu_.items.begin(), menu_.items.end(), [](const CItem& c) { return !c.sym.empty() || c.app >= 0; });
+    w = std::max(w + 52 + (icons ? 24 : 0), 180.f);
     float x = std::clamp(menu_.x - W.x, 8.f, W.w - w - 8);
     float y = menu_.y - W.y;
     if (y + h > W.h - 8) y = std::max(8.f, y - h);   // opens upwards near the bottom
@@ -2832,6 +3443,24 @@ void Files::buildMenu(ui::Node& root) {
         });
         it.add(L.box().w(24));
         Color col = c.header ? fg(0.45f) : c.disabled ? fg(0.3f) : hot ? Color::white() : kInk;
+        if (icons && !c.header) {   // the icon column (a header starts in it: what follows is under it)
+            ui::Node& ic = L.box().size(16, 16).margin(YGEdgeRight, 8);
+            if (c.app >= 0) {
+                FileEntry fe;
+                fe.app = c.app;
+                ic.onPaint([this, fe, &R, dis = c.disabled](const Rect& f) {
+                    float op = R.opacity();
+                    if (dis) R.setOpacity(op * 0.4f);
+                    drawIcon(fe, f.inset(-1), false);
+                    R.setOpacity(op);
+                });
+            } else if (!c.sym.empty()) {
+                std::string s = c.sym;
+                Color ink = c.disabled ? fg(0.3f) : hot ? Color::white() : fg(0.7f);
+                ic.onPaint([this, s, ink](const Rect& f) { symbol(f.inset(1), s, ink, 0); });
+            }
+            it.add(ic);
+        }
         it.add(L.label(c.label, c.header ? Semibold : Regular, c.header ? 11 : 13, col));
         menu.add(it);
     }
@@ -3134,16 +3763,36 @@ void Files::buildAlert(ui::Node& root) {
     const Rect W = window();
     ui::Node& dim = L.box().absolute(0, 0).size(W.w, W.h).center().hit("dismiss-alert").fade(alertShown_.alpha).inert(!alertShown_.open);
     dim.onPaint([&R](const Rect& f) { R.rect(f, kWinR, Color::black(0.25f)); });
-    ui::Node& card = L.box().column().w(340).pad(20, 18).gap(6);
+    // wide enough for its buttons (a copy's question has four)
+    float bw = 0;
+    for (auto& b : alert_.buttons) bw += ts().measure(Medium, 13, tr(b.first)) + 32 + 8;
+    float cw = std::max(340.f, bw + 40);
+    ui::Node& card = L.box().column().w(cw).pad(20, 18).gap(6);
     card.zoom(alertShown_.zoom);
     card.onPaint([&R](const Rect& f) {
         popoverGlass(R, f, 22);
     });
     // wrap the text by hand: labels are one line
     auto wrap = [&](const std::string& t, Font f, float size, float maxW) { return wrapText(f, size, t, maxW); };
-    for (auto& l : wrap(alert_.title, Bold, 13.5f, 300)) card.add(L.label(l, Bold, 13.5f, kInk).h(18));
+    for (auto& l : wrap(alert_.title, Bold, 13.5f, cw - 40)) card.add(L.label(l, Bold, 13.5f, kInk).h(18));
     card.add(L.box().h(2));
-    for (auto& l : wrap(alert_.msg, Regular, 12, 300)) card.add(L.label(l, Regular, 12, fg(0.75f)).h(16));
+    for (auto& l : wrap(alert_.msg, Regular, 12, cw - 40)) card.add(L.label(l, Regular, 12, fg(0.75f)).h(16));
+    if (!alert_.check.empty()) {
+        bool on = clashAll_, hot = hover() == "alert:check";
+        ui::Node& row = L.box().row().h(22).gap(7).align(YGAlignCenter).margin(YGEdgeTop, 10).hit("alert:check");
+        ui::Node& box = L.box().size(15, 15);
+        box.onPaint([this, &R, on, hot](const Rect& f) {
+            if (on) {
+                R.rect(f, 4, kAccent);
+                symbol(f.inset(3), "checkmark", Color::white(), -1);
+            } else {
+                R.rectBorder(f, 4, fg(hot ? 0.1f : 0.04f), 1.f, fg(0.35f));
+            }
+        });
+        row.add(box);
+        row.add(L.label(alert_.check, Regular, 12, kInk));
+        card.add(row);
+    }
     ui::Node& btns = L.box().row().gap(8).justify(YGJustifyFlexEnd).margin(YGEdgeTop, 12);
     for (size_t i = 0; i < alert_.buttons.size(); i++) {
         std::string hid = "alert:" + std::to_string(i);
@@ -3203,8 +3852,36 @@ int main(int argc, char** argv) {
         argc = (int)rest.size();
     }
     signal(SIGPIPE, SIG_IGN);   // the Quick Look window may close while we write to it
-    Files app;
+    // Files' windows over time (files/state.h): opened from the Dock with no Files window open, the windows
+    // open when Files last quit come back (this one is the first, the others their own processes)
+    files::state::Window was, last;
+    bool restore = false, haveLast = false;
+    if (!gChooser.on) {
+        if (argc > 2 && !strcmp(argv[1], "--restore")) {
+            restore = files::state::take(argv[2], was);
+            rest = {argv[0]};
+            for (int i = 3; i < argc; i++) rest.push_back(argv[i]);
+            argv = rest.data();
+            argc = (int)rest.size();
+        } else if (!files::state::othersRunning()) {
+            if (argc == 1) {
+                auto ids = files::state::restorable();
+                if (!ids.empty()) restore = files::state::take(ids[0], was);
+                for (size_t k = 1; k < ids.size(); k++) launch("files", {"--restore", ids[k]});
+            } else {
+                files::state::discard();   // opened for a folder: no windows come back
+            }
+        }
+        if (!restore) haveLast = files::state::readLast(last);
+    }
+    int w = restore ? was.w : haveLast ? last.w : 940, h = restore ? was.h : haveLast ? last.h : 560;
+    Files app(w, h);
+    if (restore) app.restoreFrom(was);
+    else if (haveLast) app.startLike(last);
+    // asked to go (another window's Quit, logging out): as a quit, so this window reopens next time
+    signal(SIGTERM, [](int) { gTerm = 1; });
     int rc = app.run(argc, argv);
+    app.finish();
     if (gChooser.on && !gChooser.answered) {   // closed with the red button: cancelled
         printf("cancel\n");
         fflush(stdout);

@@ -414,3 +414,69 @@ msgstr "%1 ไบต์/วินาที"
 msgid "%1 bytes/s"
 msgstr "%1 ไบต์/วินาที"
 
+#: src/apps/activity/main.cpp:51
+msgid "GPU Memory"
+msgstr "หน่วยความจำ GPU"
+
+#: src/apps/activity/main.cpp:51
+msgid "GPU Time"
+msgstr "เวลา GPU"
+
+#: src/apps/activity/main.cpp:849
+msgid "No graphics card found"
+msgstr "ไม่พบการ์ดจอ"
+
+#: src/apps/activity/main.cpp:855
+msgid "Your apps:"
+msgstr "แอปของคุณ:"
+
+#: src/apps/activity/main.cpp:855
+msgid "Utilization:"
+msgstr "การใช้งาน:"
+
+#: src/apps/activity/main.cpp:856
+msgid "Clock:"
+msgstr "ความถี่:"
+
+#: src/apps/activity/main.cpp:856
+msgid "Max clock:"
+msgstr "ความถี่สูงสุด:"
+
+#: src/apps/activity/main.cpp:857
+msgid "Temperature:"
+msgstr "อุณหภูมิ:"
+
+#: src/apps/activity/main.cpp:858
+msgid "GPU LOAD"
+msgstr "โหลด GPU"
+
+#: src/apps/activity/main.cpp:859
+msgid "Shared"
+msgstr "ใช้ร่วมกับระบบ"
+
+#: src/apps/activity/main.cpp:860
+msgid "Used by your apps:"
+msgstr "แอปของคุณใช้:"
+
+#: src/apps/activity/main.cpp:860
+msgid "Memory used:"
+msgstr "ใช้ไป:"
+
+#: src/apps/activity/main.cpp:861
+msgid "GPU memory:"
+msgstr "หน่วยความจำ GPU:"
+
+#: src/apps/activity/main.cpp:862
+msgid "Driver:"
+msgstr "ไดรเวอร์:"
+
+#: src/apps/activity/main.cpp:1159
+msgid "GPU Memory:"
+msgstr "หน่วยความจำ GPU:"
+
+#: src/apps/activity/procs.cpp:461
+#: src/apps/activity/procs.cpp:467
+#: src/apps/activity/procs.cpp:467
+msgid "GPU"
+msgstr "GPU"
+

@@ -186,10 +186,11 @@ void sidebarPanel(gfx::Renderer& r, const Rect& f, bool focused, bool seeThrough
     r.rectBorder(f.inset(-1), kSideR + 1, Color::black(0), 1, Color::black(gDark ? 0.40f : 0.10f));
 }
 
-void windowShadow(gfx::Renderer& r, const Rect& f, bool focused) {
+void windowShadow(gfx::Renderer& r, const Rect& f, bool focused, bool around) {
     float k = gDark ? 1 : 0.6f;   // lighter on a light window
-    r.shadow(f.offset(0, 22), kWinR, 50, Color::black((focused ? 0.55f : 0.35f) * k));
-    r.shadow(f.offset(0, 2), kWinR, 5, Color::black(0.35f * k));
+    Rect cut = around ? f : Rect{};
+    r.shadow(f.offset(0, 22), kWinR, 50, Color::black((focused ? 0.55f : 0.35f) * k), cut, kWinR);
+    r.shadow(f.offset(0, 2), kWinR, 5, Color::black(0.35f * k), cut, kWinR);
 }
 
 void windowFrame(gfx::Renderer& r, const Rect& f, bool focused) {

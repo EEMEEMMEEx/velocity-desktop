@@ -5,7 +5,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <dirent.h>
+#include <linux/netlink.h>
 #include <pwd.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -130,6 +134,27 @@ int batteryPercent() {
     return -1;
 }
 
+int externalPower() {
+    float fp;
+    std::string fs;
+    if (fakeBattery(fp, fs)) return -1;
+    int seen = -1;
+    if (DIR* d = opendir("/sys/class/power_supply")) {
+        while (dirent* e = readdir(d)) {
+            if (e->d_name[0] == '.') continue;
+            std::string dir = std::string("/sys/class/power_supply/") + e->d_name;
+            std::string type;
+            std::ifstream(dir + "/type") >> type;
+            if (type != "Mains" && type.rfind("USB", 0) != 0) continue;   // (not the batteries: a mouse's either)
+            int on = 0;
+            if (!(std::ifstream(dir + "/online") >> on)) continue;
+            seen = std::max(seen, on ? 1 : 0);
+        }
+        closedir(d);
+    }
+    return seen;
+}
+
 bool batteryCharging() {
     float fp;
     std::string fs;
@@ -137,9 +162,50 @@ bool batteryCharging() {
     for (const char* b : {"BAT0", "BAT1", "BATT", "battery"}) {
         std::ifstream f(std::string("/sys/class/power_supply/") + b + "/status");
         std::string v;
-        if (f >> v) return v == "Charging" || v == "Full";
+        if (f >> v) {
+            if (v == "Charging" || v == "Full") return true;
+            // the battery's own state can lag the charger by seconds (and says "Not charging" when it
+            // is kept below full): the charger being there is what counts
+            return externalPower() == 1;
+        }
     }
     return false;
+}
+
+bool powerEvent() {
+    if (const char* f = getenv("VELOCITY_FAKE_BATTERY"); f && *f) {   // tests: the file changed
+        static long long last = -1;
+        struct stat st{};
+        long long m = stat(f, &st) == 0 ? (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec : 0;
+        bool changed = last >= 0 && m != last;
+        last = m;
+        return changed;
+    }
+    static int fd = -2;
+    if (fd == -2) {   // the kernel's uevents (any user may listen to them)
+        fd = socket(AF_NETLINK, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, NETLINK_KOBJECT_UEVENT);
+        if (fd >= 0) {
+            sockaddr_nl a{};
+            a.nl_family = AF_NETLINK;
+            a.nl_groups = 1;
+            if (bind(fd, (sockaddr*)&a, sizeof a) != 0) {
+                close(fd);
+                fd = -1;
+            }
+        }
+    }
+    if (fd < 0) return false;
+    bool power = false;
+    char buf[8192];
+    for (;;) {
+        ssize_t n = recv(fd, buf, sizeof buf - 1, MSG_DONTWAIT);
+        if (n <= 0) break;
+        buf[n] = 0;
+        // "change@/devices/.../power_supply/ADP1\0ACTION=change\0...SUBSYSTEM=power_supply\0..."
+        for (ssize_t i = 0; i < n; i += (ssize_t)strlen(buf + i) + 1)
+            if (!strcmp(buf + i, "SUBSYSTEM=power_supply")) power = true;
+    }
+    return power;
 }
 
 static std::string shellQuote(const std::string& s) {

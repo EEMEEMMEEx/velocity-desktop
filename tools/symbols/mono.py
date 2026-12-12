@@ -77,6 +77,12 @@ MAP = {
     "list.clipboard": ("clipboard", O), "photo": ("image", O), "square.stack.3d.up": ("layers", O),
     "square.and.arrow.up.fill": ("share", F), "arrow.down.circle": ("arrow-circle-down", O),
     "arrow.down.circle.fill": ("arrow-circle-down", F), "chart.pie": ("chart-pie", O),
+    # Files' context menu
+    "doc.on.doc": ("copy", O), "scissors": ("scissors", O), "doc.on.clipboard": ("paste", O),
+    "eye": ("eye", O), "eye.slash": ("eye-off", O), "pencil": ("pencil", O), "link": ("link", O),
+    "arrow.up.forward.app": ("external-link", O), "plus.square.on.square": ("files", O),
+    "trash.restore": ("trash-restore", O), "xmark.circle": ("x-circle", O), "arrow.move": ("arrows-move", O),
+    "rectangle.grid.1x2": ("images", O), "folder.open": ("folder-open", O),
     # editing
     "eraser": ("eraser", O), "square.and.pencil": ("pen-line", O), "magnifyingglass": ("search", O),
     "plus.magnifyingglass": ("zoom-in", O), "minus.magnifyingglass": ("zoom-out", O),

@@ -94,7 +94,12 @@ public:
     // corner to corner (top-left to bottom-right).
     void rimGradient(const Rect& r, float radius, float width, Color c,
                      const float stops[4], float p1, float p2, bool diagonal);
-    void shadow(const Rect& r, float radius, float blur, Color c);
+    // cut (w > 0): nothing inside that rounded rect (cutRadius), only around it
+    void shadow(const Rect& r, float radius, float blur, Color c, const Rect& cut = {}, float cutRadius = 0);
+    // Clears what was drawn in the corners of the rounded rect outside its curve (a window's corners:
+    // a square toolbar or panel must not stick out of them); then `after` runs clipped to each corner
+    // (to draw the window's shadow there again).
+    void clipCorners(const Rect& r, float radius, const std::function<void()>& after = {});
     void glass(const Rect& r, float radius, const GlassStyle& g);
     // Liquid glass: the smooth union of up to 6 rounded rects, which pull
     // together and merge like drops of water within `k` px of each other
@@ -123,6 +128,10 @@ public:
     // Call takeDecoded() every tick and redraw when it returns true.
     Texture loadImageAsync(const std::string& path, int fitW, int fitH, bool contain = false);
     bool takeDecoded();
+    // A texture whose pixels change every frame (a movie playing): RGBA rows, top first. Same size:
+    // updated in place; another size: made again. dropStream frees it.
+    void streamPixels(Texture& t, int w, int h, const unsigned char* rgba);
+    void dropStream(Texture& t);
     bool decoding() const;   // images still queued
     // Draws only the alpha of `tex` filled with `c` (monochrome symbols/SVGs).
     void mask(const Rect& r, GLuint tex, Color c);

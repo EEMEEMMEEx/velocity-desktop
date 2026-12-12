@@ -103,6 +103,11 @@ protected:
     virtual std::vector<Menu> menus() { return {}; }
     virtual void action(int id) {}
     virtual void settingsChanged() {}
+    // the window is about to go: CloseWindow (its close button, ⌘W, closed from the shell), QuitApp (Quit in
+    // its menu, ⌘Q) or QuitTold (the shell quits it: the Dock's Quit, logging out). Not called when the
+    // process is killed or the compositor goes away.
+    enum Closing { CloseWindow, QuitApp, QuitTold };
+    virtual void closing(Closing why) {}
     // the user-interface language changed (sphere/i18n.h); settingsChanged() and a redraw follow.
     // Text built with tr() at draw time needs nothing here; text kept from before does.
     virtual void languageChanged() {}

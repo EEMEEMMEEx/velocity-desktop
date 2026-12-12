@@ -348,9 +348,10 @@ void Shell::drawDownloads() {
             }
         }
         if (!drawn) {
-            if (it.dir) {
+            if (it.dir) {   // the folder icon of Velocity's own set (as in Files), else the icon theme's
                 static const std::string folder = apps::findIcon("folder");
-                if (!folder.empty()) appIcon(ib.inset(-2), 8, folder);
+                if (gfx::Texture t = icons_.themeIcon(r, "folder default", ib.w)) r.image(ib.inset(-1), t.id, 0);
+                else if (!folder.empty()) appIcon(ib.inset(-2), 8, folder);
                 else symbol(ib.inset(1), "folder.fill", Color::rgb(100, 178, 255), 105);
             } else if (!it.icon.empty()) {
                 appIcon(ib.inset(-2), 8, it.icon);

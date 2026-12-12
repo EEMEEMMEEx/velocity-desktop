@@ -123,6 +123,7 @@ std::string placeName(const std::string& path) {
     static const std::string home = sysinfo::homeDir();
     if (path == kAppsPlace) return tr("Applications");
     if (path == kNetPlace) return tr("Network");
+    if (path == kComputerPlace) return tr("This Computer");
     if (path.rfind(kNetPlace, 0) == 0) return net::hostOf(path.substr(kNetPlace.size()));   // a server's shares
     if (path.size() > 1 && path != home)   // a share's top folder: its name ("media on nas")
         for (auto& m : net::mountedShares())
@@ -201,6 +202,11 @@ void FilesApp::drawIcon(const FileEntry& e, const Rect& f, bool big, bool thumbs
         symbol(f.inset(f.w * 0.15f), "app", Color::white(0.7f), 115);
         return;
     }
+    if (!e.icon.empty()) {   // This Computer: disks, the Network
+        if (gfx::Texture t = themeIcon(e.icon)) R.image(big ? f : f.inset(-1.5f), t.id, 0);
+        else symbol(f.inset(big ? f.w * 0.1f : 0.5f), e.icon == "network" ? "network" : "internaldrive", fg(0.7f), 116);
+        return;
+    }
     if (e.dir) {
         static const std::string home = sysinfo::homeDir();
         std::string file = "folder default";
@@ -208,19 +214,26 @@ void FilesApp::drawIcon(const FileEntry& e, const Rect& f, bool big, bool thumbs
         else if (files::parentOf(e.path) == home) {
             static const std::pair<const char*, const char*> special[] = {
                 {"Desktop", "folder desktop"}, {"Documents", "folder docs"}, {"Downloads", "folder downloads"},
-                {"Music", "folder music"}, {"Pictures", "folder pictures"}, {"Videos", "folder videos"}, {"Games", "folder games"}};
+                {"Music", "folder music"}, {"Pictures", "folder pictures"}, {"Videos", "folder videos"}, {"Games", "folder games"},
+                {"Public", "folder public"}};
             for (auto& [n, fl] : special)
                 if (e.name == n) file = fl;
         }
+        if (file == "folder default" && !e.path.empty() && access(e.path.c_str(), R_OK | X_OK) != 0) file = "folder locked";
         if (gfx::Texture t = themeIcon(file)) R.image(big ? f : f.inset(-1.5f), t.id, 0);
         else symbol(f.inset(big ? f.w * 0.1f : 0), "folder.fill", Color::rgb(100, 178, 255), 105);
         return;
     }
     if (e.type == "x-sphere/server") {   // a computer on the network
-        symbol(f.inset(big ? f.w * 0.1f : 0.5f), "display", fg(0.7f), 112);
+        if (gfx::Texture t = themeIcon("computer")) R.image(big ? f : f.inset(-1.5f), t.id, 0);
+        else symbol(f.inset(big ? f.w * 0.1f : 0.5f), "display", fg(0.7f), 112);
         return;
     }
-    if (e.type == "x-sphere/share") {   // a server's shared folder: a folder with the network on it
+    if (e.type == "x-sphere/share") {   // a server's shared folder: the shared folder (a globe on it)
+        if (gfx::Texture t = themeIcon("folder public")) {
+            R.image(big ? f : f.inset(-1.5f), t.id, 0);
+            return;
+        }
         if (gfx::Texture t = themeIcon("folder default")) R.image(big ? f : f.inset(-1.5f), t.id, 0);
         else symbol(f.inset(big ? f.w * 0.1f : 0), "folder.fill", Color::rgb(100, 178, 255), 105);
         Rect b{f.cx() - f.w * 0.17f, f.y + f.h * 0.46f, f.w * 0.34f, f.w * 0.34f};

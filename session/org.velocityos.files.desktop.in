@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[th]=ตัวจัดการไฟล์
+Comment=Browse folders
+Exec=@PREFIX@/bin/velocity-files %U
+Icon=@PREFIX@/share/velocityos/appicons/Files.png
+MimeType=inode/directory;
+NoDisplay=true
+StartupNotify=true

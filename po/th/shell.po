@@ -534,3 +534,67 @@ msgstr "ถ้าอนุญาต พอร์ตนี้จะเปิด�
 msgid "Couldn't open the port for “%1”: %2"
 msgstr "เปิดพอร์ตให้ “%1” ไม่ได้: %2"
 
+#: src/shell/shell.cpp:1875
+msgid "Close All Minimized Windows"
+msgstr "ปิดหน้าต่างที่ย่อไว้ทั้งหมด"
+
+#: src/shell/shell.cpp:1903
+msgid "Open in Terminal"
+msgstr "เปิดในเทอร์มินัล"
+
+#: src/shell/shell.cpp:1908
+msgid "Empty Trash Now"
+msgstr "ล้างถังขยะทันที"
+
+#: src/shell/clipboard.cpp:33
+msgid "Just now"
+msgstr "เมื่อสักครู่"
+
+#: src/shell/clipboard.cpp:34
+msgid "%1 min ago"
+msgstr "%1 นาทีที่แล้ว"
+
+#: src/shell/clipboard.cpp:35
+msgid "%1 hr ago"
+msgstr "%1 ชม. ที่แล้ว"
+
+#: src/shell/clipboard.cpp:216
+msgid "Clear All"
+msgstr "ล้างทั้งหมด"
+
+#: src/shell/clipboard.cpp:233
+msgid "Nothing copied yet"
+msgstr "ยังไม่มีอะไรที่คัดลอกไว้"
+
+#: src/shell/clipboard.cpp:233
+msgid "No clipboard history here"
+msgstr "ไม่มีประวัติคลิปบอร์ด"
+
+#: src/shell/clipboard.cpp:234
+msgid "What you copy shows up here."
+msgstr "สิ่งที่คุณคัดลอกจะแสดงที่นี่"
+
+#: src/shell/clipboard.cpp:235
+msgid "The compositor doesn't let the shell watch the clipboard."
+msgstr "คอมโพสิเตอร์นี้ไม่อนุญาตให้เชลล์ติดตามคลิปบอร์ด"
+
+#: src/shell/clipboard.cpp:295
+msgid "Super+V opens this list"
+msgstr "กด Super+V เพื่อเปิดรายการนี้"
+
+#: src/shell/clipboard.cpp:295
+msgid "Return copies · Delete removes · Esc closes"
+msgstr "Return คัดลอก · Delete ลบ · Esc ปิด"
+
+#: src/shell/spotlight.cpp:285
+msgid "On the clipboard"
+msgstr "อยู่ในคลิปบอร์ด"
+
+#: src/shell/spotlight.cpp:285
+msgid "Clipboard history · Return to copy"
+msgstr "ประวัติคลิปบอร์ด · กด Return เพื่อคัดลอก"
+
+#: src/shell/shell.cpp:2836
+msgid "Saved and copied to the clipboard"
+msgstr "บันทึกและคัดลอกไปที่คลิปบอร์ดแล้ว"
+

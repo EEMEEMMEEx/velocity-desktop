@@ -10,7 +10,10 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <thread>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace fs = std::filesystem;
@@ -104,8 +107,35 @@ std::string renameTo(const std::string& path, const std::string& newName, std::s
 }
 
 std::string trashFiles() { return std::string(g_get_user_data_dir()) + "/Trash/files"; }
+// a trashed item's note: <trash>/files/x -> <trash>/info/x.trashinfo (the home Trash, or a disk's .Trash-UID)
 static std::string trashInfo(const std::string& trashed) {
-    return std::string(g_get_user_data_dir()) + "/Trash/info/" + baseName(trashed) + ".trashinfo";
+    return parentOf(parentOf(trashed)) + "/info/" + baseName(trashed) + ".trashinfo";
+}
+
+// the Trash folders an item on this disk may go to: the home one, or the disk's own (.Trash-UID, .Trash/UID)
+static std::vector<std::string> trashesFor(const std::string& path) {
+    std::vector<std::string> out = {std::string(g_get_user_data_dir()) + "/Trash"};
+    struct stat st, home;
+    if (lstat(path.c_str(), &st) != 0 || stat(g_get_user_data_dir(), &home) != 0 || st.st_dev == home.st_dev) return out;
+    std::string top = path;   // the disk's top folder: up while still on the same disk
+    for (std::string up = parentOf(top); up != top; up = parentOf(top)) {
+        struct stat su;
+        if (stat(up.c_str(), &su) != 0 || su.st_dev != st.st_dev) break;
+        top = up;
+        if (top == "/") break;
+    }
+    std::string uid = std::to_string(getuid());
+    out.push_back(join(top, ".Trash-" + uid));
+    out.push_back(join(top, ".Trash/" + uid));
+    return out;
+}
+
+static std::set<std::string> infoNames(const std::string& trash) {
+    std::set<std::string> s;
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(trash + "/info", ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        s.insert(it->path().filename().string());
+    return s;
 }
 
 bool inTrash(const std::string& path) {
@@ -113,13 +143,29 @@ bool inTrash(const std::string& path) {
     return path == t || path.rfind(t + "/", 0) == 0;
 }
 
-std::string trash(const std::vector<std::string>& paths) {
+std::string trash(const std::vector<std::string>& paths, std::vector<std::pair<std::string, std::string>>* where) {
     for (auto& p : paths) {
+        // where it lands: the note GLib writes for it (a new one in that Trash's info/, naming this path)
+        std::vector<std::string> trashes = where ? trashesFor(p) : std::vector<std::string>{};
+        std::vector<std::set<std::string>> before;
+        for (auto& t : trashes) before.push_back(infoNames(t));
         GFile* f = g_file_new_for_path(p.c_str());
         GError* e = nullptr;
         bool ok = g_file_trash(f, nullptr, &e);
         g_object_unref(f);
         if (!ok) return trf("“%1” can't be moved to the Trash: %2", baseName(p), takeError(e, tr("unknown error")));
+        if (!where) continue;
+        std::string at;
+        for (size_t k = 0; k < trashes.size() && at.empty(); k++)
+            for (auto& n : infoNames(trashes[k]))
+                if (!before[k].count(n) && n.size() > 10 && n.compare(n.size() - 10, 10, ".trashinfo") == 0) {
+                    std::string item = trashes[k] + "/files/" + n.substr(0, n.size() - 10);
+                    if (trashOrigin(item) == p) {
+                        at = item;
+                        break;
+                    }
+                }
+        where->push_back({p, at});
     }
     return "";
 }
@@ -132,7 +178,13 @@ std::string trashOrigin(const std::string& trashed) {
             gchar* u = g_uri_unescape_string(line.c_str() + 5, nullptr);
             std::string r = u ? u : "";
             g_free(u);
-            if (!r.empty() && r[0] != '/') r = std::string(g_get_user_data_dir()) + "/" + r;   // relative to the trash's drive
+            // a disk's own Trash names it from the disk's top folder (<top>/.Trash-UID/files/x, <top>/.Trash/UID/files/x)
+            if (!r.empty() && r[0] != '/') {
+                std::string trash = parentOf(parentOf(trashed));
+                std::string top = parentOf(trash);
+                if (baseName(top) == ".Trash") top = parentOf(top);
+                r = join(top, r);
+            }
             return r;
         }
     return "";
@@ -151,6 +203,21 @@ std::string putBack(const std::string& trashed) {
         fs::remove_all(trashed, ec);
     }
     unlink(trashInfo(trashed).c_str());
+    return "";
+}
+
+std::string moveTo(const std::string& from, const std::string& to) {
+    if (exists(to)) return trf("An item named “%1” already exists in “%2”.", baseName(to), baseName(parentOf(to)));
+    if (rename(from.c_str(), to.c_str()) == 0) return "";
+    if (errno != EXDEV) return strerror(errno);
+    std::error_code ec;
+    fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
+    if (ec) {
+        std::string why = ec.message();
+        fs::remove_all(to, ec);
+        return why;
+    }
+    fs::remove_all(from, ec);
     return "";
 }
 
@@ -189,6 +256,10 @@ std::string kindName(const std::string& ct) {
     if (ct == "inode/directory") return tr("Folder");
     if (ct == "x-sphere/server") return tr("Server");
     if (ct == "x-sphere/share") return tr("Shared Folder");
+    if (ct == "x-sphere/disk") return tr("Local Disk");
+    if (ct == "x-sphere/removable") return tr("Removable Disk");
+    if (ct == "x-sphere/netdrive") return tr("Network Drive");
+    if (ct == "x-sphere/network") return tr("Network");
     // shared-mime-info's descriptions ("PNG image"), in GLib's language (the process locale)
     static std::map<std::string, std::string> cache;
     if (auto it = cache.find(ct); it != cache.end()) return it->second.empty() ? tr("Document") : it->second;
@@ -285,13 +356,176 @@ std::string iconFile(const std::string& ct) {
 }
 
 // ------------------------------------------------------------------ copy / move
-static void runTransfer(std::shared_ptr<Transfer> t, std::vector<std::string> paths) {
+void Transfer::setPaused(bool p) {
+    paused = p;
+    cv.notify_all();
+}
+
+void Transfer::cancel() {
+    cancelled = true;
+    std::lock_guard<std::mutex> l(m);
+    if (asking) reply = ReplyStop;
+    cv.notify_all();
+}
+
+void Transfer::answer(int r, bool all) {
+    std::lock_guard<std::mutex> l(m);
+    reply = r;
+    asking = false;   // (not asked again before the copy goes on)
+    if (all) replyAll = r;
+    cv.notify_all();
+}
+
+namespace {
+
+// bytes to copy for src (a whole folder: everything in it; links as links)
+long long sizeOf(const std::string& src, const std::atomic<bool>& cancelled) {
+    struct stat st;
+    if (lstat(src.c_str(), &st) != 0) return 0;
+    if (S_ISREG(st.st_mode)) return st.st_size;
+    if (!S_ISDIR(st.st_mode)) return 0;
+    long long n = 0;
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(src, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::recursive_directory_iterator() && !cancelled; it.increment(ec)) {
+        struct stat s2;
+        if (lstat(it->path().c_str(), &s2) == 0 && S_ISREG(s2.st_mode)) n += s2.st_size;
+    }
+    return n;
+}
+
+bool sameDevice(const std::string& a, const std::string& b) {
+    struct stat sa, sb;
+    return lstat(a.c_str(), &sa) == 0 && stat(b.c_str(), &sb) == 0 && sa.st_dev == sb.st_dev;
+}
+
+// waits while paused; false once cancelled
+bool keepGoing(Transfer& t) {
+    if (t.paused && !t.cancelled) {
+        std::unique_lock<std::mutex> l(t.m);
+        t.cv.wait(l, [&] { return !t.paused || t.cancelled; });
+    }
+    return !t.cancelled;
+}
+
+void keepTimes(const std::string& to, const struct stat& st) {
+    struct timespec ts[2] = {st.st_atim, st.st_mtim};
+    utimensat(AT_FDCWD, to.c_str(), ts, AT_SYMLINK_NOFOLLOW);
+}
+
+// One file's bytes, a chunk at a time (pausing and stopping between chunks)
+std::string copyFile(Transfer& t, const std::string& src, const std::string& to, const struct stat& st) {
+    int in = ::open(src.c_str(), O_RDONLY | O_CLOEXEC);
+    if (in < 0) return strerror(errno);
+    int out = ::open(to.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, st.st_mode & 07777 ? st.st_mode & 07777 : 0644);
+    if (out < 0) {
+        int e = errno;
+        ::close(in);
+        return strerror(e);
+    }
+    std::string err;
+    std::vector<char> buf;
+    bool kernel = true;   // copy_file_range (no trip through here; a reflink where the disk can) until it says no
+    // tests: VELOCITY_FAKE_SLOW_COPY=1 copies at about 8 MB/s (to see the progress, Pause, Stop)
+    static const bool slow = getenv("VELOCITY_FAKE_SLOW_COPY") != nullptr;
+    if (slow) {
+        kernel = false;
+        buf.resize(256 << 10);
+    }
+    while (keepGoing(t)) {
+        if (slow) usleep(30000);
+        ssize_t n = -1;
+        if (kernel) {
+            n = copy_file_range(in, nullptr, out, nullptr, 4 << 20, 0);
+            if (n < 0 && (errno == EXDEV || errno == ENOSYS || errno == EINVAL || errno == EOPNOTSUPP || errno == EPERM)) {
+                kernel = false;
+                continue;
+            }
+        } else {
+            if (buf.empty()) buf.resize(1 << 20);
+            n = read(in, buf.data(), buf.size());
+            for (ssize_t w = 0; n > 0 && w < n;) {
+                ssize_t k = write(out, buf.data() + w, (size_t)(n - w));
+                if (k < 0) {
+                    if (errno == EINTR) continue;
+                    n = -1;
+                    break;
+                }
+                w += k;
+            }
+        }
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            err = strerror(errno);
+            break;
+        }
+        if (n == 0) break;
+        t.bytes += n;
+    }
+    fchmod(out, st.st_mode & 07777);
+    ::close(in);
+    if (::close(out) != 0 && err.empty()) err = strerror(errno);
+    if (err.empty()) keepTimes(to, st);
+    return err;
+}
+
+// src to `to` (a folder with all it holds); "" or the error. Stopped: "" and t.cancelled
+std::string copyTree(Transfer& t, const std::string& src, const std::string& to) {
+    struct stat st;
+    if (lstat(src.c_str(), &st) != 0) return strerror(errno);
+    if (S_ISLNK(st.st_mode)) {
+        std::string target(4096, '\0');
+        ssize_t n = readlink(src.c_str(), target.data(), target.size());
+        if (n < 0) return strerror(errno);
+        target.resize((size_t)n);
+        if (symlink(target.c_str(), to.c_str()) != 0) return strerror(errno);
+        return "";
+    }
+    if (S_ISREG(st.st_mode)) return copyFile(t, src, to, st);
+    if (S_ISDIR(st.st_mode)) {
+        if (mkdir(to.c_str(), 0700) != 0) return strerror(errno);
+        std::vector<std::string> names;
+        std::error_code ec;
+        for (auto it = fs::directory_iterator(src, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+            names.push_back(it->path().filename().string());
+        if (ec) return ec.message();
+        std::string err;
+        for (auto& n : names) {
+            if (!keepGoing(t)) return "";
+            std::string e = copyTree(t, join(src, n), join(to, n));
+            if (t.cancelled) return "";
+            if (!e.empty() && err.empty()) err = trf("“%1”: %2", n, e);   // the rest still goes
+        }
+        chmod(to.c_str(), st.st_mode & 07777);
+        keepTimes(to, st);
+        return err;
+    }
+    std::error_code ec;   // a pipe, a device...
+    fs::copy(src, to, fs::copy_options::copy_symlinks, ec);
+    return ec ? ec.message() : "";
+}
+
+// The worker: each item in turn, asking about names already taken
+void runTransfer(std::shared_ptr<Transfer> t, std::vector<std::string> paths) {
     auto fail = [&](const std::string& e) {
         std::lock_guard<std::mutex> l(t->m);
         if (t->error.empty()) t->error = e;
     };
+    // what there is to copy (renames on one disk cost nothing): for the bar and the time left
+    long long total = 0;
     for (auto& src : paths) {
+        if (t->cancelled) break;
+        if (!t->move || !sameDevice(src, t->dest)) total += sizeOf(src, t->cancelled);
+    }
+    t->total = total;
+    t->preparing = false;
+    for (size_t k = 0; k < paths.size() && keepGoing(*t); k++) {
+        const std::string& src = paths[k];
         std::string name = baseName(src), from = parentOf(src), dir = t->dest;
+        {
+            std::lock_guard<std::mutex> l(t->m);
+            t->current = name;
+        }
         if (t->move && from == dir) {   // already there
             t->finished++;
             continue;
@@ -302,32 +536,86 @@ static void runTransfer(std::shared_ptr<Transfer> t, std::vector<std::string> pa
             continue;
         }
         std::string to = join(dir, name);
-        if (exists(to)) to = join(dir, freeName(dir, name, !t->move && from == dir));   // Keep Both
-        std::error_code ec;
-        if (t->move) {
-            if (rename(src.c_str(), to.c_str()) != 0) {
-                if (errno != EXDEV) {
-                    fail(trf("“%1” couldn't be moved: %2", name, strerror(errno)));
+        if (!t->move && from == dir) to = join(dir, freeName(dir, name, true));   // Duplicate: "x copy"
+        else if (exists(to)) {
+            // taken: ask (or the answer given for all of them)
+            int r = t->replyAll;
+            if (r == ReplyNone) {
+                Clash c;
+                c.name = name;
+                struct stat a, b;
+                if (lstat(src.c_str(), &a) == 0) {
+                    c.srcDir = S_ISDIR(a.st_mode);
+                    c.srcSize = a.st_size;
+                    c.srcTime = a.st_mtime;
+                }
+                if (lstat(to.c_str(), &b) == 0) {
+                    c.dstDir = S_ISDIR(b.st_mode);
+                    c.dstSize = b.st_size;
+                    c.dstTime = b.st_mtime;
+                }
+                std::unique_lock<std::mutex> l(t->m);
+                t->clash = c;
+                t->reply = ReplyNone;
+                t->clashesLeft = (int)(paths.size() - k - 1);
+                t->asking = true;
+                t->cv.wait(l, [&] { return t->reply != ReplyNone || t->cancelled; });
+                t->asking = false;
+                r = t->cancelled ? ReplyStop : t->reply;
+            }
+            if (r == ReplyStop) {
+                t->cancelled = true;
+                break;
+            }
+            if (r == ReplySkip) {
+                t->bytes += t->move && sameDevice(src, dir) ? 0 : sizeOf(src, t->cancelled);
+                t->finished++;
+                continue;
+            }
+            if (r == ReplyKeepBoth) to = join(dir, freeName(dir, name, false));
+            else {   // Replace: what was there goes to the Trash (Undo brings it back)
+                std::vector<std::pair<std::string, std::string>> where;
+                if (std::string e = trash({to}, &where); !e.empty()) {
+                    fail(trf("“%1” couldn't be replaced: %2", name, e));
                     t->finished++;
                     continue;
                 }
-                fs::copy(src, to, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
-                if (!ec) fs::remove_all(src, ec);
+                std::lock_guard<std::mutex> l(t->m);
+                for (auto& w : where) t->replaced.push_back(w);
             }
-            // dragged out of the Trash: it no longer needs its "where from" note
-            if (!ec && from == trashFiles()) unlink(trashInfo(src).c_str());
-        } else {
-            fs::copy(src, to, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
         }
-        if (ec) fail(t->move ? trf("“%1” couldn't be moved: %2", name, ec.message()) : trf("“%1” couldn't be copied: %2", name, ec.message()));
-        else {
+        std::string err;
+        if (t->move && rename(src.c_str(), to.c_str()) == 0) {
+            // moved on the same disk
+        } else if (t->move && errno != EXDEV) {
+            err = strerror(errno);
+        } else {
+            err = copyTree(*t, src, to);
+            if (t->cancelled) {   // stopped partway: no half copy is left behind
+                std::error_code ec;
+                fs::remove_all(to, ec);
+                break;
+            }
+            if (t->move && err.empty()) {
+                std::error_code ec;
+                fs::remove_all(src, ec);
+                if (ec) err = ec.message();
+            }
+        }
+        // dragged out of the Trash: it no longer needs its "where from" note
+        if (err.empty() && t->move && from == trashFiles()) unlink(trashInfo(src).c_str());
+        if (!err.empty()) fail(t->move ? trf("“%1” couldn't be moved: %2", name, err) : trf("“%1” couldn't be copied: %2", name, err));
+        if (exists(to) && (err.empty() || !t->move)) {
             std::lock_guard<std::mutex> l(t->m);
             t->created.push_back(to);
+            t->items.push_back({src, to});
         }
         t->finished++;
     }
     t->done = true;
 }
+
+} // namespace
 
 std::shared_ptr<Transfer> transfer(const std::vector<std::string>& paths, const std::string& dir, bool move) {
     auto t = std::make_shared<Transfer>();

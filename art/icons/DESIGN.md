@@ -22,6 +22,7 @@ The app loads `-dark` in Dark Mode and `-small` when an icon is drawn at 32 px o
 | `disk-utility`   | `Disk Utility`      | Disk Utility |
 | `system-monitor` | `Activity Monitor`  | Activity Monitor |
 | `camera`         | `Camera`            | Camera |
+| `calculator`     | `Calculator`        | Calculator |
 | `download`       | `Downloads`         | the Dock's Downloads stack |
 | `trash-empty`    | `trashempty@2x`     | the Dock's Trash |
 | `trash-full`     | `trashfull@2x`      | the Dock's Trash, full |
@@ -29,6 +30,15 @@ The app loads `-dark` in Dark Mode and `-small` when an icon is drawn at 32 px o
 | `file`           | `file`              | files of no known kind, in Files |
 | `executable`     | `executable`        | programs (ELF binaries) in Files |
 | `archive`        | `archive`           | zip, tar, gzip, xz, zstd, 7z, rar… in Files |
+| `folder-home`, `folder-desktop`, `folder-documents`, `folder-downloads`, `folder-music`, `folder-pictures`, `folder-videos`, `folder-public` | `folder home`, `folder desktop`, `folder docs`, `folder downloads`, `folder music`, `folder pictures`, `folder videos`, `folder public` | the special folders in Files |
+| `folder-locked`  | `folder locked`     | folders you can't open, in Files |
+| `computer`       | `computer`          | This Computer in Files |
+| `network`        | `network`           | the Network, in This Computer |
+| `drive-ssd`, `drive-hdd`, `drive-m2` | `drive ssd`, `drive hdd`, `drive m2` | disks in This Computer: SSD (and USB drives), hard disk, NVMe |
+| `drive-network`  | `drive network`     | shares connected from a server, in This Computer |
 
 Not used yet: `photos` (no Photos app), `screenshot`, `warning`, `error`.
-The special folders (Home, Desktop, Documents…) still use the theme's own folder icons.
+
+`tools/icons/appicons.py --pngs <the set's png/ folder> [Name...]` writes them: the 512 px PNGs copied from
+the set's own renders, the small ones rendered from `-small.svg`. `app-drawer-before-after.png` shows the
+App Drawer's white (light) and graphite (dark) tile that replaced the earlier blue one.

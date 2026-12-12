@@ -6,7 +6,8 @@
 //   screenshot          (Super-Shift-5)         a bar at the bottom: Entire Screen / Selected Window /
 //                                               Selected Portion, and Capture. The portion stays on
 //                                               screen with handles (move it, resize it) until captured.
-// Esc leaves. Ctrl held when the picture is taken: it goes to the clipboard (image/png) instead of a file.
+// Esc leaves. The picture is saved and put on the clipboard (image/png) too, ready to paste; Ctrl held
+// when it is taken: only the clipboard, no file.
 // Files: ~/Pictures/Screenshots/Screenshot <date> at <time>.png ($VELOCITY_SCREENSHOT_DIR for tests).
 //
 // The picture is the scene drawn again into a buffer of our own (sceneWalk / sceneRender, as the
@@ -241,11 +242,12 @@ bool writePngFile(const Picture& p, const std::string& path) {
     return false;
 }
 
-// on a thread: the PNGs (or the clipboard's), then the shell's flash and notification
+// on a thread: the PNGs and the clipboard's (Ctrl: the clipboard's alone), then the shell's flash
+// and notification
 void savePictures(Server* s, std::vector<Picture> pics, bool clipboard) {
     std::string shell = selfDir() + "/velocity-shell";
     if (access(shell.c_str(), X_OK) != 0) shell = "velocity-shell";
-    if (clipboard) setupClipPipe(s);
+    setupClipPipe(s);
     int clipFd = gClipPipe[1];
     // the file name: "Screenshot 2026-12-10 at 14.03.22" in the user's language (here: tr() isn't for threads)
     time_t now = time(nullptr);
@@ -280,7 +282,20 @@ void savePictures(Server* s, std::vector<Picture> pics, bool clipboard) {
             if (first.empty()) first = path;
         }
         if (first.empty()) return;
-        run("canberra-gtk-play -i screen-capture & " + quote(shell) + " --send screenshot " + quote(first));
+        // the first screen's picture on the clipboard too: the file just written, as it is
+        bool copied = false;
+        if (clipFd >= 0) {
+            if (FILE* f = fopen(first.c_str(), "rb")) {
+                auto* png = new std::vector<unsigned char>;
+                unsigned char buf[65536];
+                size_t n;
+                while ((n = fread(buf, 1, sizeof buf, f)) > 0) png->insert(png->end(), buf, buf + n);
+                fclose(f);
+                copied = !png->empty() && write(clipFd, &png, sizeof png) == (ssize_t)sizeof png;
+                if (!copied) delete png;
+            }
+        }
+        run("canberra-gtk-play -i screen-capture & " + quote(shell) + " --send screenshot " + quote(first) + (copied ? " copied" : ""));
     }).detach();
 }
 

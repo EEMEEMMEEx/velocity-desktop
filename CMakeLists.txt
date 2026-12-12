@@ -56,6 +56,7 @@ wl_protocol(wlr-output-management-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/wlr-
 wl_protocol(wlr-foreign-toplevel-management-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml)
 wl_protocol(virtual-keyboard-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml)
 wl_protocol(wlr-virtual-pointer-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/wlr-virtual-pointer-unstable-v1.xml)
+wl_protocol(wlr-data-control-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml)
 # vendored (Weston, MIT): lets velocity-shell be Weston's desktop-shell client
 wl_protocol(weston-desktop-shell ${CMAKE_SOURCE_DIR}/protocols/weston-desktop-shell.xml)
 
@@ -116,10 +117,12 @@ function(sphere_program name)
   target_link_libraries(${name} PRIVATE sphere)
   target_compile_options(${name} PRIVATE ${VELOCITY_WARNINGS})
 endfunction()
-sphere_program(velocity-shell src/shell/main.cpp src/shell/shell.cpp src/shell/launchpad.cpp src/shell/spotlight.cpp src/shell/topbar.cpp src/shell/missioncontrol.cpp src/shell/notifyd.cpp src/shell/appmenus.cpp src/shell/auth.cpp src/shell/screenshare.cpp src/shell/tray.cpp src/shell/access.cpp src/shell/dockpop.cpp src/shell/media.cpp src/shell/forcequit.cpp)
-sphere_program(velocity-files src/apps/files/main.cpp src/apps/files/ops.cpp src/apps/files/common.cpp
+sphere_program(velocity-shell src/shell/main.cpp src/shell/shell.cpp src/shell/launchpad.cpp src/shell/spotlight.cpp src/shell/topbar.cpp src/shell/missioncontrol.cpp src/shell/notifyd.cpp src/shell/filemanager.cpp src/shell/appmenus.cpp src/shell/auth.cpp src/shell/screenshare.cpp src/shell/tray.cpp src/shell/access.cpp src/shell/dockpop.cpp src/shell/media.cpp src/shell/forcequit.cpp src/shell/cliphist.cpp src/shell/clipboard.cpp)
+sphere_program(velocity-files src/apps/files/main.cpp src/apps/files/ops.cpp src/apps/files/undo.cpp src/apps/files/state.cpp src/apps/files/common.cpp
                src/apps/files/quicklook.cpp src/apps/files/info.cpp src/apps/files/portal.cpp src/apps/files/network.cpp
-               src/apps/files/drives.cpp)
+               src/apps/files/drives.cpp src/apps/files/media.cpp src/apps/files/syntax.cpp)
+pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)   # Quick Look's sound (media.h)
+target_link_libraries(velocity-files PRIVATE PkgConfig::PULSE_SIMPLE)
 sphere_program(velocity-terminal src/apps/terminal/main.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp)
 target_link_libraries(velocity-terminal PRIVATE util)   # forkpty
 sphere_program(velocity-settings src/apps/settings/main.cpp src/apps/settings/updates.cpp src/apps/settings/mirrors.cpp src/apps/settings/appaccess.cpp)
@@ -210,6 +213,14 @@ install(TARGETS velocity-gtk-dialogs LIBRARY DESTINATION libexec/velocityos)   #
 install(PROGRAMS session/velocity-firewall session/velocity-firewall-status DESTINATION libexec/velocityos)
 install(FILES session/polkit/org.velocityos.firewall.policy DESTINATION share/velocityos/polkit)
 install(FILES session/velocityos-portals.conf DESTINATION share/xdg-desktop-portal)
+# folders opened from other apps (xdg-open, "Open Containing Folder") open in Files in the Velocity OS session
+# (the entry names the prefix installed to, which `cmake --install --prefix` may change: written then)
+install(FILES session/velocityos-mimeapps.list DESTINATION share/applications)
+install(CODE "
+  file(READ \"${CMAKE_SOURCE_DIR}/session/org.velocityos.files.desktop.in\" d)
+  string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
+  file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\" \"\${d}\")
+  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\")")
 install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)
 install(FILES session/greetd/config.toml session/greetd/greeter.conf DESTINATION share/velocityos/greetd)   # login screen examples  # velocity-compositor: lights over Electron apps' buttons

@@ -753,3 +753,233 @@ msgstr "“%1” อ่านได้อย่างเดียว"
 
 msgid "Windows didn't shut down fully (it was hibernated, or Fast Startup is on), so this drive was opened read-only. Shut Windows down fully to change files on it."
 msgstr "Windows ไม่ได้ปิดเครื่องอย่างสมบูรณ์ (ไฮเบอร์เนตไว้ หรือเปิด Fast Startup อยู่) จึงเปิดไดรฟ์นี้แบบอ่านอย่างเดียว ปิด Windows ให้สมบูรณ์ก่อนหากต้องการแก้ไขไฟล์ในไดรฟ์นี้"
+#: src/apps/files/main.cpp:1078
+msgid "A folder named “%1” already exists in this location."
+msgstr "มีโฟลเดอร์ชื่อ “%1” อยู่ในตำแหน่งนี้แล้ว"
+
+#: src/apps/files/main.cpp:1079
+msgid "An item named “%1” already exists in this location."
+msgstr "มีรายการชื่อ “%1” อยู่ในตำแหน่งนี้แล้ว"
+
+#: src/apps/files/main.cpp:1081
+msgid "Replacing it moves the folder that's there, and everything in it, to the Trash."
+msgstr "การแทนที่จะย้ายโฟลเดอร์ที่มีอยู่ พร้อมทุกอย่างในนั้น ไปที่ถังขยะ"
+
+#: src/apps/files/main.cpp:1083
+msgid "Do you want to replace it with the one you're moving?"
+msgstr "ต้องการแทนที่ด้วยรายการที่กำลังย้ายหรือไม่"
+
+#: src/apps/files/main.cpp:1083
+msgid "Do you want to replace it with the one you're copying?"
+msgstr "ต้องการแทนที่ด้วยรายการที่กำลังคัดลอกหรือไม่"
+
+#: src/apps/files/main.cpp:1085
+msgid "The one there is older (%1)."
+msgstr "รายการที่มีอยู่เก่ากว่า (%1)"
+
+#: src/apps/files/main.cpp:1086
+msgid "The one there is newer (%1)."
+msgstr "รายการที่มีอยู่ใหม่กว่า (%1)"
+
+#: src/apps/files/main.cpp:1087
+msgid "What's there goes to the Trash."
+msgstr "รายการเดิมจะถูกย้ายไปที่ถังขยะ"
+
+#: src/apps/files/main.cpp:1089
+msgid "Stop"
+msgstr "หยุด"
+
+#: src/apps/files/main.cpp:1089
+msgid "Skip"
+msgstr "ข้าม"
+
+#: src/apps/files/main.cpp:1089
+msgid "Keep Both"
+msgstr "เก็บไว้ทั้งคู่"
+
+#: src/apps/files/main.cpp:1091
+msgid "Apply to All"
+msgstr "ใช้กับทั้งหมด"
+
+#: src/apps/files/main.cpp:1099
+msgid "A few seconds left"
+msgstr "เหลืออีกไม่กี่วินาที"
+
+#: src/apps/files/main.cpp:1100
+msgid "About %1 second left"
+msgstr "เหลืออีกประมาณ %1 วินาที"
+
+#: src/apps/files/main.cpp:1100
+msgid "About %1 seconds left"
+msgstr "เหลืออีกประมาณ %1 วินาที"
+
+#: src/apps/files/main.cpp:1101
+msgid "About %1 minute left"
+msgstr "เหลืออีกประมาณ %1 นาที"
+
+#: src/apps/files/main.cpp:1101
+msgid "About %1 minutes left"
+msgstr "เหลืออีกประมาณ %1 นาที"
+
+#: src/apps/files/main.cpp:1102
+msgid "About %1 hour left"
+msgstr "เหลืออีกประมาณ %1 ชั่วโมง"
+
+#: src/apps/files/main.cpp:1102
+msgid "About %1 hours left"
+msgstr "เหลืออีกประมาณ %1 ชั่วโมง"
+
+#: src/apps/files/main.cpp:1131
+msgid "Moving “%1” to “%2”"
+msgstr "กำลังย้าย “%1” ไปที่ “%2”"
+
+#: src/apps/files/main.cpp:1131
+msgid "Copying “%1” to “%2”"
+msgstr "กำลังคัดลอก “%1” ไปที่ “%2”"
+
+#: src/apps/files/main.cpp:1132
+msgid "Moving %1 items to “%2”"
+msgstr "กำลังย้าย %1 รายการไปที่ “%2”"
+
+#: src/apps/files/main.cpp:1132
+msgid "Copying %1 items to “%2”"
+msgstr "กำลังคัดลอก %1 รายการไปที่ “%2”"
+
+#: src/apps/files/main.cpp:1142
+msgid "Waiting for your answer…"
+msgstr "กำลังรอคำตอบของคุณ…"
+
+#: src/apps/files/main.cpp:1145
+msgid "%1 of %2 items"
+msgstr "%1 จาก %2 รายการ"
+
+#: src/apps/files/main.cpp:1190
+msgid "The action couldn't be redone."
+msgstr "ไม่สามารถทำซ้ำการกระทำนี้ได้"
+
+#: src/apps/files/main.cpp:1190
+msgid "The action couldn't be undone."
+msgstr "ไม่สามารถเลิกทำการกระทำนี้ได้"
+
+#: src/apps/files/main.cpp:1694
+msgid "Invert Selection"
+msgstr "กลับการเลือก"
+
+#: src/apps/files/ops.cpp:493
+msgid "“%1”: %2"
+msgstr "“%1”: %2"
+
+#: src/apps/files/ops.cpp:575
+msgid "“%1” couldn't be replaced: %2"
+msgstr "ไม่สามารถแทนที่ “%1” ได้: %2"
+
+#: src/apps/files/undo.cpp:136
+msgid "“%1” isn't in the Trash any more."
+msgstr "“%1” ไม่อยู่ในถังขยะแล้ว"
+
+#: src/apps/files/undo.cpp:165
+msgid "“%1” couldn't be found."
+msgstr "ไม่พบ “%1”"
+
+#: src/apps/files/undo.cpp:238
+msgid "Redo Rename"
+msgstr "ทำซ้ำการเปลี่ยนชื่อ"
+
+#: src/apps/files/undo.cpp:238
+msgid "Undo Rename"
+msgstr "เลิกทำการเปลี่ยนชื่อ"
+
+#: src/apps/files/undo.cpp:239
+msgid "Redo New Folder"
+msgstr "ทำซ้ำโฟลเดอร์ใหม่"
+
+#: src/apps/files/undo.cpp:239
+msgid "Undo New Folder"
+msgstr "เลิกทำโฟลเดอร์ใหม่"
+
+#: src/apps/files/undo.cpp:240
+msgid "Redo Move to Trash"
+msgstr "ทำซ้ำการย้ายไปถังขยะ"
+
+#: src/apps/files/undo.cpp:240
+msgid "Undo Move to Trash"
+msgstr "เลิกทำการย้ายไปถังขยะ"
+
+#: src/apps/files/undo.cpp:241
+msgid "Redo Put Back"
+msgstr "ทำซ้ำการย้ายกลับที่เดิม"
+
+#: src/apps/files/undo.cpp:241
+msgid "Undo Put Back"
+msgstr "เลิกทำการย้ายกลับที่เดิม"
+
+#: src/apps/files/undo.cpp:242
+msgid "Redo Duplicate"
+msgstr "ทำซ้ำการทำสำเนา"
+
+#: src/apps/files/undo.cpp:242
+msgid "Undo Duplicate"
+msgstr "เลิกทำการทำสำเนา"
+
+#: src/apps/files/undo.cpp:244
+msgid "Redo Move of “%1”"
+msgstr "ทำซ้ำการย้าย “%1”"
+
+#: src/apps/files/undo.cpp:244
+msgid "Undo Move of “%1”"
+msgstr "เลิกทำการย้าย “%1”"
+
+#: src/apps/files/undo.cpp:245
+msgid "Redo Move of %1 Items"
+msgstr "ทำซ้ำการย้าย %1 รายการ"
+
+#: src/apps/files/undo.cpp:245
+msgid "Undo Move of %1 Items"
+msgstr "เลิกทำการย้าย %1 รายการ"
+
+#: src/apps/files/undo.cpp:247
+msgid "Redo Copy of “%1”"
+msgstr "ทำซ้ำการคัดลอก “%1”"
+
+#: src/apps/files/undo.cpp:247
+msgid "Undo Copy of “%1”"
+msgstr "เลิกทำการคัดลอก “%1”"
+
+#: src/apps/files/undo.cpp:248
+msgid "Redo Copy of %1 Items"
+msgstr "ทำซ้ำการคัดลอก %1 รายการ"
+
+#: src/apps/files/undo.cpp:248
+msgid "Undo Copy of %1 Items"
+msgstr "เลิกทำการคัดลอก %1 รายการ"
+
+#: src/apps/files/common.cpp:126
+#: src/apps/files/main.cpp:69
+#: src/apps/files/main.cpp:1806
+msgid "This Computer"
+msgstr "คอมพิวเตอร์เครื่องนี้"
+
+#: src/apps/files/main.cpp:3133
+msgid "“%1”: %2 available of %3"
+msgstr "“%1”: ว่าง %2 จาก %3"
+
+#: src/apps/files/ops.cpp:259
+msgid "Local Disk"
+msgstr "ดิสก์ในเครื่อง"
+
+#: src/apps/files/ops.cpp:260
+msgid "Removable Disk"
+msgstr "ดิสก์แบบถอดได้"
+
+#: src/apps/files/ops.cpp:261
+msgid "Network Drive"
+msgstr "ไดรฟ์เครือข่าย"
+
+#: src/apps/files/quicklook.cpp:460
+msgid "Loading…"
+msgstr "กำลังโหลด…"
+
+#: src/apps/files/quicklook.cpp:771
+msgid "No sound output"
+msgstr "ไม่มีอุปกรณ์เสียงออก"
+

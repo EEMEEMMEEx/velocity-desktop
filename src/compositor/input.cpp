@@ -268,6 +268,8 @@ static void onButton(Server* s, wlr_pointer_button_event* ev) {
         auto* l = static_cast<LayerSurf*>(hit);
         if (l->ls->current.keyboard_interactive != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) s->focusLayer(l);
     }
+    if (ev->state == WL_POINTER_BUTTON_STATE_PRESSED)
+        s->hintModifiers(hit && hit->kind == Kind::Layer && surf ? wl_resource_get_client(surf->resource) : nullptr);
 
     // Super-drag moves any window
     wlr_keyboard* kb = wlr_seat_get_keyboard(s->seat);
@@ -658,6 +660,38 @@ static void newKeyboard(Server* s, wlr_input_device* dev) {
     wlr_keyboard_set_repeat_info(k->kb, rate, delay);
 }
 
+void Server::hintModifiers(wl_client* to) {
+    if (modsHint == to) {
+        sendModsHint();
+        return;
+    }
+    if (modsHint) wl_list_remove(&modsHintGone.link);
+    modsHint = to;
+    if (!to) return;
+    modsHintGone.notify = [](wl_listener* l, void*) {
+        Server* s = wl_container_of(l, s, modsHintGone);
+        wl_list_remove(&l->link);
+        s->modsHint = nullptr;
+    };
+    wl_client_add_destroy_listener(to, &modsHintGone);
+    sendModsHint();
+}
+
+void Server::sendModsHint() {
+    wlr_keyboard* kb = wlr_seat_get_keyboard(seat);
+    if (!modsHint || !kb) return;
+    wlr_seat_client* focused = seat->keyboard_state.focused_client;
+    if (focused && focused->client == modsHint) return;   // it has the keyboard: told the usual way
+    wlr_seat_client* sc = wlr_seat_client_for_wl_client(seat, modsHint);
+    if (!sc) return;
+    uint32_t serial = wl_display_next_serial(dpy);
+    wl_resource* r;
+    wl_resource_for_each(r, &sc->keyboards) {
+        wl_keyboard_send_modifiers(r, serial, kb->modifiers.depressed, kb->modifiers.latched, kb->modifiers.locked,
+                                   kb->modifiers.group);
+    }
+}
+
 static Keyboard* addKeyboard(Server* s, wlr_input_device* dev) {
     auto* k = new Keyboard{s, wlr_keyboard_from_input_device(dev), {}, {}, {}};
     k->modifiers.on(&k->kb->events.modifiers, [k](void*) {
@@ -666,6 +700,7 @@ static Keyboard* addKeyboard(Server* s, wlr_input_device* dev) {
         k->s->layoutChanged(k->kb);
         k->s->overviewModifiers(wlr_keyboard_get_modifiers(k->kb));
         k->s->dragModifiers(wlr_keyboard_get_modifiers(k->kb));
+        k->s->sendModsHint();
     });
     k->key.on(&k->kb->events.key, [k](void* d) { onKey(k, static_cast<wlr_keyboard_key_event*>(d)); });
     k->destroy.on(&dev->events.destroy, [k](void*) {

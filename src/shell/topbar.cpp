@@ -644,7 +644,8 @@ void Shell::drawNotificationCenter() {
         R().shadow(f.offset(0, 6), 20, 16, Color::black(0.25f));
         R().glass(f, 20, menuGlass());
         popoverBorder(R(), f, 20);
-        appIcon({f.x + 12, f.y + 12, 34, 34}, n.icon, n.file);
+        if (n.icon != 107 || !pictureThumb({f.x + 10, f.y + 10, 38, 38}, n.file))   // a screenshot: its picture
+            appIcon({f.x + 12, f.y + 12, 34, 34}, n.icon, n.file);
         char tm_[16];
         tm when{};
         localtime_r(&n.when, &when);

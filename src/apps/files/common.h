@@ -10,6 +10,7 @@ namespace finder {
 
 const std::string kAppsPlace = "applications:";   // Applications: the installed apps, not a folder
 const std::string kNetPlace = "network:";         // the Network: computers and their shares (network.h)
+const std::string kComputerPlace = "computer:";   // This Computer: the disks, the shares connected and the Network
 
 struct FileEntry {
     std::string name, path, type;   // type: content type ("image/png", "inode/directory")
@@ -19,6 +20,8 @@ struct FileEntry {
     int app = -1;   // Applications: index into apps::all()
     bool program = false;   // a Linux program (an ELF executable, not a library)
     bool exec = false;      // ... that may be run (its execute permission is set): opening it runs it
+    std::string icon;       // This Computer: an icon of its own ("drive ssd", "network")
+    long long avail = -1;   // ... a disk mounted: its free space (size: how big it is)
 };
 FileEntry entryFor(const std::string& path);   // one file, read from disk
 // Looks inside files without a known type (no extension, "application/octet-stream" and the like) for

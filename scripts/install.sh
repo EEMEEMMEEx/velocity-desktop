@@ -55,7 +55,7 @@ if [ "$BUILD" = 1 ]; then
   fi
   missing=()
   for p in wayland-client wayland-egl wayland-protocols egl glesv2 xkbcommon freetype2 harfbuzz fontconfig \
-           gdk-pixbuf-2.0 libpng gio-2.0 gio-unix-2.0 libpulse libdrm; do
+           gdk-pixbuf-2.0 libpng gio-2.0 gio-unix-2.0 libpulse libpulse-simple libdrm; do
     pkg-config --exists "$p" || missing+=("$p")
   done
   for t in cmake pkg-config wayland-scanner; do command -v "$t" >/dev/null || missing+=("$t"); done

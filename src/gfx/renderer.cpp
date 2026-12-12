@@ -152,6 +152,30 @@ Texture Renderer::upload(int w, int h, const unsigned char* px) {
     return t;
 }
 
+void Renderer::streamPixels(Texture& t, int w, int h, const unsigned char* px) {
+    if (t && (t.w != w || t.h != h)) dropStream(t);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (!t) {
+        t.w = w;
+        t.h = h;
+        glGenTextures(1, &t.id);
+        glBindTexture(GL_TEXTURE_2D, t.id);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return;
+    }
+    glBindTexture(GL_TEXTURE_2D, t.id);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+}
+
+void Renderer::dropStream(Texture& t) {
+    if (t.id) glDeleteTextures(1, &t.id);
+    t = {};
+}
+
 static std::string imageKey(const std::string& path, int fitW, int fitH, bool contain) {
     return path + "@" + std::to_string(fitW) + "x" + std::to_string(fitH) + (contain ? "c" : "");
 }
@@ -555,14 +579,40 @@ void Renderer::rim(const Rect& r, float radius, float width, Color c, float hi, 
     rimGradient(r, radius, width, c, st, 0.35f, 0.65f, false);
 }
 
-void Renderer::shadow(const Rect& r, float radius, float blur, Color c) {
+void Renderer::shadow(const Rect& r, float radius, float blur, Color c, const Rect& cut, float cutRadius) {
     flush();
     shadow_.use();
     shadow_.set("uBox", r.x, r.y, r.w, r.h);
     shadow_.set("uRadius", radius);
     shadow_.set("uBlur", blur);
     shadow_.set("uColor", c.r, c.g, c.b, c.a);
+    shadow_.set("uCut", cut.x, cut.y, cut.w, cut.h);
+    shadow_.set("uCutRadius", cutRadius);
     quad(shadow_, r.inset(-blur * 1.6f));
+}
+
+void Renderer::clipCorners(const Rect& r, float radius, const std::function<void()>& after) {
+    float rad = std::min(radius, std::min(r.w, r.h) / 2);
+    if (rad <= 0) return;
+    float c = std::ceil(rad) + 1;   // a corner's box, a pixel more than the curve
+    const Rect boxes[4] = {{r.x, r.y, c, c}, {r.right() - c, r.y, c, c}, {r.x, r.bottom() - c, c, c},
+                           {r.right() - c, r.bottom() - c, c, c}};
+    // keep what is inside the curve: scale what is there by the shape's coverage
+    flush();
+    glBlendFunc(GL_ZERO, GL_SRC_ALPHA);
+    for (const Rect& b : boxes) {
+        pushClip(b);
+        rect(r, radius, Color::black(1));
+        popClip();
+    }
+    flush();
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    if (after)
+        for (const Rect& b : boxes) {
+            pushClip(b);
+            after();
+            popClip();
+        }
 }
 
 void Renderer::erase(const Rect& r, float radius) {

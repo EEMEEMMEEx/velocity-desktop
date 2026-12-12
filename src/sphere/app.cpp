@@ -298,7 +298,10 @@ int App::run(int argc, char** argv) {
         drop(x, y, action, mime, data);
         redraw();
     };
-    surf_->onClose = [this] { quit(); };
+    surf_->onClose = [this] {
+        closing(CloseWindow);
+        quit();
+    };
     surf_->onActivated = [this](bool) { syncShell(); redraw(); };
     r_.setLite(dpy_.lite());
     // velocity-compositor found this GPU too slow for blur: flat panels from now on
@@ -364,6 +367,7 @@ void App::shellMessage(const Msg& m) {
     } else if (v == "hide") {
         surf_->minimize();
     } else if (v == "quit") {
+        closing(QuitTold);
         quit();
     } else if (v != "settings") {
         shellOther(m);
@@ -436,7 +440,13 @@ void App::baseAction(int id) {
     case ActZoom: surf_->toggleMaximize(); break;
     case ActFullscreen: surf_->toggleFullscreen(); break;
     case ActQuit:
-    case ActClose: quit(); break;
+        closing(QuitApp);
+        quit();
+        break;
+    case ActClose:
+        closing(CloseWindow);
+        quit();
+        break;
     }
 }
 
@@ -532,7 +542,14 @@ void App::render() {
     double tf2 = frameDebug ? motion::now() : 0;
     layout_.paint(r_, root, &hits_);
     if (layout_.animating()) animating_ = true;
-    if (!fs) windowFrame(r_, win_, foc);
+    if (!fs) {
+        // the window's rounded corners hold whatever was drawn (a square toolbar, a panel to the edge):
+        // outside the curve is cleared, and the shadow drawn there again
+        r_.clipCorners(win_, kWinR, [&] {
+            if (!max) windowShadow(r_, win_, foc, true);
+        });
+        windowFrame(r_, win_, foc);
+    }
     double tf3 = frameDebug ? motion::now() : 0;
     r_.endFrame();
     if (frameDebug) {   // VELOCITY_FRAME_DEBUG: where each frame's time goes (ms), and the gap since the last

@@ -32,4 +32,8 @@ std::vector<Mounted> fakeMounted();
 bool fakeUnmount(const std::string& path);
 bool fake();
 
+// What kind of disk holds a folder (or is a device, "/dev/sda1"): "nvme", "ssd", "hdd", "usb", or "" if
+// it can't be told (a fake, a filesystem with no disk under it). Through LUKS / LVM to the disk below.
+std::string diskKind(const std::string& pathOrDevice);
+
 } // namespace finder::drives

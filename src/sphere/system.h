@@ -374,6 +374,8 @@ bool pickFiles(const std::string& title, const std::vector<std::string>& mimeTyp
 // ships every schema).
 bool gsHas(const char* schema, const char* key);
 bool gsBool(const char* schema, const char* key, bool def = false);
+// fn runs when a key of the schema changes, here or in another process (System Settings): from pump()
+void gsWatch(const char* schema, std::function<void()> fn);
 void gsSetBool(const char* schema, const char* key, bool v);
 int gsInt(const char* schema, const char* key, int def = 0);          // i or u
 void gsSetInt(const char* schema, const char* key, int v);

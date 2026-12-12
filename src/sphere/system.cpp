@@ -3561,6 +3561,14 @@ bool gsHas(const char* schema, const char* key) {
     return k != nullptr;
 }
 bool gsBool(const char* schema, const char* key, bool def) { return gsHas(schema, key) ? g_settings_get_boolean(gs(schema), key) : def; }
+void gsWatch(const char* schema, std::function<void()> fn) {
+    GSettings* s = gs(schema);
+    if (!s) return;
+    using Fn = std::function<void()>;
+    g_signal_connect_data(
+        s, "changed", G_CALLBACK(+[](GSettings*, const char*, gpointer d) { (*static_cast<Fn*>(d))(); }), new Fn(std::move(fn)),
+        [](gpointer d, GClosure*) { delete static_cast<Fn*>(d); }, (GConnectFlags)0);
+}
 void gsSetBool(const char* schema, const char* key, bool v) {
     if (!gsHas(schema, key)) return;
     g_settings_set_boolean(gs(schema), key, v);

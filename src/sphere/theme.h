@@ -74,7 +74,8 @@ void toggleSwitch(gfx::Renderer& r, const Rect& f, bool on);
 void sidebarPanel(gfx::Renderer& r, const Rect& f, bool focused, bool seeThrough);
 // window outline: dark contour outside the corner, light rim inside
 void windowFrame(gfx::Renderer& r, const Rect& f, bool focused);
-void windowShadow(gfx::Renderer& r, const Rect& f, bool focused);
+// around: only outside the window (drawn again over it, in its corners: App::render)
+void windowShadow(gfx::Renderer& r, const Rect& f, bool focused, bool around = false);
 
 float easeOut(float t);
 // spinning progress indicator: 12 spokes, the bright one stepping round once a

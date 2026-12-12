@@ -848,7 +848,11 @@ void Display::modifiers(uint32_t dep, uint32_t lat, uint32_t lock, uint32_t grou
     bool alt = altHeld();
     if (xkbState_) xkb_state_update_mask(xkbState_, dep, lat, lock, 0, 0, group);
     // ⌥ pressed or let go alone: menus show (or hide) their Option items
-    if (altHeld() != alt && keyboardFocus_) keyboardFocus_->requestRedraw();
+    // (velocity-compositor also tells a layer surface clicked without the keyboard: the Dock's menus)
+    if (altHeld() != alt) {
+        if (keyboardFocus_) keyboardFocus_->requestRedraw();
+        else if (pointerFocus_) pointerFocus_->requestRedraw();
+    }
 }
 
 bool Display::altHeld() const {

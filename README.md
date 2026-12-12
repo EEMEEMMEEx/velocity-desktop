@@ -89,6 +89,9 @@ touched. See [Screenshots](#screenshots-1) under Development.
 - **Dock.**
   - Pinned and running apps, Downloads and the Trash. Icons magnify, bounce on launch and show tooltips.
   - Right-click lists an app's windows and offers New Window, Hide and Quit.
+  - Hold ⌥ (Alt) with the menu open, or while right-clicking, for more: Force Quit in place of Quit, Show in
+    Files (the app on disk), Close All Minimized Windows, Empty Trash Now (no question first), and every
+    file of Downloads with Open in Terminal.
   - Resting on an app's icon opens a window picker.
   - Minimized windows get their own tiles.
   - Downloads opens as a list of its newest files.
@@ -102,6 +105,13 @@ touched. See [Screenshots](#screenshots-1) under Development.
   and works as a calculator. The search field, mode buttons and results are one fluid glass shape that
   buds and drips as it changes.
 - **Mission Control** (F3 or Ctrl+Up). Every window laid out without overlap, on each screen.
+- **Clipboard history** (Super+V). What you copied last, text and pictures, newest first: pick one
+  (click, or the arrows and Return) and it is on the clipboard again; × or Delete takes one out, Clear All
+  empties the list. Kept in memory only, never what a password manager marks as secret, and what you
+  copied stays on the clipboard after its app quits. Spotlight's Clipboard mode searches it. Needs
+  wlr-data-control (velocity-compositor, labwc, sway).
+- **Screenshots** (Super+Shift+3 / 4 / 5) are saved to Pictures ▸ Screenshots and copied to the clipboard,
+  ready to paste. Hold Ctrl as you take one to copy it without saving a file.
 - **Alerts and prompts.**
   - Password prompts: the shell is the polkit agent and `sudo -A` askpass.
   - Screen sharing: a "Choose what to share" sheet for portal requests.
@@ -141,10 +151,10 @@ Each app is its own process, drawn by libsphere's `App` class, and talks to the 
 
 | App | Program | What it does |
 |---|---|---|
-| **Files** | `velocity-files` | Icons, List, Columns and Gallery views. Search, Quick Look (Space), Get Info, Trash with Put Back, drag and drop with other apps. Network shares (SMB, NFS, SFTP, FTP, WebDAV through GVFS), drives that aren't mounted yet (UDisks2), and the Open / Save panel for every app through xdg-desktop-portal |
+| **Files** | `velocity-files` | Icons, List, Columns and Gallery views. Search, Quick Look (Space: pictures; source code with line numbers and colours; text and Markdown; music with its cover, title and artist, and movies, both playing in the window through FFmpeg; PDFs), Get Info, Trash with Put Back, drag and drop with other apps. This Computer (every disk with its free space, drawn as the kind of disk it is: NVMe, SSD, hard disk; the shares connected; the Network). Network shares (SMB, NFS, SFTP, FTP, WebDAV through GVFS), drives that aren't mounted yet (UDisks2), and the Open / Save panel for every app through xdg-desktop-portal. The right-click menu has an icon on each item, Open in Terminal for a folder (or the folder a file is in), and Open With with each app's icon. Drag a box round items to select them (⌘ or Shift adds to the selection), ⌘-drag (Ctrl-drag) to copy. Copies and moves show their progress with the time left, Pause and Stop, and ask before replacing anything (Replace puts what was there in the Trash). Delete moves the selection to the Trash, Shift+Delete deletes it for good (after asking; in the Trash, Delete does). Undo and Redo for renames, new folders, Move to Trash, Put Back, moves and copies, shared by every Files window. Quitting Files keeps its windows, and they reopen next time. Other apps' "Show in Folder" and folders they open land in Files too (`org.freedesktop.FileManager1`, and the default app for folders in the Velocity OS session) |
 | **Terminal** | `velocity-terminal` | Its own VT emulator: true color, alternate screen, mouse reporting, OSC 7/52, 10,000 lines of scrollback. Tabs in the title bar, with the installed shells and coding agents (Claude Code, Codex, Gemini CLI…) one click away |
 | **System Settings** | `velocity-settings` | Every pane backed by the real system (see below) |
-| **Activity Monitor** | `velocity-activity` | Every process, from `/proc`: CPU, Memory, Disk and Network tabs, a process tree, inspect, quit and force quit |
+| **Activity Monitor** | `velocity-activity` | Every process, from `/proc`: CPU, Memory, Disk, Network and GPU tabs, a process tree, inspect, quit and force quit. GPU: the card's load, clock, temperature and memory (i915, xe, amdgpu, nvidia-smi), and each of your processes' share from DRM fdinfo |
 | **Preview** | `velocity-preview` | Pictures with animated zoom, a thumbnail sidebar and EXIF orientation. Large photos decode in the background at the size shown |
 | **Calculator** | `velocity-calculator` | Basic and Scientific modes, keyboard input, copy and paste |
 | **Camera** | `velocity-camera` | Webcam preview (V4L2), a shutter with a countdown, photos saved to Pictures |
@@ -203,7 +213,7 @@ The whole desktop is in **English** and **ไทย** (Thai): the shell, every a
 | Text | HarfBuzz shaping and FreeType outlines. Inter for the UI, Google Sans and Noto for Thai and other scripts, Noto Sans CJK, Noto Color Emoji, JetBrains Mono for code |
 | Layout | Yoga flexbox, rebuilt every frame |
 | Motion | Wall-clock animations (`src/sphere/motion.h`): 120 ms to dismiss, 180 ms to open, 240 ms to travel |
-| Symbols | **Velocity OS Symbols**: 149 SVG glyphs in `data/symbols/`, tinted on the GPU |
+| Symbols | **Velocity OS Symbols**: 167 SVG glyphs in `data/symbols/`, tinted on the GPU |
 
 ![Velocity OS Symbols](screenshots/symbols.png)
 
@@ -220,8 +230,9 @@ This list is incomplete; the project is still in development.
 - **Compositor:**
   - rounded bottom window corners;
   - window capture for screen sharing (whole screens work).
-- **Files:** no system clipboard shared with other file managers, no spring-loaded folders, no undo.
-- **Activity Monitor:** no per-process network traffic, energy use or GPU.
+- **Files:** no system clipboard shared with other file managers, no spring-loaded folders.
+- **Activity Monitor:** no per-process network traffic or energy use. GPU use per process is only shown for
+  your own processes, and not with NVIDIA's own driver.
 - **Camera:** no MJPEG-only cameras, no video recording, no effects.
 - **Preview:** shows only the first frame of animated GIFs.
 - **Velocity OS installer:** encryption, Btrfs and BIOS installs are not tested yet.
@@ -237,6 +248,8 @@ sudo apt install cmake ninja-build libwayland-dev wayland-protocols libegl-dev l
   libgdk-pixbuf-2.0-dev libglib2.0-dev libpulse-dev weston
 # for velocity-compositor (optional, but the session's default):
 sudo apt install libwlroots-0.19-dev libinput-dev libseat-dev
+# at run time, for Quick Look's music, movies and PDFs (optional):
+sudo apt install ffmpeg poppler-utils
 ```
 
 Yoga is taken from the system (`libyoga-dev`) when it is there, otherwise CMake fetches v3.2.1.
@@ -293,7 +306,7 @@ and the shell doesn't ask about apps.
 - **Keys.**
   - Super: Launchpad. Alt+Space: Spotlight. F3 or Ctrl+Up: Mission Control.
   - Super+T: Terminal. Super+E: Files.
-  - Super+Shift+3 / 4 / 5: screenshots.
+  - Super+Shift+3 / 4 / 5: screenshots. Super+V: the clipboard's history.
   - Super+Space switches the keyboard layout.
 - **Logs** go to `~/.local/state/velocityos/session.log`.
 - **Remove** it with `sudo /opt/velocityos/bin/uninstall.sh`, which keeps `~/.config/velocityos`.
@@ -339,7 +352,7 @@ live desktop through installing to the first login.
 and the given apps, then saves a picture. `ACTIONS` can drive it:
 
 - `$VIN move X Y`, `click`, `key super+t`, `hold super` (velocity-vinput);
-- `velocity-shell --send launchpad|spotlight|mission-control|…`.
+- `velocity-shell --send launchpad|spotlight|clipboard|mission-control|…`.
 
 `lab-shot.sh` does the same on labwc.
 
@@ -350,6 +363,7 @@ backends instead:
 |---|---|
 | `VELOCITY_FAKE_DISKS=1` | A made-up set of disks for Disk Utility (LUKS passphrase `sphere`) |
 | `VELOCITY_FAKE_DRIVES=1` | Unmounted drives in Files |
+| `VELOCITY_FAKE_SLOW_COPY=1` | Files copies at about 8 MB/s, to see a copy's progress, Pause and Stop |
 | `VELOCITY_FAKE_NET=DIR` | Network computers and shares in Files |
 | `VELOCITY_FAKE_USERS=1`, `VELOCITY_FAKE_SERVICES=1` | Users & Groups and Sharing |
 | `VELOCITY_FAKE_FIREWALL=DIR` | The firewall: `DIR/firewall` in the status helper's format, and `DIR/listeners` (`PORT PROTO ADDR PID COMM EXE` per line) for what listens |
