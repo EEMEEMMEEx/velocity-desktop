@@ -46,12 +46,12 @@ msgstr "ทั่วไป"
 #: src/apps/settings/main.cpp:237
 #: src/shell/spotlight.cpp:56
 msgid "Accessibility"
-msgstr "การช่วยการเข้าถึง"
+msgstr "การช่วยเหลือพิเศษ"
 
 #: src/apps/settings/main.cpp:238
 #: src/shell/spotlight.cpp:57
 msgid "Appearance"
-msgstr "ลักษณะที่ปรากฏ"
+msgstr "รูปลักษณ์"
 
 #: src/apps/settings/main.cpp:239
 #: src/shell/spotlight.cpp:58
@@ -115,7 +115,7 @@ msgstr "เมาส์"
 #: src/apps/settings/main.cpp:251
 #: src/shell/spotlight.cpp:70
 msgid "Trackpad"
-msgstr "แทร็คแพด"
+msgstr "แทร็กแพด"
 
 #: src/apps/settings/main.cpp:252
 #: src/shell/spotlight.cpp:71
@@ -124,19 +124,19 @@ msgstr "เครื่องพิมพ์และสแกนเนอร์
 
 #: src/shell/access.cpp:101
 msgid "Allow “%1” to connect?"
-msgstr "อนุญาตให้ “%1” เชื่อมต่อหรือไม่"
+msgstr "อนุญาตให้ “%1” เชื่อมต่อไหม"
 
 #: src/shell/access.cpp:103
 msgid "A disk was connected. Allow Files and your apps to open it?"
-msgstr "มีดิสก์เชื่อมต่ออยู่ อนุญาตให้ตัวจัดการไฟล์และแอปของคุณเปิดดิสก์นี้หรือไม่"
+msgstr "มีดิสก์มาเชื่อมต่อ อนุญาตให้ตัวจัดการไฟล์และแอปต่าง ๆ เปิดดิสก์นี้ไหม"
 
 #: src/shell/access.cpp:104
 msgid "“%1” was connected. Allow Files and your apps to open it?"
-msgstr "“%1” เชื่อมต่ออยู่ อนุญาตให้ตัวจัดการไฟล์และแอปของคุณเปิดดิสก์นี้หรือไม่"
+msgstr "“%1” เชื่อมต่อแล้ว อนุญาตให้ตัวจัดการไฟล์และแอปต่าง ๆ เปิดดิสก์นี้ไหม"
 
 #: src/shell/access.cpp:105
 msgid "Only allow disks you know. It will open by itself next time."
-msgstr "อนุญาตเฉพาะดิสก์ที่คุณรู้จักเท่านั้น ครั้งต่อไปดิสก์นี้จะเปิดเองโดยอัตโนมัติ"
+msgstr "อนุญาตเฉพาะดิสก์ที่คุณรู้จัก ครั้งหน้าดิสก์นี้จะเปิดได้เองทันที"
 
 #: src/shell/access.cpp:171
 #: src/shell/screenshare.cpp:148
@@ -146,7 +146,7 @@ msgstr "แอป"
 
 #: src/shell/access.cpp:172
 msgid "Allow “%1” access?"
-msgstr "อนุญาตให้ “%1” เข้าถึงหรือไม่"
+msgstr "อนุญาตให้ “%1” เข้าถึงไหม"
 
 #: src/shell/access.cpp:286
 msgid "+%1 more"
@@ -154,21 +154,21 @@ msgstr "และอีก %1 รายการ"
 
 #: src/shell/access.cpp:348
 msgid "Connected. It's in Files now."
-msgstr "เชื่อมต่อแล้ว ดูได้ในตัวจัดการไฟล์"
+msgstr "เชื่อมต่อแล้ว เปิดดูได้ในตัวจัดการไฟล์"
 
 #: src/shell/access.cpp:351
 msgid "Couldn't open the disk: %1"
-msgstr "ไม่สามารถเปิดดิสก์ได้: %1"
+msgstr "เปิดดิสก์ไม่ได้: %1"
 
 #: src/shell/access.cpp:351
 msgid "Couldn't open the disk."
-msgstr "ไม่สามารถเปิดดิสก์ได้"
+msgstr "เปิดดิสก์ไม่ได้"
 
 #: src/shell/appmenus.cpp:841
 #: src/shell/appmenus.cpp:873
 #: src/shell/spotlight.cpp:294
 msgid "Application"
-msgstr "แอปพลิเคชัน"
+msgstr "แอป"
 
 #: src/shell/appmenus.cpp:1085
 #: src/shell/appmenus.cpp:1085
@@ -189,7 +189,7 @@ msgstr "ค้นหา…"
 
 #: src/shell/appmenus.cpp:1128
 msgid "Reload"
-msgstr "โหลดซ้ำ"
+msgstr "โหลดใหม่"
 
 #: src/shell/appmenus.cpp:1131
 msgid "Zoom In"
@@ -209,24 +209,24 @@ msgstr "เลิกซูม"
 
 #: src/shell/appmenus.cpp:1149
 msgid "Bring All to Front"
-msgstr "นำทั้งหมดมาไว้ด้านหน้า"
+msgstr "นำทั้งหมดมาไว้หน้าสุด"
 
 #: src/shell/appmenus.cpp:1179
 #: src/shell/appmenus.cpp:1180
 msgid "Keyboard Shortcuts"
-msgstr "คำสั่งลัดแป้นพิมพ์"
+msgstr "ปุ่มลัด"
 
 #: src/shell/auth.cpp:244
 msgid "Authentication Required"
-msgstr "ต้องมีการตรวจสอบสิทธิ์"
+msgstr "ต้องยืนยันตัวตน"
 
 #: src/shell/auth.cpp:245
 msgid "An application wants to make changes. Enter your password to allow this."
-msgstr "แอปพลิเคชันต้องการทำการเปลี่ยนแปลง ป้อนรหัสผ่านของคุณเพื่ออนุญาต"
+msgstr "แอปต้องการเปลี่ยนแปลงระบบ ใส่รหัสผ่านเพื่ออนุญาต"
 
 #: src/shell/auth.cpp:280
 msgid "Incorrect password. Try again."
-msgstr "รหัสผ่านไม่ถูกต้อง โปรดลองอีกครั้ง"
+msgstr "รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง"
 
 #: src/shell/auth.cpp:346
 msgid "Administrator Password"
@@ -234,7 +234,7 @@ msgstr "รหัสผ่านผู้ดูแลระบบ"
 
 #: src/shell/auth.cpp:349
 msgid "A command in Terminal needs your password to make changes."
-msgstr "คำสั่งในเทอร์มินัลต้องใช้รหัสผ่านของคุณเพื่อทำการเปลี่ยนแปลง"
+msgstr "คำสั่งในเทอร์มินัลต้องใช้รหัสผ่านของคุณเพื่อเปลี่ยนแปลงระบบ"
 
 #: src/shell/screenshare.cpp:43
 msgid "Built-in Display"
@@ -256,7 +256,7 @@ msgstr "ติดตั้ง xdg-desktop-portal-wlr แล้วเข้าส
 #: src/shell/spotlight.cpp:45
 #: src/shell/spotlight.cpp:335
 msgid "Actions"
-msgstr "การทำงาน"
+msgstr "คำสั่ง"
 
 #: src/shell/spotlight.cpp:46
 #: src/shell/spotlight.cpp:274
@@ -282,7 +282,7 @@ msgstr "หน้าต่างเทอร์มินัลใหม่"
 
 #: src/shell/spotlight.cpp:82
 msgid "Take Screenshot"
-msgstr "ถ่ายภาพหน้าจอ"
+msgstr "จับภาพหน้าจอ"
 
 #: src/shell/spotlight.cpp:278
 msgid "Calculator · Return to copy"
@@ -290,7 +290,7 @@ msgstr "เครื่องคิดเลข · กด Return เพื่อ
 
 #: src/shell/spotlight.cpp:321
 msgid "Action"
-msgstr "การทำงาน"
+msgstr "คำสั่ง"
 
 #: src/shell/spotlight.cpp:332
 msgid "Calculator"
@@ -310,5 +310,5 @@ msgstr "ค้นหาในคลิปบอร์ด"
 
 #: src/shell/spotlight.cpp:618
 msgid "The clipboard is empty"
-msgstr "คลิปบอร์ดว่างเปล่า"
+msgstr "คลิปบอร์ดว่าง"
 

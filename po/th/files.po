@@ -17,7 +17,7 @@ msgstr "ข้อมูลเพิ่มเติม:"
 
 #: src/apps/files/info.cpp:40
 msgid "Name & Extension:"
-msgstr "ชื่อและนามสกุล:"
+msgstr "ชื่อและนามสกุลไฟล์:"
 
 #: src/apps/files/info.cpp:40
 msgid "Comments:"
@@ -29,7 +29,7 @@ msgstr "เปิดด้วย:"
 
 #: src/apps/files/info.cpp:41
 msgid "Preview:"
-msgstr "แสดงตัวอย่าง:"
+msgstr "ภาพตัวอย่าง:"
 
 #: src/apps/files/info.cpp:41
 msgid "Sharing & Permissions:"
@@ -45,31 +45,31 @@ msgstr "อ่านอย่างเดียว"
 
 #: src/apps/files/info.cpp:50
 msgid "Write only (Drop Box)"
-msgstr "เขียนอย่างเดียว (Drop Box)"
+msgstr "เขียนอย่างเดียว (กล่องรับไฟล์)"
 
 #: src/apps/files/info.cpp:50
 msgid "No Access"
-msgstr "ไม่มีสิทธิ์เข้าถึง"
+msgstr "ไม่มีสิทธิ์"
 
 #: src/apps/files/info.cpp:99
 msgid "%1 Info"
-msgstr "ข้อมูล %1"
+msgstr "ข้อมูลของ %1"
 
 #: src/apps/files/info.cpp:172
 msgid "Comments can't be saved here (%1)."
-msgstr "ไม่สามารถบันทึกหมายเหตุที่นี่ได้ (%1)"
+msgstr "บันทึกหมายเหตุที่นี่ไม่ได้ (%1)"
 
 #: src/apps/files/info.cpp:238
 msgid "The item couldn't be changed: %1"
-msgstr "ไม่สามารถเปลี่ยนรายการได้: %1"
+msgstr "แก้ไขรายการนี้ไม่ได้: %1"
 
 #: src/apps/files/info.cpp:246
 msgid "All documents of the kind “%1” now open with %2."
-msgstr "เอกสารประเภท “%1” ทั้งหมดจะเปิดด้วย %2"
+msgstr "จากนี้ไป เอกสารประเภท “%1” ทั้งหมดจะเปิดด้วย %2"
 
 #: src/apps/files/info.cpp:249
 msgid "The default couldn't be changed."
-msgstr "ไม่สามารถเปลี่ยนค่าเริ่มต้นได้"
+msgstr "เปลี่ยนค่าเริ่มต้นไม่ได้"
 
 #: src/apps/files/info.cpp:306
 #: src/apps/files/info.cpp:350
@@ -118,35 +118,35 @@ msgstr "เพิ่มแท็ก…"
 
 #: src/apps/files/info.cpp:349
 msgid "Volume"
-msgstr "ไดรฟ์ข้อมูล"
+msgstr "วอลุ่ม"
 
 #: src/apps/files/info.cpp:353
 msgid "%2 on disk for %1 item"
-msgstr "%2 บนดิสก์ สำหรับ %1 รายการ"
+msgstr "ใช้พื้นที่ดิสก์ %2 สำหรับ %1 รายการ"
 
 #: src/apps/files/info.cpp:353
 msgid "%2 on disk for %1 items"
-msgstr "%2 บนดิสก์ สำหรับ %1 รายการ"
+msgstr "ใช้พื้นที่ดิสก์ %2 สำหรับ %1 รายการ"
 
 #: src/apps/files/info.cpp:360
 msgid "%1 byte (%2 on disk)"
-msgstr "%1 ไบต์ (%2 บนดิสก์)"
+msgstr "%1 ไบต์ (ใช้บนดิสก์ %2)"
 
 #: src/apps/files/info.cpp:360
 msgid "%1 bytes (%2 on disk)"
-msgstr "%1 ไบต์ (%2 บนดิสก์)"
+msgstr "%1 ไบต์ (ใช้บนดิสก์ %2)"
 
 #: src/apps/files/info.cpp:366
 msgid "Stationery pad"
-msgstr "แม่แบบ"
+msgstr "ใช้เป็นแม่แบบ"
 
 #: src/apps/files/info.cpp:368
 msgid "Locked"
-msgstr "ล็อก"
+msgstr "ล็อกไว้"
 
 #: src/apps/files/info.cpp:380
 msgid "Hide extension"
-msgstr "ซ่อนนามสกุล"
+msgstr "ซ่อนนามสกุลไฟล์"
 
 #: src/apps/files/info.cpp:393
 #: src/apps/files/info.cpp:484
@@ -156,7 +156,7 @@ msgstr "%1 (ค่าเริ่มต้น)"
 
 #: src/apps/files/info.cpp:401
 msgid "Use this application to open all documents like this one."
-msgstr "ใช้แอปพลิเคชันนี้เพื่อเปิดเอกสารทั้งหมดที่เป็นแบบเดียวกับเอกสารนี้"
+msgstr "ใช้แอปนี้เปิดเอกสารแบบนี้ทุกไฟล์"
 
 #: src/apps/files/info.cpp:408
 msgid "Change All…"
@@ -164,11 +164,11 @@ msgstr "เปลี่ยนทั้งหมด…"
 
 #: src/apps/files/info.cpp:420
 msgid "You can read and write"
-msgstr "คุณสามารถอ่านและเขียนได้"
+msgstr "คุณอ่านและเขียนได้"
 
 #: src/apps/files/info.cpp:420
 msgid "You can only read"
-msgstr "คุณสามารถอ่านได้อย่างเดียว"
+msgstr "คุณอ่านได้อย่างเดียว"
 
 #: src/apps/files/info.cpp:420
 msgid "You have no access"
@@ -192,7 +192,7 @@ msgstr "รายการโปรด"
 
 #: src/apps/files/main.cpp:58
 msgid "Locations"
-msgstr "ตำแหน่งที่ตั้ง"
+msgstr "ตำแหน่ง"
 
 #: src/apps/files/main.cpp:292
 msgid "Choose a Folder"
@@ -200,15 +200,15 @@ msgstr "เลือกโฟลเดอร์"
 
 #: src/apps/files/main.cpp:444
 msgid "The name “%1” can't be used."
-msgstr "ไม่สามารถใช้ชื่อ “%1” ได้"
+msgstr "ใช้ชื่อ “%1” ไม่ได้"
 
 #: src/apps/files/main.cpp:454
 msgid "“%1” already exists. Do you want to replace it?"
-msgstr "มี “%1” อยู่แล้ว คุณต้องการแทนที่หรือไม่"
+msgstr "มี “%1” อยู่แล้ว ต้องการแทนที่ไหม"
 
 #: src/apps/files/main.cpp:455
 msgid "A file with the same name already exists in “%1”. Replacing it will overwrite its current contents."
-msgstr "มีไฟล์ชื่อเดียวกันอยู่แล้วใน “%1” การแทนที่จะเขียนทับเนื้อหาปัจจุบันของไฟล์นั้น"
+msgstr "ใน “%1” มีไฟล์ชื่อเดียวกันอยู่แล้ว ถ้าแทนที่ เนื้อหาเดิมของไฟล์นั้นจะถูกเขียนทับ"
 
 #: src/apps/files/main.cpp:492
 msgid "Save As:"
@@ -220,15 +220,15 @@ msgstr "เลือก"
 
 #: src/apps/files/main.cpp:658
 msgid "The items couldn't be moved."
-msgstr "ไม่สามารถย้ายรายการได้"
+msgstr "ย้ายรายการไม่ได้"
 
 #: src/apps/files/main.cpp:658
 msgid "The items couldn't be copied."
-msgstr "ไม่สามารถคัดลอกรายการได้"
+msgstr "คัดลอกรายการไม่ได้"
 
 #: src/apps/files/main.cpp:745
 msgid "“%1” can't be opened."
-msgstr "ไม่สามารถเปิด “%1” ได้"
+msgstr "เปิด “%1” ไม่ได้"
 
 #: src/apps/files/main.cpp:752
 msgid "“%1” is in the Trash."
@@ -236,29 +236,29 @@ msgstr "“%1” อยู่ในถังขยะ"
 
 #: src/apps/files/main.cpp:752
 msgid "To use this item, first drag it out of the Trash (or use Put Back)."
-msgstr "หากต้องการใช้รายการนี้ ให้ลากออกจากถังขยะก่อน (หรือใช้ นำกลับคืน)"
+msgstr "ถ้าจะใช้รายการนี้ ให้ลากออกจากถังขยะก่อน (หรือใช้ “ย้ายกลับที่เดิม”)"
 
 #: src/apps/files/main.cpp:758
 msgid "The document “%1” couldn't be opened."
-msgstr "ไม่สามารถเปิดเอกสาร “%1” ได้"
+msgstr "เปิดเอกสาร “%1” ไม่ได้"
 
 #: src/apps/files/main.cpp:796
 msgid "“%1” can't be renamed."
-msgstr "ไม่สามารถเปลี่ยนชื่อ “%1” ได้"
+msgstr "เปลี่ยนชื่อ “%1” ไม่ได้"
 
 #: src/apps/files/main.cpp:808
 #: src/apps/files/ops.cpp:87
 msgid "The folder couldn't be created."
-msgstr "ไม่สามารถสร้างโฟลเดอร์ได้"
+msgstr "สร้างโฟลเดอร์ไม่ได้"
 
 #: src/apps/files/main.cpp:821
 #: src/apps/files/main.cpp:1571
 msgid "The items couldn't be moved to the Trash."
-msgstr "ไม่สามารถย้ายรายการไปที่ถังขยะได้"
+msgstr "ย้ายรายการไปถังขยะไม่ได้"
 
 #: src/apps/files/main.cpp:830
 msgid "The item couldn't be put back."
-msgstr "ไม่สามารถนำรายการกลับคืนได้"
+msgstr "ย้ายรายการกลับที่เดิมไม่ได้"
 
 #: src/apps/files/main.cpp:879
 #: src/apps/files/main.cpp:886
@@ -274,7 +274,7 @@ msgstr "โฟลเดอร์"
 #: src/apps/files/main.cpp:880
 #: src/apps/files/main.cpp:896
 msgid "Contains: %1"
-msgstr "มี: %1"
+msgstr "ภายในมี: %1"
 
 #: src/apps/files/main.cpp:881
 #: src/apps/files/main.cpp:900
@@ -283,7 +283,7 @@ msgstr "ตำแหน่ง: %1"
 
 #: src/apps/files/main.cpp:882
 msgid "Available: %1"
-msgstr "ใช้ได้: %1"
+msgstr "ว่าง: %1"
 
 #: src/apps/files/main.cpp:887
 msgid "ID: %1"
@@ -295,11 +295,11 @@ msgstr "ขนาด: %1"
 
 #: src/apps/files/main.cpp:903
 msgid "Originally in: %1"
-msgstr "ตำแหน่งเดิม: %1"
+msgstr "ที่เดิม: %1"
 
 #: src/apps/files/main.cpp:906
 msgid "(and %1 more selected)"
-msgstr "(และอีก %1 รายการที่เลือก)"
+msgstr "(และที่เลือกไว้อีก %1 รายการ)"
 
 #: src/apps/files/main.cpp:939
 #: src/apps/files/main.cpp:1018
@@ -318,12 +318,12 @@ msgstr "เปิดด้วย"
 #: src/apps/files/main.cpp:957
 #: src/apps/files/main.cpp:1025
 msgid "Put Back"
-msgstr "นำกลับคืน"
+msgstr "ย้ายกลับที่เดิม"
 
 #: src/apps/files/main.cpp:958
 #: src/apps/files/main.cpp:1025
 msgid "Move to Trash"
-msgstr "ย้ายไปที่ถังขยะ"
+msgstr "ย้ายไปถังขยะ"
 
 #: src/apps/files/main.cpp:960
 #: src/apps/files/main.cpp:978
@@ -333,11 +333,11 @@ msgstr "ดูข้อมูล"
 
 #: src/apps/files/main.cpp:961
 msgid "Quick Look “%1”"
-msgstr "Quick Look “%1”"
+msgstr "ดูด่วน “%1”"
 
 #: src/apps/files/main.cpp:961
 msgid "Quick Look %1 Items"
-msgstr "Quick Look %1 รายการ"
+msgstr "ดูด่วน %1 รายการ"
 
 #: src/apps/files/main.cpp:964
 #: src/apps/files/main.cpp:1024
@@ -364,7 +364,7 @@ msgstr "ตัด %1 รายการ"
 #: src/apps/files/main.cpp:991
 #: src/apps/files/main.cpp:1021
 msgid "New Terminal at Folder"
-msgstr "เทอร์มินัลใหม่ที่โฟลเดอร์"
+msgstr "เปิดเทอร์มินัลที่โฟลเดอร์นี้"
 
 #: src/apps/files/main.cpp:975
 #: src/apps/files/main.cpp:1020
@@ -378,11 +378,11 @@ msgstr "เรียงตาม"
 #: src/apps/files/main.cpp:990
 #: src/apps/files/main.cpp:1037
 msgid "Show Hidden Files"
-msgstr "แสดงไฟล์ที่ซ่อนอยู่"
+msgstr "แสดงไฟล์ที่ซ่อนไว้"
 
 #: src/apps/files/main.cpp:1022
 msgid "Quick Look"
-msgstr "Quick Look"
+msgstr "ดูด่วน"
 
 #: src/apps/files/main.cpp:1033
 msgid "Sort by Name"
@@ -410,33 +410,33 @@ msgstr "ไปข้างหน้า"
 
 #: src/apps/files/main.cpp:1039
 msgid "Enclosing Folder"
-msgstr "โฟลเดอร์ที่บรรจุ"
+msgstr "โฟลเดอร์ชั้นบน"
 
 #: src/apps/files/main.cpp:1064
 msgid "The document couldn't be opened."
-msgstr "ไม่สามารถเปิดเอกสารได้"
+msgstr "เปิดเอกสารไม่ได้"
 
 #: src/apps/files/main.cpp:1106
 msgid "Are you sure you want to permanently erase the item in the Trash?"
-msgstr "คุณแน่ใจหรือไม่ว่าต้องการลบรายการในถังขยะอย่างถาวร"
+msgstr "ลบรายการในถังขยะอย่างถาวรเลยไหม"
 
 #: src/apps/files/main.cpp:1108
 msgid "You can't undo this action."
-msgstr "คุณไม่สามารถเลิกทำการกระทำนี้ได้"
+msgstr "ทำแล้วย้อนกลับไม่ได้"
 
 #: src/apps/files/main.cpp:1111
 msgid "Some items couldn't be erased."
-msgstr "ไม่สามารถลบบางรายการได้"
+msgstr "ลบบางรายการไม่ได้"
 
 #: src/apps/files/main.cpp:1581
 #: src/apps/files/ops.cpp:298
 msgid "“%1” can't be moved into itself."
-msgstr "ไม่สามารถย้าย “%1” เข้าไปในตัวเองได้"
+msgstr "ย้าย “%1” เข้าไปในตัวเองไม่ได้"
 
 #: src/apps/files/main.cpp:1582
 #: src/apps/files/ops.cpp:298
 msgid "“%1” can't be copied into itself."
-msgstr "ไม่สามารถคัดลอก “%1” เข้าไปในตัวเองได้"
+msgstr "คัดลอก “%1” เข้าไปในตัวเองไม่ได้"
 
 #: src/apps/files/main.cpp:1731
 msgid "Empty"
@@ -444,11 +444,11 @@ msgstr "ล้าง"
 
 #: src/apps/files/main.cpp:1816
 msgid "The Trash is empty"
-msgstr "ถังขยะว่างเปล่า"
+msgstr "ถังขยะว่าง"
 
 #: src/apps/files/main.cpp:1816
 msgid "This folder is empty"
-msgstr "โฟลเดอร์นี้ว่างเปล่า"
+msgstr "โฟลเดอร์นี้ว่าง"
 
 #: src/apps/files/main.cpp:1868
 msgid "Moving %1 item…"
@@ -468,15 +468,15 @@ msgstr "กำลังคัดลอก %1 รายการ…"
 
 #: src/apps/files/main.cpp:1872
 msgid "%1 item, %2 available"
-msgstr "%1 รายการ, ใช้ได้ %2"
+msgstr "%1 รายการ, ว่าง %2"
 
 #: src/apps/files/main.cpp:1872
 msgid "%1 items, %2 available"
-msgstr "%1 รายการ, ใช้ได้ %2"
+msgstr "%1 รายการ, ว่าง %2"
 
 #: src/apps/files/main.cpp:1874
 msgid "%1 of %2 selected, %3 available"
-msgstr "เลือก %1 จาก %2 รายการ, ใช้ได้ %3"
+msgstr "เลือก %1 จาก %2 รายการ, ว่าง %3"
 
 #: src/apps/files/main.cpp:1874
 msgid "%1 of %2 selected"
@@ -488,11 +488,11 @@ msgstr "สำเนา"
 
 #: src/apps/files/ops.cpp:75
 msgid "A name can't be empty."
-msgstr "ชื่อต้องไม่ว่างเปล่า"
+msgstr "ชื่อต้องไม่ว่าง"
 
 #: src/apps/files/ops.cpp:76
 msgid "The name “%1” is reserved by the system."
-msgstr "ชื่อ “%1” ถูกสงวนไว้สำหรับระบบ"
+msgstr "ชื่อ “%1” สงวนไว้สำหรับระบบ"
 
 #: src/apps/files/ops.cpp:77
 msgid "A name can't contain “/”."
@@ -508,23 +508,23 @@ msgstr "โฟลเดอร์ไม่มีชื่อ"
 
 #: src/apps/files/ops.cpp:101
 msgid "The name “%1” is already taken. Please choose a different name."
-msgstr "มีการใช้ชื่อ “%1” แล้ว โปรดเลือกชื่ออื่น"
+msgstr "ชื่อ “%1” ถูกใช้แล้ว เลือกชื่ออื่น"
 
 #: src/apps/files/ops.cpp:122
 msgid "“%1” can't be moved to the Trash: %2"
-msgstr "ไม่สามารถย้าย “%1” ไปที่ถังขยะได้: %2"
+msgstr "ย้าย “%1” ไปถังขยะไม่ได้: %2"
 
 #: src/apps/files/ops.cpp:122
 msgid "unknown error"
-msgstr "ข้อผิดพลาดที่ไม่รู้จัก"
+msgstr "ข้อผิดพลาดที่ไม่ทราบสาเหตุ"
 
 #: src/apps/files/ops.cpp:143
 msgid "Velocity OS doesn't know where “%1” came from."
-msgstr "Velocity OS ไม่ทราบว่า “%1” มาจากที่ใด"
+msgstr "Velocity OS ไม่รู้ว่า “%1” มาจากที่ไหน"
 
 #: src/apps/files/ops.cpp:144
 msgid "An item named “%1” already exists in “%2”."
-msgstr "มีรายการชื่อ “%1” อยู่แล้วใน “%2”"
+msgstr "ใน “%2” มีรายการชื่อ “%1” อยู่แล้ว"
 
 #: src/apps/files/ops.cpp:192
 #: src/apps/files/ops.cpp:198
@@ -533,36 +533,36 @@ msgstr "เอกสาร"
 
 #: src/apps/files/ops.cpp:223
 msgid "The application couldn't be opened."
-msgstr "ไม่สามารถเปิดแอปพลิเคชันได้"
+msgstr "เปิดแอปไม่ได้"
 
 #: src/apps/files/ops.cpp:236
 msgid "There is no application set to open the document “%1”."
-msgstr "ไม่มีแอปพลิเคชันที่ตั้งไว้ให้เปิดเอกสาร “%1”"
+msgstr "ไม่มีแอปที่ตั้งไว้ให้เปิดเอกสาร “%1”"
 
 #: src/apps/files/ops.cpp:266
 msgid "The application isn't installed any more."
-msgstr "ไม่ได้ติดตั้งแอปพลิเคชันนี้แล้ว"
+msgstr "ไม่ได้ติดตั้งแอปนี้แล้ว"
 
 #: src/apps/files/ops.cpp:308
 #: src/apps/files/ops.cpp:320
 msgid "“%1” couldn't be moved: %2"
-msgstr "ไม่สามารถย้าย “%1” ได้: %2"
+msgstr "ย้าย “%1” ไม่ได้: %2"
 
 #: src/apps/files/ops.cpp:320
 msgid "“%1” couldn't be copied: %2"
-msgstr "ไม่สามารถคัดลอก “%1” ได้: %2"
+msgstr "คัดลอก “%1” ไม่ได้: %2"
 
 #: src/apps/files/quicklook.cpp:319
 msgid "(empty document)"
-msgstr "(เอกสารว่างเปล่า)"
+msgstr "(เอกสารว่าง)"
 
 #: src/apps/files/quicklook.cpp:324
 msgid "Rendering the document…"
-msgstr "กำลังแสดงเอกสาร…"
+msgstr "กำลังแสดงผลเอกสาร…"
 
 #: src/apps/files/quicklook.cpp:324
 msgid "Loading the movie…"
-msgstr "กำลังโหลดภาพยนตร์…"
+msgstr "กำลังโหลดวิดีโอ…"
 
 #: src/apps/files/quicklook.cpp:332
 msgid "Open in Files"
@@ -580,14 +580,14 @@ msgstr "แก้ไขล่าสุด %1"
 #. shown in Terminal after a program run from Files ends
 #: src/apps/files/main.cpp:789
 msgid "Process completed"
-msgstr "กระบวนการเสร็จสิ้น"
+msgstr "โปรเซสจบการทำงาน"
 
 #: src/apps/files/main.cpp:794
 msgid "Terminal couldn't be opened."
 msgstr "เปิดเทอร์มินัลไม่ได้"
 
 msgid "Connect to Server…"
-msgstr "เชื่อมต่อกับเซิร์ฟเวอร์…"
+msgstr "เชื่อมต่อเซิร์ฟเวอร์…"
 
 msgid "Looking for shared folders…"
 msgstr "กำลังค้นหาโฟลเดอร์ที่แชร์…"
@@ -596,7 +596,7 @@ msgid "Looking for computers…"
 msgstr "กำลังค้นหาคอมพิวเตอร์…"
 
 msgid "Couldn't list what this server shares"
-msgstr "แสดงรายการที่เซิร์ฟเวอร์นี้แชร์ไม่ได้"
+msgstr "ดูรายการที่เซิร์ฟเวอร์นี้แชร์ไม่ได้"
 
 msgid "No shared folders"
 msgstr "ไม่มีโฟลเดอร์ที่แชร์"
@@ -605,31 +605,31 @@ msgid "No computers found"
 msgstr "ไม่พบคอมพิวเตอร์"
 
 msgid "Connect to a share by its address instead."
-msgstr "เชื่อมต่อกับโฟลเดอร์ที่แชร์ด้วยที่อยู่ของมันแทน"
+msgstr "เชื่อมต่อโฟลเดอร์ที่แชร์ด้วยที่อยู่แทน"
 
 msgid "Computers and NAS that share files on this network show here (SMB, Bonjour, WS-Discovery)."
 msgstr "คอมพิวเตอร์และ NAS ที่แชร์ไฟล์ในเครือข่ายนี้จะแสดงที่นี่ (SMB, Bonjour, WS-Discovery)"
 
 msgid "Connecting to “%1”…"
-msgstr "กำลังเชื่อมต่อกับ “%1”…"
+msgstr "กำลังเชื่อมต่อ “%1”…"
 
 msgid "There was a problem connecting to the server “%1”."
-msgstr "เกิดปัญหาในการเชื่อมต่อกับเซิร์ฟเวอร์ “%1”"
+msgstr "เชื่อมต่อเซิร์ฟเวอร์ “%1” ไม่สำเร็จ"
 
 msgid "The login was cancelled."
 msgstr "ยกเลิกการเข้าสู่ระบบแล้ว"
 
 msgid "Can't connect to that address"
-msgstr "เชื่อมต่อกับที่อยู่นั้นไม่ได้"
+msgstr "เชื่อมต่อที่อยู่นี้ไม่ได้"
 
 msgid "“%1” couldn't be disconnected."
 msgstr "ตัดการเชื่อมต่อ “%1” ไม่ได้"
 
 msgid "“%1” couldn't be ejected."
-msgstr "นำ “%1” ออกไม่ได้"
+msgstr "ดีด “%1” ออกไม่ได้"
 
 msgid "Connect to Server"
-msgstr "เชื่อมต่อกับเซิร์ฟเวอร์"
+msgstr "เชื่อมต่อเซิร์ฟเวอร์"
 
 msgid "SMB, NFS, AFP, SFTP, FTP or WebDAV, such as smb://nas.local/share, nfs://server/export or sftp://user@host"
 msgstr "SMB, NFS, AFP, SFTP, FTP หรือ WebDAV เช่น smb://nas.local/share, nfs://server/export หรือ sftp://user@host"
@@ -638,10 +638,10 @@ msgid "Recent Servers"
 msgstr "เซิร์ฟเวอร์ล่าสุด"
 
 msgid "Enter your name and password"
-msgstr "ป้อนชื่อและรหัสผ่านของคุณ"
+msgstr "ใส่ชื่อและรหัสผ่าน"
 
 msgid "Guest"
-msgstr "แขก"
+msgstr "ผู้เยี่ยมชม"
 
 msgid "Registered User"
 msgstr "ผู้ใช้ที่ลงทะเบียน"
@@ -659,10 +659,10 @@ msgid "Remember this password"
 msgstr "จำรหัสผ่านนี้"
 
 msgid "Enter a server address, such as smb://nas.local/share."
-msgstr "ป้อนที่อยู่เซิร์ฟเวอร์ เช่น smb://nas.local/share"
+msgstr "ใส่ที่อยู่เซิร์ฟเวอร์ เช่น smb://nas.local/share"
 
 msgid "“%1” isn't a kind of server Files can connect to. Use SMB, NFS, AFP, SFTP, FTP or WebDAV."
-msgstr "“%1” ไม่ใช่เซิร์ฟเวอร์ประเภทที่ตัวจัดการไฟล์เชื่อมต่อได้ ใช้ SMB, NFS, AFP, SFTP, FTP หรือ WebDAV"
+msgstr "ตัวจัดการไฟล์เชื่อมต่อเซิร์ฟเวอร์ประเภท “%1” ไม่ได้ ใช้ SMB, NFS, AFP, SFTP, FTP หรือ WebDAV"
 
 msgid "A server address has no spaces."
 msgstr "ที่อยู่เซิร์ฟเวอร์ต้องไม่มีช่องว่าง"
@@ -710,25 +710,25 @@ msgid "Move Items Here"
 msgstr "ย้ายรายการมาที่นี่"
 
 msgid "as Columns"
-msgstr "เป็นคอลัมน์"
+msgstr "แบบคอลัมน์"
 
 msgid "as Gallery"
-msgstr "เป็นแกลเลอรี"
+msgstr "แบบแกลเลอรี"
 
 msgid "Library"
 msgstr "คลัง"
 
 msgid "Are you sure you want to delete “%1”?"
-msgstr "แน่ใจหรือไม่ว่าต้องการลบ “%1”"
+msgstr "ลบ “%1” ไหม"
 
 msgid "Are you sure you want to delete these %1 items?"
-msgstr "แน่ใจหรือไม่ว่าต้องการลบ %1 รายการนี้"
+msgstr "ลบ %1 รายการนี้ไหม"
 
 msgid "This item will be deleted immediately. You can't undo this action."
-msgstr "รายการนี้จะถูกลบทันที และไม่สามารถเลิกทำได้"
+msgstr "รายการนี้จะถูกลบทันที และย้อนกลับไม่ได้"
 
 msgid "These items will be deleted immediately. You can't undo this action."
-msgstr "รายการเหล่านี้จะถูกลบทันที และไม่สามารถเลิกทำได้"
+msgstr "รายการเหล่านี้จะถูกลบทันที และย้อนกลับไม่ได้"
 
 msgid "Some items couldn't be deleted."
 msgstr "ลบบางรายการไม่ได้"
@@ -749,7 +749,7 @@ msgid "Modified %1"
 msgstr "แก้ไขเมื่อ %1"
 
 msgid "“%1” is read-only"
-msgstr "“%1” เป็นแบบอ่านอย่างเดียว"
+msgstr "“%1” อ่านได้อย่างเดียว"
 
 msgid "Windows didn't shut down fully (it was hibernated, or Fast Startup is on), so this drive was opened read-only. Shut Windows down fully to change files on it."
 msgstr "Windows ไม่ได้ปิดเครื่องอย่างสมบูรณ์ (ไฮเบอร์เนตไว้ หรือเปิด Fast Startup อยู่) จึงเปิดไดรฟ์นี้แบบอ่านอย่างเดียว ปิด Windows ให้สมบูรณ์ก่อนหากต้องการแก้ไขไฟล์ในไดรฟ์นี้"

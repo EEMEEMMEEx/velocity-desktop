@@ -213,7 +213,7 @@ void Shell::shellAction(int action) {
         if (!n) break;
         showAlert(trn("Are you sure you want to permanently erase the %1 item in the Trash?",
                       "Are you sure you want to permanently erase the %1 items in the Trash?", (long long)n),
-                  tr("You can’t undo this action."), tr("Empty Trash"), true, [this] {
+                  tr("You can't undo this action."), tr("Empty Trash"), true, [this] {
                       sys::emptyTrash();
                       trashChecked_ = -10;   // the Dock icon follows on the next tick
                   });

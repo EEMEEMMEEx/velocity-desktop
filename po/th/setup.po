@@ -13,7 +13,7 @@ msgid "Select Your Language"
 msgstr "เลือกภาษาของคุณ"
 
 msgid "Menus, apps and messages use it."
-msgstr "ใช้กับเมนู แอป และข้อความต่างๆ"
+msgstr "ใช้กับเมนู แอป และข้อความต่าง ๆ"
 
 msgid "Select Your Country or Region"
 msgstr "เลือกประเทศหรือภูมิภาคของคุณ"
@@ -22,7 +22,7 @@ msgid "Dates, times, numbers and money are written its way."
 msgstr "วันที่ เวลา ตัวเลข และสกุลเงินจะแสดงตามรูปแบบนั้น"
 
 msgid "Make Velocity OS work for you. You can change these, and more, in System Settings."
-msgstr "ปรับ Velocity OS ให้เหมาะกับคุณ เปลี่ยนค่าเหล่านี้และอื่นๆ ได้ในการตั้งค่าระบบ"
+msgstr "ปรับ Velocity OS ให้เหมาะกับคุณ เปลี่ยนค่าเหล่านี้และอื่น ๆ ได้ในตั้งค่าระบบ"
 
 msgid "Data & Privacy"
 msgstr "ข้อมูลและความเป็นส่วนตัว"
@@ -34,7 +34,7 @@ msgid "Written and Spoken Languages"
 msgstr "ภาษาเขียนและภาษาพูด"
 
 msgid "The keyboard layouts you type with. Switch between them with Super+Space."
-msgstr "รูปแบบแป้นพิมพ์ที่คุณใช้พิมพ์ สลับไปมาได้ด้วย Super+Space"
+msgstr "ผังแป้นพิมพ์ที่คุณใช้พิมพ์ สลับไปมาได้ด้วย Super+Space"
 
 msgid "Select Your Time Zone"
 msgstr "เลือกเขตเวลาของคุณ"
@@ -46,15 +46,15 @@ msgid "Choose Your Look"
 msgstr "เลือกรูปลักษณ์ของคุณ"
 
 msgid "Select an appearance. You can change it later in System Settings."
-msgstr "เลือกลักษณะที่ปรากฏ เปลี่ยนภายหลังได้ในการตั้งค่าระบบ"
+msgstr "เลือกรูปลักษณ์ เปลี่ยนภายหลังได้ในตั้งค่าระบบ"
 
 msgid "Your computer is ready. Everything you chose is in System Settings, if you change your mind."
-msgstr "คอมพิวเตอร์ของคุณพร้อมแล้ว ถ้าเปลี่ยนใจ ทุกอย่างที่เลือกไว้แก้ได้ในการตั้งค่าระบบ"
+msgstr "คอมพิวเตอร์ของคุณพร้อมแล้ว ถ้าเปลี่ยนใจ ทุกอย่างที่เลือกไว้แก้ได้ในตั้งค่าระบบ"
 
 msgid "Fewer moving effects on the screen."
 msgstr "ลดเอฟเฟกต์ที่เคลื่อนไหวบนหน้าจอ"
 
-msgid "Stronger edges and colours."
+msgid "Stronger edges and colors."
 msgstr "ขอบและสีชัดขึ้น"
 
 msgid "Larger text"
@@ -66,8 +66,8 @@ msgstr "ข้อความทุกที่ใหญ่ขึ้นหนึ
 msgid "Your files stay on this computer"
 msgstr "ไฟล์ของคุณอยู่ในคอมพิวเตอร์เครื่องนี้"
 
-msgid "Velocity OS doesn’t send your documents, photos or messages anywhere."
-msgstr "Velocity OS ไม่ส่งเอกสาร รูปภาพ หรือข้อความของคุณไปที่ใด"
+msgid "Velocity OS doesn't send your documents, photos or messages anywhere."
+msgstr "Velocity OS ไม่ส่งเอกสาร รูปภาพ หรือข้อความของคุณไปไหนเลย"
 
 msgid "No analytics"
 msgstr "ไม่มีการเก็บสถิติ"
@@ -79,7 +79,7 @@ msgid "You choose what apps can use"
 msgstr "คุณเลือกเองว่าแอปใช้อะไรได้"
 
 msgid "Apps ask before they use the camera, microphone or your files. Privacy & Security has the list."
-msgstr "แอปจะขออนุญาตก่อนใช้กล้อง ไมโครโฟน หรือไฟล์ของคุณ ดูรายการได้ใน ความเป็นส่วนตัวและความปลอดภัย"
+msgstr "แอปจะขออนุญาตก่อนใช้กล้อง ไมโครโฟน หรือไฟล์ของคุณ ดูรายการได้ที่หน้าความเป็นส่วนตัวและความปลอดภัย"
 
 msgid "Used when you log in"
 msgstr "ใช้ตอนเข้าสู่ระบบ"

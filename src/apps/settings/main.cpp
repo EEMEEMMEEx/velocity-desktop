@@ -710,7 +710,7 @@ Builder SystemSettings::paneBuilder(int i) {
 void SystemSettings::joinWifi(const S::WifiNet& n) {
     std::string ssid = n.ssid;
     auto done = [this, ssid](bool ok, const std::string& err) {
-        if (!ok) alert(trf("Could not join “%1”", ssid), err.empty() ? tr("The network didn't accept the connection.") : err);
+        if (!ok) alert(trf("Couldn't join “%1”", ssid), err.empty() ? tr("The network didn't accept the connection.") : err);
         redraw();
     };
     if (n.known || !n.secure) {
@@ -852,7 +852,7 @@ Page SystemSettings::bluetoothPage() {
             r.button = d.connected ? tr("Disconnect") : tr("Connect");
             bool c = d.connected;
             r.act = [this, path, c, failed] {
-                S::btConnect(path, !c, failed(c ? N_("Could not disconnect") : N_("Connection failed")));
+                S::btConnect(path, !c, failed(c ? N_("Couldn't disconnect") : N_("Connection failed")));
                 redraw();
             };
             mine.rows.push_back(r);
@@ -925,7 +925,7 @@ Group SystemSettings::vpnGroup() {
         Row r = toggle(v.name, v.active || v.connecting, [this, vc](bool on) {
             if (on) connectVpn(vc);
             else S::vpnDisconnect(vc.path, [this](bool ok, const std::string& e) {
-                if (!ok) alert(tr("Could not disconnect"), e);
+                if (!ok) alert(tr("Couldn't disconnect"), e);
                 S::refreshNetwork();
                 redraw();
             });
@@ -1294,7 +1294,7 @@ void SystemSettings::rename() {
         [this](const std::string& s) {
             if (s.empty()) return;
             S::setHostname(s, [this](bool ok, const std::string& e) {
-                if (!ok) alert(tr("Could not rename this computer"), e);
+                if (!ok) alert(tr("Couldn't rename this computer"), e);
                 redraw();
             });
         },
@@ -1520,7 +1520,7 @@ Page SystemSettings::downloadServer() {
             {"universe", N_("Free software maintained by the community")},
             {"multiverse", N_("Software restricted by copyright or legal issues")},
             {"contrib", N_("Free software that depends on non-free software")},
-            {"non-free", N_("Software with restrictive licences")},
+            {"non-free", N_("Software with restrictive licenses")},
             {"non-free-firmware", N_("Firmware for devices")}};
         Group c{trf("Software from %1", distro)};
         for (auto& comp : mir::aptComponents()) {
@@ -1864,7 +1864,7 @@ Page SystemSettings::language() {
                 redraw();
                 kbd::installLocale(region, [this](bool ok) {
                     installingLocale_ = false;
-                    if (!ok) alert(tr("Could not install the region's formats"), tr("Generating the locale needs an administrator's password."));
+                    if (!ok) alert(tr("Couldn't install the region's formats"), tr("Generating the locale needs an administrator's password."));
                     redraw();
                 });
             });
@@ -2137,7 +2137,7 @@ Page SystemSettings::sharing() {
                             sharingUnlocked_ = still;
                             redraw();
                         });
-                        alert(on ? tr("Could not turn the service on") : tr("Could not turn the service off"), e);
+                        alert(on ? tr("Couldn't turn the service on") : tr("Couldn't turn the service off"), e);
                     }
                     redraw();
                 });
@@ -2385,7 +2385,7 @@ void SystemSettings::changeDisplay(const S::DisplayChange& c) {
         alert(tr("This display setting isn't supported"), err);
         return;
     }
-    if (!S::applyDisplay(c, false, &err)) alert(tr("Could not change the display"), err);
+    if (!S::applyDisplay(c, false, &err)) alert(tr("Couldn't change the display"), err);
     else if (S::displaysApplyAtLogin())
         alert(tr("Log out to use the new setting"), tr("Velocity OS sets up displays when you log in. The change is saved and "
                                                        "takes effect the next time you log in."));
@@ -2510,7 +2510,7 @@ void SystemSettings::dropScreen() {
     for (auto& o : others) pos.push_back({o.con, (int)o.x, (int)o.y});
     pos.push_back({con, nx, ny});
     std::string err;
-    if (!S::arrangeDisplays(pos, &err)) alert(tr("Could not arrange the displays"), err);
+    if (!S::arrangeDisplays(pos, &err)) alert(tr("Couldn't arrange the displays"), err);
     else if (S::displaysApplyAtLogin())
         alert(tr("Log out to use the new setting"), tr("Velocity OS sets up displays when you log in. The change is saved and "
                                                        "takes effect the next time you log in."));

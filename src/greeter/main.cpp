@@ -761,7 +761,7 @@ void Greeter::key(const platform::InputEvent& e) {
 void Greeter::submit() {
     if (phase_ != Phase::Typing) return;
     if (!gd_.connected()) {
-        failed(tr("Can’t reach the login service (greetd)."));
+        failed(tr("Can't reach the login service (greetd)."));
         return;
     }
     message_.clear();
@@ -769,7 +769,7 @@ void Greeter::submit() {
         waiting_ = false;
         bool ok = gd_.respond(&text_);
         wipe(text_);
-        if (!ok) { failed(tr("Can’t reach the login service (greetd).")); return; }
+        if (!ok) { failed(tr("Can't reach the login service (greetd).")); return; }
         phase_ = Phase::Asking;
         return;
     }
@@ -796,7 +796,7 @@ void Greeter::submit() {
     } else {
         return;
     }
-    if (!gd_.createSession(user)) { failed(tr("Can’t reach the login service (greetd).")); return; }
+    if (!gd_.createSession(user)) { failed(tr("Can't reach the login service (greetd).")); return; }
     conv_ = true;
     waiting_ = false;
     phase_ = Phase::Asking;
@@ -855,12 +855,12 @@ void Greeter::replies() {
                 std::vector<std::string> cmd = splitWords(cfg_.session);
                 std::vector<std::string> env = {"VELOCITY_LOGIN_INTRO=1", "XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=velocityos",
                                                 "XDG_CURRENT_DESKTOP=VelocityOS"};
-                if (!gd_.startSession(cmd, env)) failed(tr("Can’t reach the login service (greetd)."));
+                if (!gd_.startSession(cmd, env)) failed(tr("Can't reach the login service (greetd)."));
             }
         } else {   // error
             bool wrong = r.errorType == "auth_error";
             cancel();
-            failed(wrong ? std::string() : r.description.empty() ? tr("You can’t log in right now.") : r.description);
+            failed(wrong ? std::string() : r.description.empty() ? tr("You can't log in right now.") : r.description);
         }
     }
     if (!alive) {

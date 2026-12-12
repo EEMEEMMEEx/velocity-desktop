@@ -332,7 +332,7 @@ void Shell::launchApp(const apps::App& src) {
     std::string appId = a.id.size() > 8 ? a.id.substr(0, a.id.size() - 8) : a.id;
     dpy_.activationToken(from, appId, [this, a](std::string token) {
         std::string err;
-        if (!apps::launch(a, token, &err)) notify(a.displayName(), err.empty() ? tr("Could not open the application.") : err, 11, "");
+        if (!apps::launch(a, token, &err)) notify(a.displayName(), err.empty() ? tr("Couldn't open the application.") : err, 11, "");
     });
 }
 

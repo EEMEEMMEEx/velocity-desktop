@@ -54,11 +54,11 @@ msgstr "ตั้งวลีรหัสผ่าน"
 msgid "Use at least 8 characters."
 msgstr "ใช้อย่างน้อย 8 ตัวอักษร"
 
-msgid "The passphrases don’t match."
+msgid "The passphrases don't match."
 msgstr "วลีรหัสผ่านไม่ตรงกัน"
 
 msgid "The installation failed"
-msgstr "การติดตั้งล้มเหลว"
+msgstr "ติดตั้งไม่สำเร็จ"
 
 msgid "Install"
 msgstr "ติดตั้ง"
@@ -75,7 +75,7 @@ msgstr "ทดลองใช้ต่อ"
 msgid "Choose your language, then install Velocity OS on this computer or keep trying it from this disk."
 msgstr "เลือกภาษาของคุณ แล้วติดตั้ง Velocity OS ลงในคอมพิวเตอร์เครื่องนี้ หรือทดลองใช้จากดิสก์นี้ต่อไป"
 
-msgid "Put Velocity OS on this computer’s disk. You choose which disk next."
+msgid "Put Velocity OS on this computer's disk. You choose which disk next."
 msgstr "ติดตั้ง Velocity OS ลงในดิสก์ของคอมพิวเตอร์เครื่องนี้ คุณจะเลือกดิสก์ในขั้นต่อไป"
 
 msgid "Try Velocity OS"
@@ -88,16 +88,16 @@ msgid "Installing needs the Velocity OS live medium (the USB stick or DVD it sta
 msgstr "การติดตั้งต้องใช้สื่อ Velocity OS แบบ live (USB หรือ DVD ที่ใช้เริ่มเครื่อง)"
 
 msgid "Choose the layout of your keyboard."
-msgstr "เลือกรูปแบบแป้นพิมพ์ของคุณ"
+msgstr "เลือกผังแป้นพิมพ์ของคุณ"
 
 msgid "Also add English (US)"
 msgstr "เพิ่มภาษาอังกฤษ (US) ด้วย"
 
 msgid "For typing passwords and commands. Switch layouts with Super+Space."
-msgstr "สำหรับพิมพ์รหัสผ่านและคำสั่ง สลับรูปแบบแป้นพิมพ์ด้วย Super+Space"
+msgstr "สำหรับพิมพ์รหัสผ่านและคำสั่ง สลับผังแป้นพิมพ์ด้วย Super+Space"
 
 msgid "Switch layouts with Super+Space."
-msgstr "สลับรูปแบบแป้นพิมพ์ด้วย Super+Space"
+msgstr "สลับผังแป้นพิมพ์ด้วย Super+Space"
 
 msgid "Type here to test your keyboard"
 msgstr "พิมพ์ที่นี่เพื่อทดสอบแป้นพิมพ์"
@@ -109,7 +109,7 @@ msgid "Connected with a cable"
 msgstr "เชื่อมต่อผ่านสายแลนแล้ว"
 
 msgid "Connected to “%1”"
-msgstr "เชื่อมต่อกับ “%1” แล้ว"
+msgstr "เชื่อมต่อ “%1” แล้ว"
 
 msgid "Connect a network cable. This computer has no Wi-Fi."
 msgstr "เสียบสายแลน คอมพิวเตอร์เครื่องนี้ไม่มี Wi-Fi"
@@ -144,7 +144,7 @@ msgstr "ติดตั้งแบบเล็กที่สุด"
 msgid "Only the desktop and its own apps. Add more later with pacman."
 msgstr "เฉพาะเดสก์ท็อปและแอปของระบบ เพิ่มแอปอื่นภายหลังด้วย pacman"
 
-msgid "Optimise your computer"
+msgid "Optimize your computer"
 msgstr "ปรับแต่งคอมพิวเตอร์ของคุณ"
 
 msgid "Install third-party software for graphics and Wi-Fi hardware"
@@ -198,10 +198,10 @@ msgstr "ถ้าลืม ข้อมูลทั้งหมดในดิ�
 msgid "Enter your name."
 msgstr "ใส่ชื่อของคุณ"
 
-msgid "The name can’t have a colon."
+msgid "The name can't have a colon."
 msgstr "ชื่อต้องไม่มีเครื่องหมายทวิภาค (:)"
 
-msgid "The computer’s name can have letters, digits and hyphens."
+msgid "The computer's name can have letters, digits and hyphens."
 msgstr "ชื่อคอมพิวเตอร์ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และขีด (-)"
 
 msgid "The username starts with a letter and has lowercase letters, digits, - and _."
@@ -210,13 +210,13 @@ msgstr "ชื่อผู้ใช้ต้องขึ้นต้นด้ว
 msgid "Choose a password."
 msgstr "ตั้งรหัสผ่าน"
 
-msgid "The passwords don’t match."
+msgid "The passwords don't match."
 msgstr "รหัสผ่านไม่ตรงกัน"
 
 msgid "Your name"
 msgstr "ชื่อของคุณ"
 
-msgid "Computer’s name"
+msgid "Computer's name"
 msgstr "ชื่อคอมพิวเตอร์"
 
 msgid "The name it uses when it talks to other computers."
@@ -277,7 +277,7 @@ msgid "Glass"
 msgstr "กระจก"
 
 msgid "Windows, menus and controls show what is behind them, softly."
-msgstr "หน้าต่าง เมนู และปุ่มต่างๆ มองทะลุเห็นสิ่งที่อยู่ข้างหลังอย่างนุ่มนวล"
+msgstr "หน้าต่าง เมนู และปุ่มต่าง ๆ มองทะลุเห็นสิ่งที่อยู่ข้างหลังอย่างนุ่มนวล"
 
 msgid "Your disks, network drives and phones in one place. Press Space to look at a file."
 msgstr "ดิสก์ ไดรฟ์เครือข่าย และโทรศัพท์ รวมไว้ในที่เดียว กด Space เพื่อดูไฟล์"
@@ -286,7 +286,7 @@ msgid "Press Super+Space to find apps, files and settings."
 msgstr "กด Super+Space เพื่อค้นหาแอป ไฟล์ และการตั้งค่า"
 
 msgid "Wi-Fi, displays, keyboards, accounts and more, in one place."
-msgstr "Wi-Fi จอภาพ แป้นพิมพ์ บัญชี และอื่นๆ รวมไว้ในที่เดียว"
+msgstr "Wi-Fi จอภาพ แป้นพิมพ์ บัญชี และอื่น ๆ รวมไว้ในที่เดียว"
 
 msgid "Starting…"
 msgstr "กำลังเริ่ม…"
@@ -294,32 +294,32 @@ msgstr "กำลังเริ่ม…"
 msgid "Velocity OS is ready to use"
 msgstr "Velocity OS พร้อมใช้งานแล้ว"
 
-msgid "Velocity OS couldn’t be installed"
-msgstr "ไม่สามารถติดตั้ง Velocity OS ได้"
+msgid "Velocity OS couldn't be installed"
+msgstr "ติดตั้ง Velocity OS ไม่ได้"
 
 msgid "It is installed on “%1”. Restart the computer and take out the installation medium when it asks."
-msgstr "ติดตั้งลงใน “%1” แล้ว เริ่มการทำงานคอมพิวเตอร์ใหม่ และถอดสื่อติดตั้งออกเมื่อระบบแจ้ง"
+msgstr "ติดตั้งลงใน “%1” แล้ว รีสตาร์ตเครื่อง แล้วถอดสื่อติดตั้งออกเมื่อระบบบอก"
 
 msgid "The disk may be partly set up; nothing else on the computer changed."
 msgstr "ดิสก์อาจถูกตั้งค่าไปบางส่วนแล้ว แต่ส่วนอื่นของคอมพิวเตอร์ไม่มีการเปลี่ยนแปลง"
 
 msgid "Erase “%1” and install Velocity OS?"
-msgstr "ลบข้อมูลใน “%1” และติดตั้ง Velocity OS หรือไม่"
+msgstr "ลบข้อมูลใน “%1” และติดตั้ง Velocity OS ไหม"
 
-msgid "Everything on the disk is deleted. This can’t be undone."
-msgstr "ทุกอย่างในดิสก์จะถูกลบ และไม่สามารถเรียกคืนได้"
+msgid "Everything on the disk is deleted. This can't be undone."
+msgstr "ทุกอย่างในดิสก์จะถูกลบ และย้อนกลับไม่ได้"
 
 msgid "Erase and Install"
 msgstr "ลบและติดตั้ง"
 
-msgid "The installer couldn’t be started."
-msgstr "ไม่สามารถเริ่มตัวติดตั้งได้"
+msgid "The installer couldn't be started."
+msgstr "เริ่มตัวติดตั้งไม่ได้"
 
 msgid "The installer stopped. Show Details has what it said."
-msgstr "ตัวติดตั้งหยุดทำงาน ดูข้อความได้ใน แสดงรายละเอียด"
+msgstr "ตัวติดตั้งหยุดทำงาน ดูข้อความได้ใน “แสดงรายละเอียด”"
 
-msgid "Couldn’t join the network."
-msgstr "ไม่สามารถเข้าร่วมเครือข่ายได้"
+msgid "Couldn't join the network."
+msgstr "เชื่อมต่อเครือข่ายไม่ได้"
 
 msgid "Preparing the disk"
 msgstr "กำลังเตรียมดิสก์"
@@ -343,4 +343,4 @@ msgid "Installing the boot loader"
 msgstr "กำลังติดตั้งบูตโหลดเดอร์"
 
 msgid "Finishing"
-msgstr "กำลังเสร็จสิ้น"
+msgstr "กำลังเก็บงานขั้นสุดท้าย"

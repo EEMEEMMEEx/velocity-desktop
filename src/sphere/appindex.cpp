@@ -390,7 +390,7 @@ bool launch(const App& a, const std::string& token, std::string* error) {
     }
     GError* err = nullptr;
     gboolean ok = g_app_info_launch(G_APP_INFO(info), nullptr, ctx, &err);
-    if (!ok && error) *error = err ? std::string(err->message) : tr("Could not start the application.");
+    if (!ok && error) *error = err ? std::string(err->message) : tr("Couldn't start the application.");
     if (err) g_error_free(err);
     g_object_unref(ctx);
     g_object_unref(info);

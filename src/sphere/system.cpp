@@ -1914,7 +1914,7 @@ static bool saveSessionDisplay(const DisplayChange& c, bool verify, std::string*
     if (!c.mode.empty()) {
         bool ok = false;
         for (auto& md : m->modes) ok |= md.id == c.mode;
-        if (!ok) { if (error) *error = trf("The display doesn’t offer %1.", c.mode); return false; }
+        if (!ok) { if (error) *error = trf("The display doesn't offer %1.", c.mode); return false; }
         oc.mode = c.mode;
     }
     auto syn = gSynthModes.find(oc.mode);
@@ -1953,7 +1953,7 @@ static bool writeSessionDisplays(const std::map<std::string, OutputConf>& all, s
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(displaysConfPath()).parent_path(), ec);
     std::ofstream f(displaysConfPath(), std::ios::trunc);
-    if (!f) { if (error) *error = "Could not write " + displaysConfPath(); return false; }
+    if (!f) { if (error) *error = trf("Couldn't write %1.", displaysConfPath()); return false; }
     f << "# Velocity OS displays (System Settings > Displays); applied at login by velocityos-session\n";
     for (auto& [con, o] : all) {
         f << con;
@@ -1978,7 +1978,7 @@ static bool writeSessionDisplays(const std::map<std::string, OutputConf>& all, s
         if (!ok && error) {
             std::string e = errOut ? errOut : "";
             auto p = e.rfind("[displays] ");
-            *error = !ran ? trf("%1 isn’t installed.", "velocity-displays")
+            *error = !ran ? trf("%1 isn't installed.", "velocity-displays")
                      : p != std::string::npos ? trf("The screen: %1", e.substr(p + 11)) : tr("The screen refused the setting.");
             while (!error->empty() && error->back() == '\n') error->pop_back();
         }
@@ -2035,7 +2035,7 @@ static bool mutterApply(const std::vector<MutterLM>& lms, bool verify, std::stri
 bool applyDisplay(const DisplayChange& c, bool verify, std::string* error) {
     refreshMonitors();   // fresh serial, or Mutter refuses the config
     if (displaysApplyAtLogin() || displaysLive()) return saveSessionDisplay(c, verify, error);
-    if (!gHaveMutter) { if (error) *error = tr("Changing displays needs GNOME’s Mutter (DisplayConfig)."); return false; }
+    if (!gHaveMutter) { if (error) *error = tr("Changing displays needs GNOME's Mutter (DisplayConfig)."); return false; }
     std::vector<MutterLM> lms;
     bool found = false, row = true;
     for (auto& m : gMonitors) {
@@ -2112,7 +2112,7 @@ bool arrangeDisplays(const std::vector<DisplayPos>& pos, std::string* error) {
         }
         return writeSessionDisplays(all, error);
     }
-    if (!gHaveMutter) { if (error) *error = tr("Changing displays needs GNOME’s Mutter (DisplayConfig)."); return false; }
+    if (!gHaveMutter) { if (error) *error = tr("Changing displays needs GNOME's Mutter (DisplayConfig)."); return false; }
     std::vector<MutterLM> lms;
     for (auto& m : gMonitors) {
         if (!m.active) continue;
@@ -2621,7 +2621,7 @@ bool setAlsaOutput(const AlsaOutput& o, std::string* error) {
     gPulse.wait(pa_context_load_module(gPulse.ctx, "module-alsa-sink", args.c_str(), loadedCb, &q));
     pa_threaded_mainloop_unlock(gPulse.ml);
     if (idx == PA_INVALID_INDEX) {
-        if (error) *error = trf("Couldn’t open %1 (%2). Another app may be using it.", tr(o.name), o.pcm);
+        if (error) *error = trf("Couldn't open %1 (%2). Another app may be using it.", tr(o.name), o.pcm);
         return false;
     }
     // the new sink shows up a moment later
@@ -2671,7 +2671,7 @@ bool setAlsaInput(const AlsaInput& in, std::string* error) {
     gPulse.wait(pa_context_load_module(gPulse.ctx, "module-alsa-source", args.c_str(), loadedCb, &q));
     pa_threaded_mainloop_unlock(gPulse.ml);
     if (idx == PA_INVALID_INDEX) {
-        if (error) *error = trf("Couldn’t open %1 (%2). Another app may be using it.", tr(in.name), in.pcm);
+        if (error) *error = trf("Couldn't open %1 (%2). Another app may be using it.", tr(in.name), in.pcm);
         return false;
     }
     for (int k = 0; k < 20; k++) {   // the new source shows up a moment later
@@ -3128,7 +3128,7 @@ void createUser(const std::string& login, const std::string& fullName, bool admi
         return;
     }
     std::string hash = password.empty() ? "" : hashPassword(password);
-    if (!password.empty() && hash.empty()) { if (done) done(false, tr("The password could not be encrypted.")); return; }
+    if (!password.empty() && hash.empty()) { if (done) done(false, tr("The password couldn't be encrypted.")); return; }
     callAsync(sysbus(), "org.freedesktop.Accounts", "/org/freedesktop/Accounts", "org.freedesktop.Accounts", "CreateUser",
               g_variant_new("(ssi)", login.c_str(), fullName.c_str(), admin ? 1 : 0),
               [hash, done](bool ok, const std::string& e, GVariant* r) {
@@ -3183,7 +3183,7 @@ void setUserAdmin(const User& u, bool admin, Done done) {
 void setUserPassword(const User& u, const std::string& password, Done done) {
     if (fakeUsers()) { if (User* x = fakeUser(u)) x->passwordMode = 0; refreshUsers(); if (done) done(true, ""); return; }
     std::string hash = hashPassword(password);
-    if (hash.empty()) { if (done) done(false, tr("The password could not be encrypted.")); return; }
+    if (hash.empty()) { if (done) done(false, tr("The password couldn't be encrypted.")); return; }
     userCall(u, "SetPassword", g_variant_new("(ss)", hash.c_str(), ""), done);
 }
 
@@ -3301,7 +3301,7 @@ void changeOwnPassword(const std::string& current, const std::string& fresh, Don
                      low.find("simplistic") != std::string::npos)
                 job->err = tr("The new password is too simple: make it longer, or mix letters, digits and symbols.");
             else
-                job->err = last.empty() ? tr("The password could not be changed.") : last;
+                job->err = last.empty() ? tr("The password couldn't be changed.") : last;
         }
         g_idle_add([](gpointer d) -> gboolean {
             auto* j = static_cast<Job*>(d);

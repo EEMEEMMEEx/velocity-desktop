@@ -522,7 +522,7 @@ void Setup::buildAccess(ui::Node& root, const Rect& C) {
     bool contrast = sys::gsBool("org.gnome.desktop.a11y.interface", "high-contrast", false);
     bool big = sys::gsDouble(IFACE, "text-scaling-factor", 1) > 1.05;
     T rows[] = {{"a11y:motion", "hare.fill", tr("Reduce motion"), tr("Fewer moving effects on the screen."), !anim},
-                {"a11y:contrast", "circle.lefthalf.filled", tr("Increase contrast"), tr("Stronger edges and colours."), contrast},
+                {"a11y:contrast", "circle.lefthalf.filled", tr("Increase contrast"), tr("Stronger edges and colors."), contrast},
                 {"a11y:text", "textformat.size", tr("Larger text"), tr("Text a quarter bigger everywhere."), big}};
     float w = std::min(500.f, C.w), x = C.cx() - w / 2, y = C.y;
     for (auto& t : rows) {
@@ -546,7 +546,7 @@ void Setup::buildAccess(ui::Node& root, const Rect& C) {
 void Setup::buildPrivacy(ui::Node& root, const Rect& C) {
     struct L { const char* sym; std::string title, sub; };
     L rows[] = {{"lock.fill", tr("Your files stay on this computer"),
-                 tr("Velocity OS doesn’t send your documents, photos or messages anywhere.")},
+                 tr("Velocity OS doesn't send your documents, photos or messages anywhere.")},
                 {"chart.pie", tr("No analytics"), tr("Nothing about how you use the computer is collected or shared.")},
                 {"location.fill", tr("You choose what apps can use"),
                  tr("Apps ask before they use the camera, microphone or your files. Privacy & Security has the list.")}};
