@@ -5,6 +5,7 @@
 //    under the list while the pointer climbs to it.
 //  - Downloads as a List stack (the "List" view): a click on Downloads zooms a list of the folder's
 //    newest items out of the icon, rows following one after another; "Open in Files" at the foot.
+#include "sphere/docicons.h"
 #include "shell/shell.h"
 #include "sphere/appindex.h"
 #include "sphere/sysinfo.h"
@@ -15,6 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <cstdlib>
 
 namespace shell {
 
@@ -36,6 +39,15 @@ bool appItem(const std::string& h) {
 std::string downloadsDir() {
     const char* d = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
     return d && *d ? d : sysinfo::homeDir() + "/Downloads";
+}
+
+// the content type a file name says (no reading)
+std::string guessType(const std::string& name) {
+    gboolean uncertain = FALSE;
+    gchar* ct = g_content_type_guess(name.c_str(), nullptr, 0, &uncertain);
+    std::string type = ct ? ct : "";
+    g_free(ct);
+    return type;
 }
 
 // the icon theme's file for a file name (by its type, guessed from the name: no reading)
@@ -211,9 +223,20 @@ void Shell::openDownloads() {
             struct stat st{};
             if (stat(path.c_str(), &st) != 0) continue;
             DlEntry e{path, name, "", S_ISDIR(st.st_mode), false};
+            struct stat ls{};
+            e.link = lstat(path.c_str(), &ls) == 0 && S_ISLNK(ls.st_mode);
             if (!e.dir) {
-                e.image = isPicture(name);
-                e.icon = typeIcon(name);
+                // an alias: the kind its original's name says ("notes" -> "notes.md")
+                std::string kindName = name;
+                if (e.link)
+                    if (char* real = realpath(path.c_str(), nullptr)) {
+                        const char* slash = strrchr(real, '/');
+                        kindName = slash ? slash + 1 : real;
+                        free(real);
+                    }
+                e.image = isPicture(kindName);
+                e.theme = fileIcon(guessType(kindName));
+                if (e.theme == "file") e.icon = typeIcon(kindName);   // nothing of the set's own: the icon theme's
             }
             // "Date Added": when it landed in the folder (a finished download
             // is renamed into place, which is a change of the inode)
@@ -259,6 +282,8 @@ void Shell::downloadsClick(const std::string& h) {
         closeDownloads();
         if (e.dir) startApp("files", e.path);
         else if (e.image && findApp("preview")) startApp("preview", e.path);
+        else if (e.theme == "file package" && e.name.size() > 4 && e.name.compare(e.name.size() - 4, 4, ".deb") == 0)
+            startApp("packages", e.path);   // Package Installer
         else spawnDetached({"gio", "open", e.path});
         return;
     }
@@ -353,12 +378,18 @@ void Shell::drawDownloads() {
                 if (gfx::Texture t = icons_.themeIcon(r, "folder default", ib.w)) r.image(ib.inset(-1), t.id, 0);
                 else if (!folder.empty()) appIcon(ib.inset(-2), 8, folder);
                 else symbol(ib.inset(1), "folder.fill", Color::rgb(100, 178, 255), 105);
+            } else if (gfx::Texture t; !it.theme.empty() && it.theme != "file" && (t = icons_.themeIcon(r, it.theme, ib.w))) {
+                r.image(ib.inset(-1), t.id, 0);   // the icon set's document, archive or program
             } else if (!it.icon.empty()) {
                 appIcon(ib.inset(-2), 8, it.icon);
+            } else if (gfx::Texture t = icons_.themeIcon(r, "file", ib.w)) {
+                r.image(ib.inset(-1), t.id, 0);   // the set's blank page
             } else {
                 symbol(ib.inset(2), "document", hot ? Color::white() : fg(0.6f), 0);
             }
         }
+        if (it.link)   // an alias: the arrow in the corner (drawn on the whole icon's square)
+            if (gfx::Texture t = icons_.themeIcon(r, "emblem alias", ib.w)) r.image(ib.inset(-1), t.id, 0);
         float tx = ib.right() + 10, right = rr.right() - 10;
         if (it.dir) {
             symbol({right - 8, rr.cy() - 5, 7, 10}, "chevron.right", hot ? Color::white() : fg(0.45f), 0);

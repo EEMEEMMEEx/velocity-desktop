@@ -2,3 +2,5 @@
 # prefix's share/ first in XDG_DATA_DIRS). Yours in ~/.config/mimeapps.list still come first.
 [Default Applications]
 inode/directory=org.velocityos.files.desktop;
+application/vnd.debian.binary-package=org.velocityos.packages.desktop;
+application/x-deb=org.velocityos.packages.desktop;

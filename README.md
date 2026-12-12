@@ -175,6 +175,7 @@ Each app is its own process, drawn by libsphere's `App` class, and talks to the 
 | **Camera** | `velocity-camera` | Webcam preview (V4L2), a shutter with a countdown, photos saved to Pictures |
 | **Disk Utility** | `velocity-diskutil` | Disks and volumes, First Aid, Erase, a partition editor that resizes, LUKS, LVM and ZFS. Everything goes through UDisks2 and polkit |
 | **Force Quit** | `velocity-forcequit` | Alt+Super+Esc: every open app, Velocity's own and others' |
+| **Package Installer** | `velocity-packages` | Opens `.deb` files (from Files, the Dock's Downloads stack, a browser, or dropped on its window) on Debian-based systems: the app's own name and icon from inside the package, its version, description, size and maintainer, whether it (or another version) is installed, and what else apt would install with it (`apt-get -s`, run as you). Install, Upgrade, Reinstall, Downgrade and Remove run `apt-get` through pkexec, with its progress in a bar and its own words under Details if it fails; Open starts the app it installed. A package for another architecture, or one whose dependencies can't be met, says so before anything runs. `VELOCITY_FAKE_APT=1` (or `fail`, `installed`, `older`, `unmet`) for testing: nothing then runs as root |
 | **Login screen** | `velocity-greeter` | A greetd greeter: clock, accounts, password, power. It fades into the session |
 
 Apps share the same pieces:

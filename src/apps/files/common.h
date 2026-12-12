@@ -30,9 +30,7 @@ FileEntry entryFor(const std::string& path);   // one file, read from disk
 // e.path a symbolic link: sets link, target and broken (a broken one: not a folder, no size, its
 // type inode/symlink); a link to a file without an extension gets the type of its original's name
 void readLink(FileEntry& e);
-std::string kindOf(const FileEntry& e);
-// the icon set's document for a content type ("file pdf", "file audio"...); nullptr: none of its own
-const char* docIcon(const std::string& type);   // the Kind column: "Alias" for links, else the type's name
+std::string kindOf(const FileEntry& e);   // the Kind column: "Alias" for links, else the type's name
 // where an alias's original is (absolute, the links on the way resolved); "" when it can't be found
 std::string originalOf(const std::string& path);
 // Looks inside files without a known type (no extension, "application/octet-stream" and the like) for

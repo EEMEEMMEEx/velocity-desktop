@@ -51,6 +51,7 @@ public:
     void onDataOffer(zwlr_data_control_offer_v1* o);
     void onOfferMime(zwlr_data_control_offer_v1* o, const char* mime);
     void onSelection(zwlr_data_control_offer_v1* o);
+    void onPrimary(zwlr_data_control_offer_v1* o);
     void onFinished();
     void onSend(zwlr_data_control_source_v1* s, const char* mime, int fd);
     void onCancelled(zwlr_data_control_source_v1* s);

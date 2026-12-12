@@ -34,9 +34,7 @@ const zwlr_data_control_offer_v1_listener kOffer = {offerMime};
 void devDataOffer(void* d, zwlr_data_control_device_v1*, zwlr_data_control_offer_v1* o) { CH(d)->onDataOffer(o); }
 void devSelection(void* d, zwlr_data_control_device_v1*, zwlr_data_control_offer_v1* o) { CH(d)->onSelection(o); }
 void devFinished(void* d, zwlr_data_control_device_v1*) { CH(d)->onFinished(); }
-void devPrimary(void*, zwlr_data_control_device_v1*, zwlr_data_control_offer_v1* o) {
-    if (o) zwlr_data_control_offer_v1_destroy(o);   // (the middle-click selection isn't kept)
-}
+void devPrimary(void* d, zwlr_data_control_device_v1*, zwlr_data_control_offer_v1* o) { CH(d)->onPrimary(o); }
 const zwlr_data_control_device_v1_listener kDevice = {devDataOffer, devSelection, devFinished, devPrimary};
 
 void srcSend(void* d, zwlr_data_control_source_v1* s, const char* mime, int32_t fd) { CH(d)->onSend(s, mime, fd); }
@@ -124,6 +122,19 @@ void ClipHistory::onDataOffer(zwlr_data_control_offer_v1* o) {
 void ClipHistory::onOfferMime(zwlr_data_control_offer_v1* o, const char* mime) {
     for (auto& of : offers_)
         if (of.o == o) of.mimes.push_back(mime);
+}
+
+// the middle-click selection (text selected, not copied) isn't kept: its offer goes at once. Out of
+// offers_ too: data_offer put it there, and destroying it there a second time (at the next copy) was a
+// use after free that took the shell down
+void ClipHistory::onPrimary(zwlr_data_control_offer_v1* o) {
+    if (!o) return;
+    for (auto it = offers_.begin(); it != offers_.end(); ++it)
+        if (it->o == o) {
+            offers_.erase(it);
+            break;
+        }
+    zwlr_data_control_offer_v1_destroy(o);
 }
 
 void ClipHistory::onSelection(zwlr_data_control_offer_v1* o) {

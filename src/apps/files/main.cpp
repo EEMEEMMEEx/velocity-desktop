@@ -1485,9 +1485,11 @@ void Files::openEntry(int i) {
     }
     std::string path = e.path;
     bool picture = e.type.rfind("image/", 0) == 0 && e.type != "image/svg+xml";
-    withToken([this, path, picture](std::string token) {
-        // pictures open in Preview (Open With still offers the others)
+    bool deb = e.type == "application/vnd.debian.binary-package" || e.type == "application/x-deb";
+    withToken([this, path, picture, deb](std::string token) {
+        // pictures open in Preview (Open With still offers the others), .deb packages in Package Installer
         if (picture && haveSphereApp("preview") && launch("preview", {path}, token)) return;
+        if (deb && haveSphereApp("packages") && launch("packages", {path}, token)) return;
         std::string err = files::open(path, token);
         if (!err.empty()) alert(trf("The document “%1” couldn't be opened.", files::baseName(path)), err);
     });

@@ -1,0 +1,164 @@
+# Velocity OS: th (packages.po). Glossary: docs/i18n.md
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: src/apps/packages/main.cpp:258
+#: src/apps/packages/main.cpp:776
+#: src/sphere/app.cpp:34
+msgid "Package Installer"
+msgstr "ตัวติดตั้งแพ็กเกจ"
+
+#: src/apps/packages/main.cpp:302
+msgid "This computer can't install .deb packages: it doesn't use apt and dpkg."
+msgstr "เครื่องนี้ติดตั้งแพ็กเกจ .deb ไม่ได้ เพราะไม่ได้ใช้ apt และ dpkg"
+
+#: src/apps/packages/main.cpp:311
+msgid "This file isn't a package that can be installed, or it is damaged."
+msgstr "ไฟล์นี้ไม่ใช่แพ็กเกจที่ติดตั้งได้ หรือไฟล์เสียหาย"
+
+#: src/apps/packages/main.cpp:348
+msgid "This package is made for %1 computers, and this one is %2."
+msgstr "แพ็กเกจนี้ทำมาสำหรับเครื่อง %1 แต่เครื่องนี้เป็น %2"
+
+#: src/apps/packages/main.cpp:520
+msgid "Some of the software this package needs can't be installed."
+msgstr "ซอฟต์แวร์บางตัวที่แพ็กเกจนี้ต้องใช้ ติดตั้งไม่ได้"
+
+#: src/apps/packages/main.cpp:533
+msgid "Reinstall"
+msgstr "ติดตั้งใหม่"
+
+#: src/apps/packages/main.cpp:534
+msgid "Upgrade"
+msgstr "อัปเกรด"
+
+#: src/apps/packages/main.cpp:535
+msgid "Downgrade"
+msgstr "ดาวน์เกรด"
+
+#: src/apps/packages/main.cpp:554
+#: src/apps/packages/main.cpp:622
+msgid "Waiting for permission…"
+msgstr "กำลังรอการอนุญาต…"
+
+#: src/apps/packages/main.cpp:604
+msgid "Downloading what it needs…"
+msgstr "กำลังดาวน์โหลดสิ่งที่ต้องใช้…"
+
+#: src/apps/packages/main.cpp:634
+msgid "“%1” was removed"
+msgstr "เอา “%1” ออกแล้ว"
+
+#: src/apps/packages/main.cpp:634
+msgid "“%1” is installed"
+msgstr "ติดตั้ง “%1” แล้ว"
+
+#: src/apps/packages/main.cpp:647
+msgid "apt stopped with an error (exit status %1)."
+msgstr "apt หยุดทำงานเพราะเกิดข้อผิดพลาด (สถานะ %1)"
+
+#: src/apps/packages/main.cpp:784
+msgid "Open a .deb package to install it."
+msgstr "เปิดแพ็กเกจ .deb เพื่อติดตั้ง"
+
+#: src/apps/packages/main.cpp:785
+msgid "Double-click one in Files, or drag it onto this window."
+msgstr "ดับเบิลคลิกไฟล์ใน “ตัวจัดการไฟล์” หรือลากมาวางที่หน้าต่างนี้"
+
+#: src/apps/packages/main.cpp:800
+msgid "Version %1"
+msgstr "เวอร์ชัน %1"
+
+#: src/apps/packages/main.cpp:806
+msgid "Removed"
+msgstr "เอาออกแล้ว"
+
+#: src/apps/packages/main.cpp:806
+msgid "Installed"
+msgstr "ติดตั้งแล้ว"
+
+#: src/apps/packages/main.cpp:811
+msgid "This version is installed"
+msgstr "ติดตั้งเวอร์ชันนี้อยู่แล้ว"
+
+#: src/apps/packages/main.cpp:814
+msgid "Version %1 is installed: this one is newer"
+msgstr "ติดตั้งเวอร์ชัน %1 อยู่ ไฟล์นี้ใหม่กว่า"
+
+#: src/apps/packages/main.cpp:817
+msgid "A newer version (%1) is installed"
+msgstr "ติดตั้งเวอร์ชันที่ใหม่กว่า (%1) อยู่แล้ว"
+
+#: src/apps/packages/main.cpp:868
+msgid "Package:"
+msgstr "แพ็กเกจ:"
+
+#: src/apps/packages/main.cpp:869
+msgid "Version:"
+msgstr "เวอร์ชัน:"
+
+#: src/apps/packages/main.cpp:870
+msgid "Installed:"
+msgstr "ที่ติดตั้งอยู่:"
+
+#: src/apps/packages/main.cpp:871
+msgid "Architecture:"
+msgstr "สถาปัตยกรรม:"
+
+#: src/apps/packages/main.cpp:873
+msgid "Section:"
+msgstr "หมวด:"
+
+#: src/apps/packages/main.cpp:874
+msgid "Maintainer:"
+msgstr "ผู้ดูแล:"
+
+#: src/apps/packages/main.cpp:875
+msgid "Homepage:"
+msgstr "เว็บไซต์:"
+
+#: src/apps/packages/main.cpp:879
+msgid "Also installs:"
+msgstr "ติดตั้งเพิ่ม:"
+
+#: src/apps/packages/main.cpp:879
+msgid "%1 package"
+msgstr "%1 แพ็กเกจ"
+
+#: src/apps/packages/main.cpp:879
+msgid "%1 packages"
+msgstr "%1 แพ็กเกจ"
+
+#: src/apps/packages/main.cpp:884
+msgid "Removes:"
+msgstr "เอาออก:"
+
+#: src/apps/packages/main.cpp:886
+msgid "Needs:"
+msgstr "ต้องใช้:"
+
+#: src/apps/packages/main.cpp:926
+msgid "Checking what it needs…"
+msgstr "กำลังตรวจสอบสิ่งที่ต้องใช้…"
+
+#: src/apps/packages/main.cpp:929
+msgid "%1 more package will be installed with it."
+msgstr "จะติดตั้งแพ็กเกจอื่นเพิ่มอีก %1 แพ็กเกจ"
+
+#: src/apps/packages/main.cpp:929
+msgid "%1 more packages will be installed with it."
+msgstr "จะติดตั้งแพ็กเกจอื่นเพิ่มอีก %1 แพ็กเกจ"
+
+#: src/apps/packages/main.cpp:942
+msgid "“%1” was removed."
+msgstr "เอา “%1” ออกแล้ว"
+
+#: src/apps/packages/main.cpp:942
+msgid "“%1” is installed."
+msgstr "ติดตั้ง “%1” แล้ว"
+
+#: src/apps/packages/main.cpp:1007
+msgid "The app is taken off this computer. Your own files and settings for it stay."
+msgstr "แอปจะถูกเอาออกจากเครื่องนี้ ส่วนไฟล์และการตั้งค่าของคุณสำหรับแอปนี้ยังอยู่"
+

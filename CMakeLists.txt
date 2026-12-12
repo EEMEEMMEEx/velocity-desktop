@@ -92,6 +92,7 @@ add_library(sphere STATIC
   src/sphere/keyboard.cpp
   src/sphere/ipc.cpp
   src/sphere/settings.cpp
+  src/sphere/docicons.cpp
   src/sphere/fonts.cpp
   src/sphere/sysinfo.cpp
   src/sphere/theme.cpp
@@ -132,6 +133,7 @@ sphere_program(velocity-preview src/apps/preview/main.cpp src/apps/preview/pictu
 sphere_program(velocity-calculator src/apps/calculator/main.cpp src/apps/calculator/engine.cpp)
 sphere_program(velocity-camera src/apps/camera/main.cpp src/apps/camera/capture.cpp src/apps/camera/photos.cpp)
 sphere_program(velocity-forcequit src/apps/forcequit/main.cpp)
+sphere_program(velocity-packages src/apps/packages/main.cpp)
 sphere_program(velocity-diskutil src/apps/diskutil/main.cpp src/apps/diskutil/disks.cpp src/apps/diskutil/fake.cpp)
 sphere_program(velocity-installer src/apps/installer/main.cpp src/apps/installer/common.cpp)   # Install Velocity OS (live medium)
 sphere_program(velocity-setup src/apps/setup/main.cpp src/apps/installer/common.cpp)   # Setup Assistant (first login)
@@ -204,7 +206,7 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
   set(CMAKE_INSTALL_PREFIX /opt/velocityos CACHE PATH "install prefix" FORCE)
 endif()
 install(TARGETS velocity-shell velocity-files velocity-terminal velocity-settings velocity-activity velocity-preview velocity-calculator
-                velocity-camera velocity-forcequit velocity-displays velocity-screenshot velocity-diskutil
+                velocity-camera velocity-forcequit velocity-packages velocity-displays velocity-screenshot velocity-diskutil
                 velocity-installer velocity-setup velocity-greeter RUNTIME DESTINATION bin)
 install(PROGRAMS session/velocityos-session session/velocityos-shell-start session/velocityos-shell-loop
                  session/velocityos-askpass session/velocityos-greeter scripts/uninstall.sh
@@ -221,7 +223,11 @@ install(CODE "
   file(READ \"${CMAKE_SOURCE_DIR}/session/org.velocityos.files.desktop.in\" d)
   string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
   file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\" \"\${d}\")
-  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\")")
+  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\")
+  file(READ \"${CMAKE_SOURCE_DIR}/session/org.velocityos.packages.desktop.in\" d)
+  string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
+  file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.packages.desktop\" \"\${d}\")
+  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.packages.desktop\")")
 install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)
 install(FILES session/greetd/config.toml session/greetd/greeter.conf DESTINATION share/velocityos/greetd)   # login screen examples  # velocity-compositor: lights over Electron apps' buttons

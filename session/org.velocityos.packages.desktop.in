@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Package Installer
+Name[th]=ตัวติดตั้งแพ็กเกจ
+Comment=Install .deb packages
+Comment[th]=ติดตั้งแพ็กเกจ .deb
+Exec=@PREFIX@/bin/velocity-packages %f
+Icon=@PREFIX@/share/velocityos/appicons/file package.png
+MimeType=application/vnd.debian.binary-package;application/x-deb;
+NoDisplay=true
+StartupNotify=true

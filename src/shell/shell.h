@@ -547,7 +547,8 @@ private:
     void updateWindowPicker();
     void drawWindowPicker();
     // Downloads as a List stack: newest first, zooming out of the icon
-    struct DlEntry { std::string path, name, icon; bool dir = false, image = false; };
+    // theme: the icon set's file for its kind ("file pdf", "archive"); icon: the icon theme's, else
+    struct DlEntry { std::string path, name, icon; bool dir = false, image = false; std::string theme; bool link = false; };
     bool dlOpen_ = false;
     std::vector<DlEntry> dlItems_;
     size_t dlTotal_ = 0;
