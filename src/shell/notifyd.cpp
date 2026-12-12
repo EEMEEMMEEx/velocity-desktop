@@ -25,6 +25,7 @@ const char* kXml =
     "<arg type='s' direction='out'/><arg type='s' direction='out'/></method>"
     "<signal name='NotificationClosed'><arg type='u'/><arg type='u'/></signal>"
     "<signal name='ActionInvoked'><arg type='u'/><arg type='s'/></signal>"
+    "<signal name='ActivationToken'><arg type='u'/><arg type='s'/></signal>"
     "</interface></node>";
 
 // body markup (<b>, <i>, <a href>...) and entities to plain text
@@ -85,7 +86,8 @@ void Shell::startNotificationServer() {
 void Shell::notificationCall(GDBusConnection* bus, const char* method, GVariant* p, GDBusMethodInvocation* inv) {
     std::string m = method;
     if (m == "GetCapabilities") {
-        const gchar* caps[] = {"body", "persistence", nullptr};
+        // actions: a click on the notification is its "default" action (the app shows what it is about)
+        const gchar* caps[] = {"body", "persistence", "actions", nullptr};
         g_dbus_method_invocation_return_value(inv, g_variant_new("(^as)", caps));
     } else if (m == "GetServerInformation") {
         g_dbus_method_invocation_return_value(inv, g_variant_new("(ssss)", "Velocity OS", "Velocity OS", "1.0", "1.2"));
@@ -104,12 +106,22 @@ void Shell::notificationCall(GDBusConnection* bus, const char* method, GVariant*
         gint32 timeout = 0;
         g_variant_get(p, "(&su&s&s&s@as@a{sv}i)", &app, &replaces, &icon, &summary, &body, &actions, &hints, &timeout);
         // the icon: the sender's desktop entry, then its app_icon (file or icon name)
-        std::string file;
+        std::string file, desktopId;
         std::string entry = hintString(hints, "desktop-entry");
         for (const auto& a : apps::all()) {
             bool match = (!entry.empty() && (a.id == entry + ".desktop" || a.id == entry)) ||
                          (entry.empty() && *app && a.name == app);
-            if (match) { file = !a.themeFile.empty() ? a.themeFile : a.iconPath; break; }
+            if (match) {
+                file = !a.themeFile.empty() ? a.themeFile : a.iconPath;
+                desktopId = a.id;
+                break;
+            }
+        }
+        bool defaultAction = false;   // (key, label) pairs
+        for (gsize i = 0; i + 1 < g_variant_n_children(actions); i += 2) {
+            const gchar* k = nullptr;
+            g_variant_get_child(actions, i, "&s", &k);
+            if (k && !strcmp(k, "default")) defaultAction = true;
         }
         std::string ic = *icon ? icon : hintString(hints, "image-path");
         if (file.empty() && !ic.empty()) {
@@ -119,7 +131,13 @@ void Shell::notificationCall(GDBusConnection* bus, const char* method, GVariant*
         std::string title = *summary ? summary : app, text = plain(body);
         if (*summary && *app && text.empty()) { text = summary; title = app; }
         guint32 id = replaces ? replaces : ++noteSeq_;
-        notify(title, text, 8, file, *app ? app : "");
+        uint64_t nid = notify(title, text, 8, file, *app ? app : "");
+        if (Note* n = findNote(nid)) {
+            n->desktopId = desktopId;
+            n->sender = g_dbus_method_invocation_get_sender(inv) ? g_dbus_method_invocation_get_sender(inv) : "";
+            n->dbusId = id;
+            n->defaultAction = defaultAction;
+        }
         noteId_ = id;
         g_variant_unref(actions);
         g_variant_unref(hints);

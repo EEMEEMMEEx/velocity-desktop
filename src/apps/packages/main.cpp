@@ -244,7 +244,7 @@ private:
     State state_ = State::Empty;
     Op op_ = Op::Install;
     Job job_;
-    enum class JobKind { None, List, Extract, Simulate, Run } jobKind_ = JobKind::None;
+    enum class JobKind { None, Extract, Simulate, Run } jobKind_ = JobKind::None;
     std::vector<std::string> log_;
     std::string error_, stage_;
     float progress_ = -1;
@@ -262,8 +262,7 @@ private:
     }
     void load(const std::string& path);
     void readInstalled();
-    void startList();
-    void listed(const std::vector<std::string>& lines);
+    void startExtract();
     void extracted();
     void startSimulate();
     void simulated(const std::vector<std::string>& lines, int code);
@@ -346,11 +345,12 @@ void Packages::load(const std::string& path) {
     if (!in_.arch.empty() && in_.arch != "all" && !sysArch_.empty() && in_.arch != sysArch_) {
         state_ = State::Bad;
         error_ = trf("This package is made for %1 computers, and this one is %2.", in_.arch, sysArch_);
-        startList();   // still: its name and icon
     } else {
         state_ = State::Checking;
-        startSimulate();   // what else it needs (then its icon, in the background)
     }
+    // the app first (its name and icon), then what else it needs: nothing can be installed before the
+    // window shows what it is
+    startExtract();
 }
 
 void Packages::readInstalled() {
@@ -373,60 +373,29 @@ void Packages::readInstalled() {
     }
 }
 
-// the icon and the name: the package's file list, then its .desktop files and icons taken out
-void Packages::startList() {
-    jobKind_ = JobKind::List;
-    jobLines_.clear();
-    job_.start("LC_ALL=C dpkg-deb -c " + quote(path_) + " 2>/dev/null");
-}
-
-void Packages::listed(const std::vector<std::string>& lines) {
-    std::vector<std::string> members;
-    std::vector<std::pair<int, std::string>> icons;   // (how big, member)
-    for (auto& l : lines) {
-        size_t p = l.find(" ./");
-        if (p == std::string::npos) continue;
-        std::string m = l.substr(p + 1);
-        size_t arrow = m.find(" -> ");   // a link
-        if (arrow != std::string::npos) m = m.substr(0, arrow);
-        if (m.empty() || m.back() == '/') continue;
-        auto ends = [&](const char* e) { size_t n = strlen(e); return m.size() > n && m.compare(m.size() - n, n, e) == 0; };
-        if (m.rfind("./usr/share/applications/", 0) == 0 && ends(".desktop") && m.find('/', 25) == std::string::npos) {
-            in_.desktops.push_back(m.substr(1));
-            members.push_back(m);
-            continue;
-        }
-        if (!ends(".png") && !ends(".svg")) continue;
-        int big = 0;
-        if (m.rfind("./usr/share/icons/hicolor/", 0) == 0 && m.find("/apps/") != std::string::npos) {
-            std::string dim = m.substr(26, m.find('/', 26) - 26);
-            big = dim == "scalable" ? 1000 : atoi(dim.c_str());
-        } else if (m.rfind("./usr/share/pixmaps/", 0) == 0) {
-            big = 48;
-        } else if (m.rfind("./opt/", 0) == 0 && (m.find("icon") != std::string::npos || m.find("logo") != std::string::npos)) {
-            big = 40;
-            for (const char* s : {"512", "256", "128"})
-                if (m.find(s) != std::string::npos) big = atoi(s) - 1;
-        } else {
-            continue;
-        }
-        icons.push_back({big, m});
-    }
-    std::sort(icons.begin(), icons.end(), [](auto& a, auto& b) { return a.first > b.first; });
-    for (size_t i = 0; i < icons.size() && i < 40; i++) members.push_back(icons[i].second);
-    if (members.empty()) return;
+// the icon and the name: its .desktop files and icons taken out, in one pass over the archive (a big
+// package takes seconds to read through)
+void Packages::startExtract() {
     const char* rt = getenv("XDG_RUNTIME_DIR");
     dropTmp();
     tmp_ = std::string(rt && *rt ? rt : "/tmp") + "/velocity-packages-" + std::to_string(getpid());
     std::error_code ec;
     fs::create_directories(tmp_, ec);
-    std::string cmd = "dpkg-deb --fsys-tarfile " + quote(path_) + " | tar -x --no-same-owner -C " + quote(tmp_) + " --";
-    for (auto& m : members) cmd += " " + quote(m);
+    std::string cmd = "dpkg-deb --fsys-tarfile " + quote(path_) + " | tar -x --wildcards --no-same-owner -C " + quote(tmp_) + " --";
+    for (const char* m : {"./usr/share/applications/*.desktop", "./usr/share/icons/hicolor/*/apps/*", "./usr/share/pixmaps/*",
+                          "./opt/*icon*.png", "./opt/*icon*.svg", "./opt/*logo*.png", "./opt/*logo*.svg"})
+        cmd += " " + quote(m);
     jobKind_ = JobKind::Extract;
-    job_.start(cmd + " 2>/dev/null");
+    jobLines_.clear();
+    if (!job_.start(cmd + " 2>/dev/null; true")) extracted();   // (tar: "not found" for the patterns it hasn't)
 }
 
 void Packages::extracted() {
+    // what it puts in /usr/share/applications
+    std::error_code dec;
+    for (auto& e : fs::directory_iterator(tmp_ + "/usr/share/applications", dec))
+        if (e.path().extension() == ".desktop") in_.desktops.push_back("/usr/share/applications/" + e.path().filename().string());
+    std::sort(in_.desktops.begin(), in_.desktops.end());
     // the first .desktop file that shows an app: its Name (in the language, if it has one) and Icon
     std::string iconName;
     std::string lang = i18n::code();
@@ -463,6 +432,14 @@ void Packages::extracted() {
         if (h != std::string::npos) {
             std::string dim = rel.substr(h + 9, rel.find('/', h + 9) - h - 9);
             big = dim == "scalable" ? 1000 : atoi(dim.c_str());
+        } else if (rel.rfind("/usr/share/pixmaps/", 0) == 0) {
+            big = 48;
+        } else {   // somewhere in /opt: its size if the name says it
+            for (const char* sz : {"512", "256", "128"})
+                if (rel.find(sz) != std::string::npos) {
+                    big = atoi(sz) - 1;
+                    break;
+                }
         }
         bool named = !iconName.empty() && (stem == iconName || rel == iconName);
         int score = (named ? 100000 : 0) + big;
@@ -473,6 +450,7 @@ void Packages::extracted() {
     }
     if (!best.empty()) in_.icon = best;
     updateTitle();
+    if (state_ == State::Checking) startSimulate();
     redraw();
 }
 
@@ -522,7 +500,6 @@ void Packages::simulated(const std::vector<std::string>& lines, int code) {
     } else {
         state_ = State::Ready;   // (a simulation that failed for another reason: apt will say so)
     }
-    startList();
 }
 
 // ------------------------------------------------------------------ installing
@@ -664,7 +641,6 @@ void Packages::tick() {
         jobLines_.clear();
         switch (k) {
         case JobKind::Simulate: simulated(all, code); break;
-        case JobKind::List: listed(all); break;
         case JobKind::Extract: extracted(); break;
         case JobKind::Run: finished(code); break;
         case JobKind::None: break;
@@ -923,7 +899,10 @@ void Packages::build(ui::Node& root, bool focused) {
     std::vector<Btn> btns;
     std::string note;
     switch (state_) {
-    case State::Checking: note = tr("Checking what it needs…"); btns = {{"close", tr("Cancel")}, {"run", opLabel(mainOp()), true, false, false}}; break;
+    case State::Checking:
+        note = jobKind_ == JobKind::Extract ? tr("Reading the package…") : tr("Checking what it needs…");
+        btns = {{"close", tr("Cancel")}, {"run", opLabel(mainOp()), true, false, false}};
+        break;
     case State::Ready: {
         if (extra_.empty()) note = "";
         else note = trn("%1 more package will be installed with it.", "%1 more packages will be installed with it.", (long long)extra_.size());

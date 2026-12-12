@@ -1,6 +1,7 @@
 // System Settings ▸ General ▸ Software Update: the distribution's package manager behind it.
 //   Debian / Ubuntu: apt (list from the cached indexes; refresh and install through pkexec apt-get)
-//   Arch: pacman (checkupdates from pacman-contrib needs no root; install through pkexec pacman -Syu)
+//   Arch: pacman (checkupdates from pacman-contrib, or a copy of the databases synced with fakeroot or
+//   pkexec: the system's own are never synced alone; install through pkexec pacman -Syu)
 // Commands run as child processes; poll() (every tick) reads their output for the list and progress.
 // VELOCITY_UPDATE_FAKE=apt|pacman runs canned scripts instead (headless tests: nothing is installed).
 #pragma once
@@ -47,7 +48,8 @@ struct Status {
     time_t lastCheck = 0;           // when the package lists were last refreshed (0 = never)
     bool rebootRequired = false;
     int installed = 0;              // Done: how many were upgraded
-    bool refreshable = true;        // a "Check Now" refresh exists (pacman needs checkupdates)
+    bool refreshable = true;        // a "Check Now" refresh exists
+    bool refreshAsks = false;       // ... and it asks for the password (pacman without pacman-contrib)
 };
 
 Pm detect();

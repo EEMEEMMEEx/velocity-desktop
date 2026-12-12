@@ -133,6 +133,7 @@ wireplumber
 sound-theme-freedesktop
 # system services the desktop talks to
 networkmanager
+pacman-contrib
 network-manager-applet
 bluez
 bluez-utils

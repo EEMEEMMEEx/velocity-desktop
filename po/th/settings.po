@@ -558,8 +558,8 @@ msgid "Check Now"
 msgstr "ตรวจสอบเลย"
 
 #: src/apps/settings/main.cpp:930
-msgid "Install pacman-contrib to check for new updates."
-msgstr "ติดตั้ง pacman-contrib เพื่อตรวจหาอัปเดตใหม่"
+msgid "Checking asks for your password. Install pacman-contrib to check without it."
+msgstr "การตรวจหาอัปเดตต้องใส่รหัสผ่าน ติดตั้ง pacman-contrib เพื่อตรวจได้โดยไม่ต้องใส่รหัสผ่าน"
 
 #: src/apps/settings/main.cpp:944
 #: src/apps/settings/main.cpp:969

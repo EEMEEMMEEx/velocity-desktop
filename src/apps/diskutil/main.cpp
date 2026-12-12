@@ -145,6 +145,14 @@ enum Act {
 
 // ---- the sidebar
 enum class K { Header, Disk, Volume, VG, LV, Pool, Dataset };
+// the drive's picture by what it is: an M.2 stick (NVMe), a hard disk (spinning) or an SSD; none for
+// disk images
+std::string driveIcon(const dk::Disk& d) {
+    if (d.loop) return "";
+    if (d.bus == "nvme") return "drive m2";
+    return d.rotational ? "drive hdd" : "drive ssd";
+}
+
 struct Item {
     K kind;
     std::string key;     // the selection: d: v: g: l: p: s: + id
@@ -246,6 +254,7 @@ private:
     std::string titleOf(const Target& t) const;
     std::string subtitleOf(const Target& t) const;
     std::string symOf(const Target& t) const;
+    std::string iconOf(const Target& t) const { return t.kind == K::Disk && t.disk ? driveIcon(*t.disk) : ""; }
     // what the toolbar's buttons do to it
     bool canAdd(const Target& t) const;
     bool canDelete(const Target& t) const;
@@ -908,8 +917,13 @@ void DiskUtility::buildMain(ui::Node& col, const Target& t) {
     // ---- the header: what it is, and how big
     ui::Node& head = L.box().row().align(YGAlignCenter).gap(14);
     ui::Node& ic = L.box().size(56, 56);
-    std::string sym = symOf(t);
-    ic.onPaint([this, &R, sym](const Rect& f) {
+    std::string sym = symOf(t), icon = iconOf(t);
+    ic.onPaint([this, &R, sym, icon](const Rect& f) {
+        if (!icon.empty())
+            if (gfx::Texture t = themeIcon(icon)) {
+                R.image(f.inset(-f.w * 0.10f), t.id, 0);
+                return;
+            }
         R.rect(f, 14, fg(0.06f));
         symbol(f.inset(12), sym, kAccent, 116);
     });

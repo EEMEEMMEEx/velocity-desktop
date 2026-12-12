@@ -195,7 +195,7 @@ packages() {
           velocity-shell-desktop wlroots0.19 greetd labwc xorg-xwayland plymouth
           mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver
           pipewire pipewire-alsa pipewire-pulse wireplumber sound-theme-freedesktop
-          networkmanager bluez bluez-utils upower power-profiles-daemon ufw accountsservice polkit
+          networkmanager bluez bluez-utils upower power-profiles-daemon ufw accountsservice polkit pacman-contrib
           xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-user-dirs dconf gsettings-desktop-schemas
           adwaita-cursors adwaita-icon-theme noto-fonts noto-fonts-emoji noto-fonts-cjk ttf-dejavu
           dosfstools e2fsprogs ntfs-3g exfatprogs)

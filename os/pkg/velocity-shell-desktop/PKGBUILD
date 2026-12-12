@@ -20,6 +20,7 @@ optdepends=('greetd: the Velocity OS login screen'
             'upower: battery'
             'power-profiles-daemon: Energy Mode'
             'ufw: Firewall'
+            'pacman-contrib: Software Update (checkupdates)'
             'accountsservice: user pictures and names'
             'pipewire-pulse: sound'
             'labwc: fallback compositor')

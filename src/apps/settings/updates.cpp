@@ -35,6 +35,7 @@ struct Proc {
     Job job = Job::None;
     std::string buf;    // partial line
     std::string out;    // everything (List)
+    bool synced = false; // List: against package databases fetched just now
 } gP;
 
 const char* fake() {
@@ -162,7 +163,32 @@ void sortPkgs() {
     });
 }
 
-std::string listCmd() {
+// pacman: what can be upgraded, against package databases fetched now (a copy of them: the system's own
+// stay as they are, so nothing is ever half-upgraded). checkupdates (pacman-contrib) does it as the user;
+// without it, the same by hand with fakeroot, else as root through pkexec when asked to (Check Now), else
+// from the databases of the last pacman -Sy. Exit status: 0 = the list (maybe empty), 1 = the servers
+// couldn't be reached, 2 = none (checkupdates)
+std::string pacmanListCmd(bool refresh) {
+    if (exists("/usr/bin/checkupdates")) return "checkupdates 2>/dev/null";
+    if (exists("/usr/bin/fakeroot"))
+        return "db=\"${XDG_RUNTIME_DIR:-/tmp}/velocityos-checkup-db\"; mkdir -p \"$db\" && "
+               "ln -sfn /var/lib/pacman/local \"$db/local\" && "
+               "fakeroot -- pacman -Sy --dbpath \"$db\" --logfile /dev/null >/dev/null 2>&1 || exit 1; "
+               "pacman -Qu --dbpath \"$db\" 2>/dev/null; exit 0";
+    if (refresh)
+        return "pkexec sh -c 'db=$(mktemp -d) || exit 1; ln -s /var/lib/pacman/local \"$db/local\"; "
+               "if pacman -Sy --dbpath \"$db\" --logfile /dev/null >/dev/null 2>&1; then "
+               "pacman -Qu --dbpath \"$db\" 2>/dev/null; s=0; else s=1; fi; rm -rf \"$db\"; exit $s'";
+    return "pacman -Qu 2>/dev/null; exit 0";   // (pacman -Qu's 1 is "nothing to upgrade")
+}
+
+// fetching the package lists asks for the password
+bool refreshAsks() {
+    if (fake()) return false;
+    return gS.pm == Pm::Apt || (gS.pm == Pm::Pacman && !exists("/usr/bin/checkupdates") && !exists("/usr/bin/fakeroot"));
+}
+
+std::string listCmd(bool refresh) {
     if (const char* f = fake()) {
         if (!strcmp(f, "pacman"))
             return "sleep 1; printf 'linux 6.17.1.arch1-1 -> 6.17.2.arch1-1\\nmesa 1:25.2.4-1 -> 1:25.2.5-1\\nfirefox 144.0-1 -> 144.0.1-1\\n'";
@@ -176,8 +202,7 @@ std::string listCmd() {
                "mesa-vulkan-drivers/resolute-updates 25.2.5-1ubuntu1 amd64 [upgradable from: 25.2.4-1ubuntu2]\\n'";
     }
     if (gS.pm == Pm::Apt) return "apt list --upgradable 2>/dev/null";
-    if (gS.pm == Pm::Pacman)   // checkupdates syncs a copy of the databases as the user: no partial upgrades
-        return exists("/usr/bin/checkupdates") ? "checkupdates 2>/dev/null" : "pacman -Qu 2>/dev/null";
+    if (gS.pm == Pm::Pacman) return pacmanListCmd(refresh);
     return "true";
 }
 
@@ -292,8 +317,17 @@ void finished(int code) {
         check(false);
         return;
     case Job::List: {
-        gS.pkgs.clear();
         bool pacman = fake() ? !strcmp(fake(), "pacman") : gS.pm == Pm::Pacman;
+        if (pacman && code == 126) {   // the password asked for and cancelled: the list we had
+            gS.state = State::Ready;
+            return;
+        }
+        if (pacman && code == 127) {
+            gS.state = State::Failed;
+            gS.error = errorFor(code);
+            return;
+        }
+        gS.pkgs.clear();
         if (pacman) parsePacman(p.out);
         else parseApt(p.out);
         sortPkgs();
@@ -303,7 +337,7 @@ void finished(int code) {
             gS.error = N_("Couldn't reach the package servers to check for updates.");
             return;
         }
-        if (pacman && !fake() && exists("/usr/bin/checkupdates")) gS.lastCheck = time(nullptr);
+        if (pacman && !fake() && p.synced) gS.lastCheck = time(nullptr);
         gS.state = State::Ready;
         gS.rebootRequired = rebootNeeded();
         return;
@@ -334,7 +368,8 @@ Pm detect() {
         if (const char* f = fake()) gS.pm = !strcmp(f, "pacman") ? Pm::Pacman : Pm::Apt;
         else if (exists("/usr/bin/apt-get") && exists("/usr/bin/dpkg")) gS.pm = Pm::Apt;
         else if (exists("/usr/bin/pacman")) gS.pm = Pm::Pacman;
-        gS.refreshable = gS.pm == Pm::Apt || fake() || exists("/usr/bin/checkupdates");
+        gS.refreshable = gS.pm != Pm::None;
+        gS.refreshAsks = refreshAsks();
         readLastCheck();
         if (fake()) gS.lastCheck = time(nullptr) - 3 * 3600;
     }
@@ -351,10 +386,13 @@ void check(bool refresh) {
     gS.state = State::Checking;
     // pacman: checkupdates syncs by itself; apt: the lists are refreshed as root first
     bool aptRefresh = refresh && (fake() ? strcmp(fake(), "pacman") != 0 : gS.pm == Pm::Apt);
-    if (!start(aptRefresh ? refreshCmd() : listCmd(), aptRefresh ? Job::Refresh : Job::List)) {
+    if (!start(aptRefresh ? refreshCmd() : listCmd(refresh), aptRefresh ? Job::Refresh : Job::List)) {
         gS.state = State::Failed;
         gS.error = N_("Couldn't start the package manager.");
+        return;
     }
+    if (!fake() && gS.pm == Pm::Pacman)
+        gP.synced = exists("/usr/bin/checkupdates") || exists("/usr/bin/fakeroot") || refresh;
 }
 
 void install() {

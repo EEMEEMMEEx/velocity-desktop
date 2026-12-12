@@ -7,7 +7,7 @@
 // never touch a disk), its progress comes back line by line. It runs through sudo -n (the live user is
 // an administrator without a password there), else pkexec.
 // Tests: VELOCITY_FAKE_INSTALL=1 lists made-up disks and networks and runs the backend with --dry-run
-// (nothing is touched); VELOCITYOS_FAKE_UEFI=0|1 pretends the firmware. VELOCITY_INSTALL_BACKEND: the script.
+// (nothing is touched); VELOCITYOS_FAKE_UEFI=0|1 pretends the firmware; VELOCITY_INSTALL_STEP=N opens on step N. VELOCITY_INSTALL_BACKEND: the script.
 // The installer only changes this session (language, keyboard) on the live medium itself.
 #include "apps/installer/common.h"
 #include "sphere/app.h"
@@ -249,6 +249,8 @@ protected:
             sys::refreshNetwork();
             sys::wifiScan();
         }
+        if (const char* s = getenv("VELOCITY_INSTALL_STEP"); s && fakeMode())   // screenshots of a page
+            step_ = reached_ = std::clamp(atoi(s), 0, (int)SFinish);
     }
     void languageChanged() override { setTitle(tr("Install Velocity OS")); }
 
@@ -649,12 +651,16 @@ void Installer::buildWelcome(ui::Node& root, const Rect& C) {
     }
     y += 84;
     // install or try
-    const float cw = (C.w - 14) / 2, ch = 132;
+    const float cw = (C.w - 14) / 2;
     struct Card { const char* hit; const char* sym; std::string title, sub; bool on, enabled; };
     Card cards[2] = {{"mode:install", "internaldrive.fill", tr("Install Velocity OS"),
                       tr("Put Velocity OS on this computer's disk. You choose which disk next."), !tryOnly_, canInstall()},
                      {"mode:try", "play.fill", tr("Try Velocity OS"),
                       tr("Keep using it from this disk. Nothing on the computer changes."), tryOnly_, true}};
+    // as tall as the longer description needs (Thai wraps to more lines, and its marks hang below)
+    size_t subLines = 1;
+    for (auto& c : cards) subLines = std::max(subLines, inst::wrap(ts(), Regular, 11.5f, c.sub, cw - 32).size());
+    const float ch = std::max(132.f, 84 + subLines * 15.f + 20);
     for (int i = 0; i < 2; i++) {
         Card c = cards[i];
         bool hot = c.enabled && hover() == c.hit;

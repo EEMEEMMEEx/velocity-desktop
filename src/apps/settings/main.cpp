@@ -2011,7 +2011,8 @@ Page SystemSettings::softwareUpdate() {
     if (st == State::Ready || st == State::Done || st == State::Failed) {
         Row c = button(trf("Last checked: %1", whenText(u.lastCheck)), tr("Check Now"), [] { upd::check(true); });
         c.enabled = u.refreshable;
-        if (!u.refreshable) c.detail = tr("Install pacman-contrib to check for new updates.");
+        if (u.refreshAsks && u.pm == upd::Pm::Pacman)
+            c.detail = tr("Checking asks for your password. Install pacman-contrib to check without it.");
         g.rows.push_back(c);
     }
     p.groups.push_back(g);

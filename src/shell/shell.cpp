@@ -2539,25 +2539,85 @@ void Shell::setSlider(int idx, float x) {
 }
 
 // ======================================================== notifications
-void Shell::notify(const std::string& title, const std::string& body, int icon, const std::string& file,
-                   const std::string& app) {
+uint64_t Shell::notify(const std::string& title, const std::string& body, int icon, const std::string& file,
+                       const std::string& app) {
     Note n{title, body, file, icon, time(nullptr), ++noteUid_, app};
     history_.push_back(n);   // Notification Center keeps them
     if (history_.size() > 50) {
         ncMore_.erase(history_.front().id);
         history_.erase(history_.begin());
     }
-    if (doNotDisturb()) return;
+    if (doNotDisturb()) return n.id;
+    bannerNote_ = n.id;
     noteTitle_ = title;
     noteBody_ = body;
     noteIcon_ = icon;
     noteFile_ = file;
     noteClipPic_ = false;
-    noteOpen_.clear();
     noteTime_ = now();
     noteExpanded_ = noteClosing_ = false;
     noteExpTw_.snap(0);
     redrawAll();
+    return n.id;
+}
+
+Note* Shell::findNote(uint64_t id) {
+    for (auto& n : history_)
+        if (n.id == id) return &n;
+    return nullptr;
+}
+
+void Shell::openNote(uint64_t id) {
+    const Note* np = findNote(id);
+    if (!np) return;
+    Note n = *np;
+    if (!n.openFile.empty()) {   // a screenshot: the picture
+        spawnDetached({"gio", "open", n.openFile});
+        return;
+    }
+    if (!n.appId.empty()) {   // a Velocity OS app's own
+        if (!clientsOf(n.appId).empty()) activateApp(n.appId);
+        else startApp(n.appId);
+        return;
+    }
+    // another app: its windows forward (it may open another one for its "default" action: that comes after)
+    std::string want = n.desktopId;
+    if (want.size() > 8 && want.compare(want.size() - 8, 8, ".desktop") == 0) want.resize(want.size() - 8);
+    bool running = false;
+    if (!want.empty())
+        for (auto& t : dpy_.toplevels()) {
+            if (isSphereToplevel(t)) continue;
+            std::string d = appMenus_.info(t.appId).desktopId;
+            if (d.size() > 8 && d.compare(d.size() - 8, 8, ".desktop") == 0) d.resize(d.size() - 8);
+            if (t.appId == want || d == want) {
+                running = true;
+                activateForeignApp(t.appId);
+                break;
+            }
+        }
+    if (n.dbusId && n.defaultAction && notifyBus_) {
+        // its "default" action, with a token so the window it raises may take the focus
+        std::string sender = n.sender;
+        uint32_t did = n.dbusId;
+        platform::Surface* from = views_[single_ ? PWall : PDock].surf;
+        dpy_.activationToken(from, want, [this, sender, did](std::string token) {
+            if (!notifyBus_) return;
+            const char* to = sender.empty() ? nullptr : sender.c_str();
+            const char* path = "/org/freedesktop/Notifications";
+            const char* iface = "org.freedesktop.Notifications";
+            if (!token.empty())
+                g_dbus_connection_emit_signal(notifyBus_, to, path, iface, "ActivationToken", g_variant_new("(us)", did, token.c_str()), nullptr);
+            g_dbus_connection_emit_signal(notifyBus_, to, path, iface, "ActionInvoked", g_variant_new("(us)", did, "default"), nullptr);
+            g_dbus_connection_emit_signal(notifyBus_, to, path, iface, "NotificationClosed", g_variant_new("(uu)", did, 2u), nullptr);
+        });
+        return;
+    }
+    if (running || n.desktopId.empty()) return;
+    for (const auto& a : apps::all())   // not open: started
+        if (a.id == n.desktopId) {
+            launchApp(a);
+            return;
+        }
 }
 
 void Shell::vpnSwitch(const std::string& path, bool on) {
@@ -2848,7 +2908,8 @@ void Shell::clientMessage(Client& c, const Msg& m) {
         if (menuOpen_ > 0 && menuClientFd_ == c.fd && c.menus.size() == openMenus_.size()) openMenus_ = c.menus;
     } else if (v == "notify" && m.size() >= 4) {
         const AppDesc* d = findApp(c.appId);
-        notify(m[1], m[2], d ? d->procIcon : 8, m[3]);
+        uint64_t nid = notify(m[1], m[2], d ? d->procIcon : 8, m[3], d ? tr(d->name) : "");
+        if (Note* n = findNote(nid)) n->appId = c.appId;
     } else if (v == "open" && m.size() >= 2) {
         startApp(m[1], m.size() >= 3 ? m[2] : "");
     } else if (v == "settings") {
@@ -2880,8 +2941,8 @@ void Shell::clientMessage(Client& c, const Msg& m) {
             }
         }
         flashTime_ = now();
-        notify(tr("Screenshot"), copied ? tr("Saved and copied to the clipboard") : tr("Saved to Pictures ▸ Screenshots"), 107, m[1]);
-        noteOpen_ = m[1];
+        uint64_t nid = notify(tr("Screenshot"), copied ? tr("Saved and copied to the clipboard") : tr("Saved to Pictures ▸ Screenshots"), 107, m[1]);
+        if (Note* n = findNote(nid)) n->openFile = m[1];
         redrawAll();
     } else if (v == "screenshot-copied") {   // velocity-compositor: Ctrl held, the picture is on the clipboard
         flashTime_ = now();
@@ -3219,9 +3280,17 @@ void Shell::onInput(const platform::InputEvent& e) {
             noteClick(h);
             break;
         }
-        if (h == "note") {   // a screenshot's notification: open the picture
-            if (!noteOpen_.empty()) spawnDetached({"gio", "open", noteOpen_});
+        if (h == "note") {   // the banner: what it is about (the app, the picture)
+            openNote(bannerNote_);
             noteTime_ = -10;
+            break;
+        }
+        if (h.rfind("nc:card:", 0) == 0) {   // a card in Notification Center: the same, and the panel goes
+            uint64_t id = strtoull(h.c_str() + 8, nullptr, 10);
+            if (id) {
+                ncOpen_ = false;
+                openNote(id);
+            }
             break;
         }
         if (h.rfind("nc:", 0) == 0) break;

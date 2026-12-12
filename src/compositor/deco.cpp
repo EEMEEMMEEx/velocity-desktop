@@ -237,10 +237,38 @@ static bool samplePixel(View* v, int x, int y, uint32_t* out) {
     return true;
 }
 
+// A rule is for the app's main windows, the ones with its own titlebar buttons: not for its other
+// windows (an Electron app's quick-entry bar or overlay, a dialog), which have none to cover. Those are
+// children of another window, of a fixed size (not resizable), X11 dialogs / menus / splashes, or too
+// short for a titlebar at all.
+static bool ruleApplies(const View* v, const CsdRule* r) {
+    if (!r || r->covers.empty()) return false;
+    if (v->xdg) {
+        if (v->xdg->parent) return false;
+        const wlr_xdg_toplevel_state& c = v->xdg->current;
+        if (c.min_width > 0 && c.min_width == c.max_width && c.min_height > 0 && c.min_height == c.max_height) return false;
+    } else if (v->xw) {
+        const wlr_xwayland_surface* x = v->xw;
+        if (x->parent || x->modal) return false;
+        for (auto t : {WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DIALOG, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_UTILITY,
+                       WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_TOOLBAR,
+                       WLR_XWAYLAND_NET_WM_WINDOW_TYPE_MENU, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_POPUP_MENU,
+                       WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DROPDOWN_MENU, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_NOTIFICATION})
+            if (wlr_xwayland_surface_has_window_type(x, t)) return false;
+        if (const xcb_size_hints_t* h = x->size_hints)
+            if ((h->flags & XCB_ICCCM_SIZE_HINT_P_MIN_SIZE) && (h->flags & XCB_ICCCM_SIZE_HINT_P_MAX_SIZE) &&
+                h->min_width > 0 && h->min_width == h->max_width && h->min_height > 0 && h->min_height == h->max_height)
+                return false;
+    }
+    int bottom = 0;
+    for (const wlr_box& b : r->covers) bottom = std::max(bottom, b.y + b.height);
+    return v->geo().height >= bottom * 3;
+}
+
 static void updateOverlay(Deco* d) {
     View* v = d->v;
     const CsdRule* r = d->rule;
-    bool show = r && !v->ssd && !v->fullscreen && v->mapped && !r->covers.empty();
+    bool show = ruleApplies(v, r) && !v->ssd && !v->fullscreen && v->mapped;
     wlr_scene_node_set_enabled(&d->overTree->node, show);
     if (!show) return;
     auto now = std::chrono::steady_clock::now();
@@ -307,7 +335,7 @@ void Deco::destroy() {
 int Deco::buttonAt(double lx, double ly) const {
     if (!v || v->fullscreen) return -1;
     double x0, cy;
-    if (rule && !v->ssd) {
+    if (!v->ssd && ruleApplies(v, rule)) {
         x0 = rule->lightX;
         cy = rule->lightY;
     } else if (v->ssd) {

@@ -70,6 +70,11 @@ struct Note {
     time_t when = 0;
     uint64_t id = 0;
     std::string app;   // the sending app's name ("" for the shell's own)
+    // what a click opens: a file; else the sending app (a Velocity OS app by its id, another by its desktop
+    // entry), after its "default" action if it has one (org.freedesktop.Notifications: sender, id)
+    std::string openFile, appId, desktopId, sender;
+    uint32_t dbusId = 0;
+    bool defaultAction = false;
     // Notification Center stacks notes with the same key (one app's) into a group
     std::string groupKey() const { return !app.empty() ? "app:" + app : "own:" + std::to_string(icon) + ":" + file; }
 };
@@ -261,8 +266,12 @@ private:
     sphere::Msg forceQuitList();
     void forceQuit(const std::string& key);
     void openForceQuit();
-    void notify(const std::string& title, const std::string& body, int icon, const std::string& file,
-                const std::string& app = "");
+    // returns the note's id (the Note in history_: findNote)
+    uint64_t notify(const std::string& title, const std::string& body, int icon, const std::string& file,
+                    const std::string& app = "");
+    Note* findNote(uint64_t id);
+    void openNote(uint64_t id);   // a banner or a Notification Center card clicked: what it is about
+    uint64_t bannerNote_ = 0;     // the one the banner shows
     // battery notifications: low (20%), very low (10%), critical (5%) once each while on battery, and fully
     // charged once per charge (after it had run down to 80% or less)
     void checkBattery();
@@ -623,7 +632,6 @@ private:
     void refreshInputLayouts();
     void setInputLayout(int index);
     std::string layoutBadge(int index) const;
-    std::string noteOpen_;     // the notification opens this file when clicked
     float flashTime_ = -10;   // screenshot flash
     sphere::motion::Tween ccTw_, lpTw_, mcTw_, ncTw_, alertTw_, authTw_;
     float tweenTo(sphere::motion::Tween& tw, bool open, float durIn, float durOut) {

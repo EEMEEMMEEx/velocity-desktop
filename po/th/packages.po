@@ -142,6 +142,9 @@ msgstr "ต้องใช้:"
 msgid "Checking what it needs…"
 msgstr "กำลังตรวจสอบสิ่งที่ต้องใช้…"
 
+msgid "Reading the package…"
+msgstr "กำลังอ่านแพ็กเกจ…"
+
 #: src/apps/packages/main.cpp:929
 msgid "%1 more package will be installed with it."
 msgstr "จะติดตั้งแพ็กเกจอื่นเพิ่มอีก %1 แพ็กเกจ"
