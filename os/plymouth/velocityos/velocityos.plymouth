@@ -1,0 +1,50 @@
+# Velocity OS boot splash: the logo on black, the spinner under it; a passphrase prompt (encrypted disk)
+# comes up in the middle. Plymouth's two-step module; the spinner and prompt images are the spinner
+# theme's, copied in by the velocity-shell-desktop package (os/pkg).
+[Plymouth Theme]
+Name=Velocity OS
+Description=The Velocity OS logo with a spinner
+ModuleName=two-step
+
+[two-step]
+Font=Sans 12
+TitleFont=Sans Light 24
+ImageDir=/usr/share/plymouth/themes/velocityos
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.62
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.62
+HorizontalAlignment=.5
+VerticalAlignment=.75
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.42
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
+ProgressBarBackgroundColor=0x606060
+ProgressBarForegroundColor=0xffffff
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Installing Updates...
+SubTitle=Do not turn off your computer
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Upgrading System...
+SubTitle=Do not turn off your computer

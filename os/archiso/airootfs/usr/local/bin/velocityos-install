@@ -192,7 +192,7 @@ EOF
 # ---------------------------------------------------------------- packages
 packages() {
     PKGS=(base linux linux-firmware sof-firmware sudo nano man-db intel-ucode amd-ucode
-          velocity-shell-desktop wlroots0.19 greetd labwc xorg-xwayland
+          velocity-shell-desktop wlroots0.19 greetd labwc xorg-xwayland plymouth
           mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver
           pipewire pipewire-alsa pipewire-pulse wireplumber sound-theme-freedesktop
           networkmanager bluez bluez-utils upower power-profiles-daemon ufw accountsservice polkit
@@ -367,14 +367,22 @@ EOF
     fi
     progress 88
 
-    local opts="rw quiet loglevel=3" rootarg
+    # the boot splash: the Velocity OS logo (velocity-shell-desktop's Plymouth theme), started from the
+    # initramfs; "splash" on the kernel's command line turns it on
+    local opts="rw quiet splash loglevel=3" rootarg
+    install -d "$T/etc/plymouth" "$T/etc/mkinitcpio.conf.d"
+    printf '[Daemon]\nTheme=velocityos\n' > "$T/etc/plymouth/plymouthd.conf"
     if [ "$ENCRYPT" = 1 ]; then
         step 89 "Setting up the encryption"
-        # systemd's initramfs unlocks it (sd-encrypt) and asks for the passphrase at start
-        install -d "$T/etc/mkinitcpio.conf.d"
-        echo 'HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)' \
+        # systemd's initramfs unlocks it (sd-encrypt) and asks for the passphrase at start, in the splash
+        echo 'HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)' \
             > "$T/etc/mkinitcpio.conf.d/velocityos.conf"
-        logged arch-chroot "$T" mkinitcpio -P
+    else
+        echo 'HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)' \
+            > "$T/etc/mkinitcpio.conf.d/velocityos.conf"
+    fi
+    logged arch-chroot "$T" mkinitcpio -P
+    if [ "$ENCRYPT" = 1 ]; then
         rootarg="rd.luks.name=$(blkid -s UUID -o value "$P2")=velocityos-root root=/dev/mapper/velocityos-root"
     else
         rootarg="root=UUID=$(blkid -s UUID -o value "$ROOTDEV")"
@@ -402,7 +410,7 @@ initrd  /initramfs-linux-fallback.img
 options $rootarg rw
 EOF
     else
-        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Velocity OS"/; s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/' "$T/etc/default/grub"
+        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Velocity OS"/; s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/; s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet splash"/' "$T/etc/default/grub"
         # (grub-mkconfig adds rootflags=subvol=@ for Btrfs itself)
         logged arch-chroot "$T" grub-install --target=i386-pc "/dev/$DISK"
         logged arch-chroot "$T" grub-mkconfig -o /boot/grub/grub.cfg

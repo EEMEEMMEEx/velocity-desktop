@@ -114,6 +114,7 @@ zsh
 
 # ---- Velocity OS desktop (os/pkg: built by os/build.sh into the local repo)
 velocity-shell-desktop
+plymouth
 wlroots0.19
 greetd
 labwc

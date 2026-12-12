@@ -12,6 +12,15 @@ if [ -z "${VELOCITYOS_ENV_DONE:-}" ] && [ -z "${VELOCITYOS_NO_SYSTEMD:-}" ]; the
         VELOCITYOS_COMPOSITOR SUDO_ASKPASS GTK_THEME DCONF_PROFILE VELOCITY_GRAPHICS GTK_MODULES GTK_USE_PORTAL"
   # shellcheck disable=SC2086
   dbus-update-activation-environment --systemd $vars 2>/dev/null || true
+  # The portals outlive a session (they belong to the user's D-Bus, not to it): ones started for the
+  # last session still hold its display and environment. xdg-desktop-portal-wlr quits with that
+  # display, and the front end then offers apps no screens or windows to share (Discord's, Chrome's
+  # pickers come up empty). Stop them all: the next app that asks starts them afresh, here.
+  if command -v systemctl >/dev/null; then
+    systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-wlr.service \
+      xdg-desktop-portal-gtk.service 2>/dev/null || true
+  fi
+  pkill -u "$(id -u)" -x -f "$HERE/velocity-files --portal" 2>/dev/null || true
   # Login items (XDG autostart; System Settings > General > Login Items), once per session
   if [ -z "${VELOCITYOS_NO_AUTOSTART:-}" ] && command -v systemctl >/dev/null; then
     systemctl --user start xdg-desktop-autostart.target 2>/dev/null || true

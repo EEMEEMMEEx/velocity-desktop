@@ -49,6 +49,25 @@ int main(int argc, char** argv) {
     wlr_log_init(verbose ? WLR_DEBUG : WLR_ERROR, nullptr);
     if (greeter) setenv("VELOCITY_NO_XWAYLAND", "1", 1);   // the login screen has no X11 apps
 
+    // QEMU's virtio-gpu shows a hardware cursor upside down (its GL display reads the cursor image
+    // bottom-up): in such a virtual machine the cursor is drawn into the frame instead.
+    // WLR_NO_HARDWARE_CURSORS=0 in the environment keeps the hardware one.
+    // (a virtio-gpu card is the PCI device of vendor 0x1af4, virtio's)
+    if (!getenv("WLR_NO_HARDWARE_CURSORS")) {
+        std::error_code ec;
+        for (auto& e : std::filesystem::directory_iterator("/sys/class/drm", ec)) {
+            char vendor[16] = {};
+            if (FILE* f = fopen((e.path() / "device" / "vendor").c_str(), "r")) {
+                if (!fgets(vendor, sizeof vendor, f)) vendor[0] = 0;
+                fclose(f);
+            }
+            if (!strncmp(vendor, "0x1af4", 6)) {
+                setenv("WLR_NO_HARDWARE_CURSORS", "1", 1);
+                break;
+            }
+        }
+    }
+
     auto* s = new Server();
     const char* gt = getenv("GTK_THEME");
     s->dark = !(gt && !strstr(gt, ":dark")) && !getenv("VELOCITY_LIGHT");

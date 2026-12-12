@@ -13,7 +13,7 @@ license=(GPL-3.0-only)
 depends=(alsa-lib cairo fontconfig freetype2 gdk-pixbuf2 glib2 harfbuzz libdrm libglvnd libinput libpng
          libpulse libxcb libxkbcommon pango pixman wayland wlroots0.19 yoga
          libcanberra polkit xdg-desktop-portal xdg-desktop-portal-wlr xdg-user-dirs xorg-xwayland)
-makedepends=(cmake git ninja pkgconf wayland-protocols)
+makedepends=(cmake git ninja pkgconf plymouth wayland-protocols)   # plymouth: its spinner images, for the boot splash
 optdepends=('greetd: the Velocity OS login screen'
             'networkmanager: Wi-Fi and network settings'
             'bluez: Bluetooth'
@@ -49,4 +49,14 @@ build() {
 package() {
   velocity-shell-desktop/scripts/install.sh --no-build --no-assets --dest "$pkgdir" --prefix /opt/velocityos
   install -Dm644 velocity-shell-desktop/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  # the boot splash (os/plymouth; the ISO and the installer turn it on): the logo, plus the spinner
+  # theme's spinner and passphrase prompt images. Plymouth's initramfs hook takes ImageDir whole, so
+  # they're copies, not links to ../spinner
+  local th="$pkgdir/usr/share/plymouth/themes/velocityos"
+  install -Dm644 velocity-shell-desktop/os/plymouth/velocityos/{velocityos.plymouth,watermark.png} -t "$th"
+  find /usr/share/plymouth/themes/spinner -maxdepth 1 -name '*.png' ! -name watermark.png \
+    -exec install -m644 -t "$th" {} +
+  [ -f "$th/throbber-0001.png" ] || { echo "no spinner images from plymouth's spinner theme" >&2; return 1; }
+  install -Dm644 velocity-shell-desktop/os/plymouth/greetd-plymouth.conf \
+    "$pkgdir/usr/lib/systemd/system/greetd.service.d/velocityos-plymouth.conf"
 }
