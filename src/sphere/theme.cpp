@@ -275,6 +275,35 @@ float easeOut(float t) {
     return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
+// (round-capped pieces: the colour should be opaque, or the joins show)
+static void arc(gfx::Renderer& r, float cx, float cy, float R, float a0, float a1, float w, Color c) {
+    int n = std::max(2, (int)std::ceil(std::fabs(a1 - a0) / 6.2831853f * 64));
+    float px = cx + std::cos(a0) * R, py = cy + std::sin(a0) * R;
+    for (int i = 1; i <= n; i++) {
+        float a = a0 + (a1 - a0) * i / n;
+        float x = cx + std::cos(a) * R, y = cy + std::sin(a) * R;
+        r.line(px, py, x, y, w, c);
+        px = x;
+        py = y;
+    }
+}
+
+void ringSpinner(gfx::Renderer& r, const Rect& f, Color c, double t, float width) {
+    float R = std::min(f.w, f.h) / 2 - width / 2;
+    // turns once a second; the arc breathes between a quarter and two thirds of the circle
+    float head = (float)std::fmod(t, 1.0) * 6.2831853f;
+    float len = 1.6f + 1.4f * (0.5f + 0.5f * (float)std::sin(t * 2.6));
+    arc(r, f.cx(), f.cy(), R, head - len, head, width, c);
+}
+
+void progressRing(gfx::Renderer& r, const Rect& f, float frac, Color c, Color track, float width) {
+    float R = std::min(f.w, f.h) / 2 - width / 2;
+    const float top = -1.5707963f;
+    r.rectBorder(f, std::min(f.w, f.h) / 2, Color::black(0), width, track);   // (smooth, any alpha)
+    frac = std::clamp(frac, 0.f, 1.f);
+    if (frac > 0.005f) arc(r, f.cx(), f.cy(), R, top, top + 6.2831853f * frac, width, c);
+}
+
 void spinner(gfx::Renderer& r, const Rect& f, Color c, double t) {
     float R = std::min(f.w, f.h) / 2, cx = f.cx(), cy = f.cy();
     float w = std::max(1.5f, R * 0.2f), r0 = R * 0.46f, r1 = R - w / 2;

@@ -196,25 +196,57 @@ private:
     void redrawAll();
     void updateOverlay();
     bool overlayNeeded() const;
-    float dockSurfaceH() const;
+    float dockSurfaceH() const { return dockSurfaceHFor(settings_.num("dock.size")); }
+    float dockSurfaceHFor(float tile) const;
+    // the Dock's icon size as drawn: it glides to a new size (Settings' slider, dragging the divider)
+    float dockTile() const { return dockTile_ > 0 ? dockTile_ : settings_.num("dock.size"); }
+    float dockTile_ = -1;
+    bool dockSurfaceBig_ = false;   // grown for the glide; back to its size once it's over
+    // dragging a divider up or down resizes the Dock: the size it had when the drag began
+    bool dockResizing_ = false;
+    float dockResizeFrom_ = 0;
+    void dockResizeTo(float tile);
     int dockExclusive() const;
     gfx::Renderer& R() { return *cur_->r; }
     bool wantSeeThrough(Part p) const;       // compositor blur behind this part's glass
     void graphicsChanged();                  // the compositor's blur came or went (lite graphics)
 
-    // Several screens: the menu bar, the Dock, the popups and the main wallpaper are on the main
-    // display (layer surfaces that name no screen: velocity-compositor keeps them on its main display);
-    // every other screen gets a wallpaper of its own, keyed by its wl_output global.
+    // Several screens: the Dock and the main wallpaper are on the main display (layer surfaces that
+    // name no screen: velocity-compositor keeps them on its main display); every other screen gets a
+    // wallpaper and a menu bar of its own, keyed by its wl_output global. Menus, Control Center... open
+    // on the screen whose menu bar was clicked (the "active" screen; 0 = the main display): the overlay
+    // goes there, and while it draws or takes input W_ / H_ are that screen's size (OnScreen).
     struct ScreenWall {
         uint32_t global = 0;
         std::string name;
         std::string path;                  // its picture ("" = the built-in scene)
         platform::Surface* surf = nullptr;
         std::unique_ptr<gfx::Renderer> r;
+        wl_output* output = nullptr;
+        float lh = 0;                      // the screen's height (logical px)
+        platform::Surface* barSurf = nullptr;   // its menu bar
+        View bar;
+        std::vector<Rect> barRects;        // its menu titles (menuBarRects_ while it is the active screen)
+        bool barDark = false;              // its picture is bright under the bar: dark text
+        std::string barDarkFor = "\x01";   // (the picture that was measured)
     };
     std::vector<std::unique_ptr<ScreenWall>> screenWalls_;
     void syncScreens();
+    static bool brightUnderBar(const std::string& picture);
     void renderScreenWall(ScreenWall& w);
+    void renderScreenBar(ScreenWall& w);
+    void screenBarInput(ScreenWall& w, platform::InputEvent e);
+    ScreenWall* screenOf(uint32_t global) const;
+    void setActiveScreen(uint32_t global);
+    void drawBarOf(uint32_t global, std::vector<Rect>& rects);   // drawMenuBar, its open menu shown where it is open
+    uint32_t activeScreen_ = 0, pointerScreen_ = 0, overlayScreen_ = 0;
+    std::vector<Rect> mainBarRects_;
+    struct OnScreen {   // W_ / H_ are another screen's while this lives
+        Shell* s;
+        float w, h;
+        OnScreen(Shell* sh, float W, float H) : s(sh), w(sh->W_), h(sh->H_) { s->W_ = W, s->H_ = H; }
+        ~OnScreen() { s->W_ = w, s->H_ = h; }
+    };
 
     // drawing
     void drawMenuBar();
@@ -222,6 +254,9 @@ private:
     void drawTooltip();
     void drawMenu();
     void drawNotification();
+    // the volume / brightness keys: a glass capsule under the menu bar with the level, for a moment
+    void drawLevelHud();
+    void showLevelHud(int kind, float level, bool muted);
     void drawControlCenter();
     // Control Center's volume fill in the track t (v: the slider's 0..1). With volume above 100% allowed:
     // the range past 100% is faintly red, the fill white up to 100% and red past it, a notch at 100%
@@ -508,6 +543,14 @@ private:
     bool doNotDisturb() const;
     void ccToggle(const std::string& what);
     float statusChecked_ = -10;
+    // what we asked for and wait on: the Wi-Fi network being joined (since when), the Bluetooth
+    // devices connecting or disconnecting. The bar's icon and the menus show it until it's done.
+    std::string wifiJoining_;
+    float wifiJoinAt_ = 0;
+    std::set<std::string> btBusy_;
+    bool wifiBusy() const { return !wifiJoining_.empty(); }
+    void joinWifi(const std::string& ssid);
+    void checkWifiJoin();
     // the menu bar's battery: read when the kernel says something changed (a charger in or out), and
     // every few seconds for the level; not on every frame (each read can ask the embedded controller)
     int batPct_ = -1;
@@ -654,6 +697,8 @@ private:
     void setInputLayout(int index);
     std::string layoutBadge(int index) const;
     float flashTime_ = -10;   // screenshot flash
+    struct { float at = -10; int kind = 0; float level = 0, shown = -1; bool muted = false; } hud_;   // kind 0 sound, 1 display
+    static constexpr float kHudHold = 1.5f;
     sphere::motion::Tween ccTw_, lpTw_, mcTw_, ncTw_, alertTw_, authTw_;
     float tweenTo(sphere::motion::Tween& tw, bool open, float durIn, float durOut) {
         tw.go(open ? 1.f : 0.f, durIn, durOut);

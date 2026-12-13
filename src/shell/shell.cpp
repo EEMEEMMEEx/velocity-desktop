@@ -364,6 +364,8 @@ void Shell::graphicsChanged() {
         v.glass.clear();
         v.glassSent = false;
     }
+    for (auto& w : screenWalls_)
+        if (w->bar.r) w->bar.r->setLite(dpy_.lite());
     fprintf(stderr, "[shell] graphics: %s\n", dpy_.lite() ? "lite (no blur)" : "full");
     redrawAll();
 }
@@ -385,9 +387,13 @@ void Shell::syncScreens() {
         // gone, closed by the compositor (turned off), or now the main display
         bool keep = o && o->ready && !main.surf->isOn(o->output) && !(*it)->surf->closed();
         if (keep) { ++it; continue; }
-        fprintf(stderr, "[shell] screen %s: wallpaper dropped\n", (*it)->name.c_str());
+        fprintf(stderr, "[shell] screen %s: wallpaper and menu bar dropped\n", (*it)->name.c_str());
+        if ((*it)->barSurf) dpy_.destroy((*it)->barSurf);
         dpy_.destroy((*it)->surf);
+        uint32_t g = (*it)->global;
         it = screenWalls_.erase(it);
+        if (activeScreen_ == g) setActiveScreen(0);
+        if (pointerScreen_ == g) pointerScreen_ = 0;
     }
     for (auto& o : outs) {
         if (!o.ready || main.surf->isOn(o.output)) continue;
@@ -423,7 +429,32 @@ void Shell::syncScreens() {
         w->surf->onRender = [this, p] { renderScreenWall(*p); };
         w->surf->onResize = [p](int, int) { p->surf->requestRedraw(); };
         w->surf->onClose = [] {};    // dropped on the next syncScreens
-        fprintf(stderr, "[shell] screen %s (%s) at %d,%d %dx%d: wallpaper %s\n", o.name.c_str(), o.description.c_str(), o.x, o.y,
+        w->output = o.output;
+        w->lh = (float)o.lh;
+        // its menu bar: the same as the main display's (the active app's menus, the status items),
+        // keeping room for itself at the top of that screen
+        platform::SurfaceConfig b;
+        b.role = platform::Role::Layer;
+        b.layer = platform::Layer::Top;
+        b.anchor = platform::AnchorTop | platform::AnchorLeft | platform::AnchorRight;
+        b.width = 0;
+        b.height = (int)kMenuBarH;
+        b.exclusive = (int)kMenuBarH;
+        b.ns = "velocity-menubar";
+        b.output = o.output;
+        w->bar.r = std::make_unique<gfx::Renderer>();
+        if (w->bar.r->init()) {
+            w->bar.r->setLite(dpy_.lite());
+            w->barSurf = dpy_.create(b);
+            w->bar.surf = w->barSurf;
+            w->barSurf->onRender = [this, p] { renderScreenBar(*p); };
+            w->barSurf->onResize = [p](int, int) { p->barSurf->requestRedraw(); };
+            w->barSurf->onInput = [this, p](const platform::InputEvent& e) { screenBarInput(*p, e); };
+            w->barSurf->onClose = [] {};
+        } else {
+            w->bar.r.reset();
+        }
+        fprintf(stderr, "[shell] screen %s (%s) at %d,%d %dx%d: wallpaper %s, menu bar\n", o.name.c_str(), o.description.c_str(), o.x, o.y,
                 o.lw, o.lh, w->path.empty() ? "procedural Golden Hour" : w->path.c_str());
         screenWalls_.push_back(std::move(w));
     }
@@ -469,6 +500,108 @@ void Shell::renderScreenWall(ScreenWall& w) {
     if (intro_) w.surf->requestRedraw();
 }
 
+Shell::ScreenWall* Shell::screenOf(uint32_t global) const {
+    if (!global) return nullptr;
+    for (auto& w : screenWalls_)
+        if (w->global == global) return w.get();
+    return nullptr;
+}
+
+// menus open under the menu bar that was clicked: from now on the overlay goes to that screen
+void Shell::setActiveScreen(uint32_t global) {
+    if (global && !screenOf(global)) global = 0;
+    if (global == activeScreen_) return;
+    activeScreen_ = global;
+    ScreenWall* s = screenOf(global);
+    menuBarRects_ = s ? s->barRects : mainBarRects_;
+    redrawAll();
+}
+
+void Shell::drawBarOf(uint32_t global, std::vector<Rect>& rects) {
+    // a menu, Control Center or a status menu is open on one screen: its title is lit there only
+    bool here = global == activeScreen_;
+    int menu = menuOpen_;
+    bool cc = ccOpen_;
+    std::string dm = dockMenuFor_;
+    if (!here) {
+        menuOpen_ = -1;
+        ccOpen_ = false;
+        dockMenuFor_.clear();
+    }
+    drawMenuBar();
+    rects = menuBarRects_;
+    menuOpen_ = menu;
+    ccOpen_ = cc;
+    dockMenuFor_ = dm;
+    ScreenWall* s = screenOf(activeScreen_);
+    if (!here) menuBarRects_ = s ? s->barRects : mainBarRects_;
+}
+
+void Shell::renderScreenBar(ScreenWall& w) {
+    View& v = w.bar;
+    if (!w.barSurf || !v.r) return;
+    int sc = std::max(1, w.barSurf->scale()), BW = w.barSurf->width(), BH = w.barSurf->height();
+    if (BW <= 0 || BH <= 0) return;
+    OnScreen on(this, (float)BW, w.lh > 0 ? w.lh : (float)BH);
+    View* was = cur_;
+    cur_ = &v;
+    v.rect = {0, 0, (float)BW, (float)BH};
+    float t = now();
+    frameDt_ = v.animated ? std::clamp(t - v.lastFrame, 0.001f, 0.05f) : 1 / 60.f;
+    v.lastFrame = t;
+    if (sc != scale_) ts_.setScale((float)sc);
+    gfx::Renderer& r = *v.r;
+    r.resize(BW * sc, BH * sc, (float)sc);   // no-op while the size stays
+    r.setScreen(W_, H_);
+    float barIn = intro_ ? motion::ease(introAt(0.35f, 0.5f)) : 1;
+    r.setOrigin(0, (1 - barIn) * (kMenuBarH + 6));
+    layout_->reset();
+    v.hits.clear();
+    bool anim = animating_;
+    animating_ = false;
+    if (w.barDarkFor != w.path) {   // its own picture: the text dark or white for it
+        w.barDarkFor = w.path;
+        w.barDark = brightUnderBar(w.path);
+    }
+    bool dark = barDark_;
+    barDark_ = wallFit_ == WallFit::Span ? barDark_ : w.barDark;
+    r.beginFrame(true);
+    r.setOpacity(barIn);
+    drawBarOf(w.global, w.barRects);
+    r.setOpacity(1);
+    barDark_ = dark;
+    r.endFrame();
+    if (sc != scale_) ts_.setScale((float)scale_);
+    v.animated = animating_ || intro_;
+    animating_ = anim;
+    cur_ = was;
+    if (v.animated) w.barSurf->requestRedraw();
+    if (pointerScreen_ == w.global) {
+        std::string h = hitAt(mx_, my_);
+        if (h != hover_) {
+            hover_ = h;
+            redrawAll();
+        }
+    }
+}
+
+void Shell::screenBarInput(ScreenWall& w, platform::InputEvent e) {
+    if (e.type == platform::EventType::Leave) {
+        if (pointerScreen_ == w.global && pointerPart_ == PBar) {
+            mx_ = my_ = -1;
+            hover_.clear();
+            pointerScreen_ = 0;
+            redrawAll();
+        }
+        return;
+    }
+    pointerPart_ = PBar;
+    pointerScreen_ = w.global;
+    if (e.type == platform::EventType::Button && e.pressed) setActiveScreen(w.global);
+    OnScreen on(this, (float)w.barSurf->width(), w.lh > 0 ? w.lh : H_);
+    onInput(e);   // (the bar is at 0,0 of its screen: its coordinates are the screen's)
+}
+
 float Shell::introAt(float delay, float dur) const {
     if (!intro_ || introT0_ < 0) return intro_ ? 0.f : 1.f;
     return motion::clamp01(((now() - introT0_) / motion::slow() - delay) / dur);
@@ -493,11 +626,27 @@ void Shell::layoutViews() {
 
 // The dock surface is taller than the dock: magnified icons grow upward and
 // the tooltip floats above them. Only the dock itself reserves space.
-float Shell::dockSurfaceH() const {
-    float t = settings_.num("dock.size");
+float Shell::dockSurfaceHFor(float t) const {
     float mag = std::max(1.6f, std::clamp(settings_.num("dock.magnify.size"), 1.15f, 2.2f));
     return t * (mag + 2 * kDockPad + kDockMargin) + 58;
 }
+// (dragging a divider) the Dock at this size now; the surface grows as it needs to, and shrinks back
+// when the drag ends
+void Shell::dockResizeTo(float tile) {
+    tile = std::clamp(std::round(tile), 32.f, 72.f);   // Settings' range
+    if (tile == settings_.num("dock.size")) return;
+    settings_.set("dock.size", tile);
+    dockTile_ = tile;
+    if (!single_ && views_[PDock].surf) {
+        float need = dockSurfaceH();
+        if (need > (float)views_[PDock].surf->height()) {
+            views_[PDock].surf->setLayerSize(0, (int)std::ceil(need + 40));   // some to spare: fewer resizes
+            dockSurfaceBig_ = true;
+        }
+    }
+    redrawAll();
+}
+
 int Shell::dockHideMode() const {
     int m = (int)std::round(settings_.num("dock.hide"));
     if (m >= DockHideNever && m <= DockHideAuto) {
@@ -518,7 +667,8 @@ bool Shell::overlayNeeded() const {
            ncOpen_ || ncAppear_ > 0 || alert_.open || alertAppear_ > 0 || auth_.open || authAppear_ > 0 ||
            share_.open || shareAppear_ > 0 || !asks_.empty() || askAppear_ > 0 || mcOpen_ || mcAppear_ > 0 ||
            !wpFor_.empty() || wpTw_.value() > 0.001f || dlOpen_ || dlTw_.value() > 0.001f ||
-           noteShowing() || now() - flashTime_ < 0.3f * sphere::motion::slow();
+           noteShowing() || now() - flashTime_ < 0.3f * sphere::motion::slow() ||
+           now() - hud_.at < kHudHold + 0.4f;
 }
 
 // Creates / removes the fullscreen overlay layer surface on demand (only
@@ -527,6 +677,14 @@ void Shell::updateOverlay() {
     if (single_) return;
     View& o = views_[POverlay];
     bool need = overlayNeeded();
+    if (need && o.surf && overlayScreen_ != activeScreen_) {   // what is open moved to another screen
+        dpy_.destroy(o.surf);
+        o.surf = nullptr;
+        o.hits.clear();
+        o.glass.clear();
+        o.glassSent = false;
+    }
+    if (!need && activeScreen_) setActiveScreen(0);   // nothing open: the next opens on the main display
     if (need && !o.surf) {
         platform::SurfaceConfig c;
         c.role = platform::Role::Layer;
@@ -535,6 +693,9 @@ void Shell::updateOverlay() {
         c.exclusive = -1;
         c.width = c.height = 0;
         c.ns = "velocity-popups";
+        ScreenWall* s = screenOf(activeScreen_);
+        c.output = s ? s->output : nullptr;
+        overlayScreen_ = s ? s->global : 0;
         c.keyboard = lpOpen_ || spOpen_ || cbOpen_ || alert_.open || auth_.open || share_.open || !asks_.empty() || mcOpen_ ? 1 : 0;   // typing / Esc / Return
         attach(POverlay, dpy_.create(c));
     } else if (need && o.surf) {
@@ -551,9 +712,14 @@ void Shell::updateOverlay() {
 void Shell::redrawAll() {
     for (int p = single_ ? PWall : PBar; p < PCount; p++)
         if (views_[p].surf) views_[p].surf->requestRedraw();
+    for (auto& w : screenWalls_)
+        if (w->barSurf) w->barSurf->requestRedraw();
 }
 
 Rect Shell::hitRect(const std::string& id) const {
+    if (ScreenWall* s = screenOf(activeScreen_))   // a status item: the one on the screen its menu opens on
+        for (auto& h : s->bar.hits)
+            if (h.id == id) return h.rect;
     for (auto& v : views_)
         for (auto& h : v.hits)
             if (h.id == id) return h.rect;
@@ -561,8 +727,18 @@ Rect Shell::hitRect(const std::string& id) const {
 }
 
 std::string Shell::hitAt(float x, float y) const {
-    // top-most surface first
+    // top-most surface first, on the screen the pointer is on
+    if (pointerScreen_) {
+        std::vector<const std::vector<ui::Hit>*> on;
+        if (overlayScreen_ == pointerScreen_) on.push_back(&views_[POverlay].hits);
+        if (ScreenWall* s = screenOf(pointerScreen_)) on.push_back(&s->bar.hits);
+        for (auto* hits : on)
+            for (auto it = hits->rbegin(); it != hits->rend(); ++it)
+                if (it->rect.contains(x, y)) return it->id;
+        return {};
+    }
     for (int p : {POverlay, PBar, PDock, PWall}) {
+        if (p == POverlay && overlayScreen_) continue;
         const auto& hits = views_[p].hits;
         for (auto it = hits.rbegin(); it != hits.rend(); ++it)
             if (it->rect.contains(x, y)) return it->id;
@@ -573,6 +749,8 @@ std::string Shell::hitAt(float x, float y) const {
 // ================================================================ render
 void Shell::renderPart(Part p) {
     View& v = views_[p];
+    std::optional<OnScreen> on;
+    if (p == POverlay && overlayScreen_ && v.surf) on.emplace(this, (float)v.surf->width(), (float)v.surf->height());
     cur_ = &v;
     float t = now();
     // a frame after a rest (the pointer moved, a click) is one frame later, not the whole rest:
@@ -652,7 +830,7 @@ void Shell::renderPart(Part p) {
         case PBar:
             r.beginFrame(true);
             r.setOpacity(barIn);
-            drawMenuBar();
+            drawBarOf(0, mainBarRects_);
             r.setOpacity(1);
             break;
         case PDock:
@@ -677,6 +855,7 @@ void Shell::renderPart(Part p) {
                 r.clear();
             }
             drawMissionControl();
+            drawLevelHud();
             drawNotification();
             drawNotificationCenter();
             drawLaunchpad();
@@ -718,7 +897,7 @@ void Shell::renderPart(Part p) {
             } else {
                 Rect z = dockRect_;
                 float mag = std::clamp(settings_.num("dock.magnify.size"), 1.15f, 2.2f);
-                float lift = mouseInDock_ ? settings_.num("dock.size") * std::max(0.75f, mag - 0.85f) : 0;
+                float lift = mouseInDock_ ? dockTile() * std::max(0.75f, mag - 0.85f) : 0;
                 z.y -= lift;
                 z.h += lift;
                 if (dockCanHide()) {
@@ -973,11 +1152,12 @@ template <class F> static void softShadow(bool dark, F&& draw) {
 }
 
 // How bright the wallpaper is where the menu bar sits (its top ~3 %), decoded small once per change.
-void Shell::measureBarBackdrop() {
-    barDark_ = false;
-    if (wallpaper_.empty()) return;   // the built-in scene: a deep sky up there
-    GdkPixbuf* pb = gdk_pixbuf_new_from_file_at_scale(wallpaper_.c_str(), 192, -1, TRUE, nullptr);
-    if (!pb) return;
+void Shell::measureBarBackdrop() { barDark_ = brightUnderBar(wallpaper_); }
+
+bool Shell::brightUnderBar(const std::string& picture) {
+    if (picture.empty()) return false;   // the built-in scene: a deep sky up there
+    GdkPixbuf* pb = gdk_pixbuf_new_from_file_at_scale(picture.c_str(), 192, -1, TRUE, nullptr);
+    if (!pb) return false;
     int w = gdk_pixbuf_get_width(pb), h = gdk_pixbuf_get_height(pb), n = gdk_pixbuf_get_n_channels(pb);
     int stride = gdk_pixbuf_get_rowstride(pb);
     const guchar* px = gdk_pixbuf_read_pixels(pb);
@@ -990,9 +1170,9 @@ void Shell::measureBarBackdrop() {
         }
     g_object_unref(pb);
     double mean = sum / (rows * (double)w);
-    barDark_ = mean > 0.62;
-    fprintf(stderr, "[shell] menu bar over %s wallpaper (%.2f): %s text\n", barDark_ ? "a bright" : "a dark", mean,
-            barDark_ ? "dark" : "white");
+    fprintf(stderr, "[shell] menu bar over %s wallpaper (%.2f): %s text\n", mean > 0.62 ? "a bright" : "a dark", mean,
+            mean > 0.62 ? "dark" : "white");
+    return mean > 0.62;
 }
 
 void Shell::drawMenuBar() {
@@ -1158,7 +1338,11 @@ void Shell::drawMenuBar() {
         for (auto& v : sys::vpns()) up |= v.active;
         glyph(up ? "lock.fill" : "lock", 101, 12, 15, "status:vpn");
     }
-    glyph(!wifi ? "wifi.slash" : wf.present && wf.current.empty() ? "wifi.exclamationmark" : sys::wifiSymbol(signal), 101, 18,
+    // joining a network (from our menu, or NetworkManager on its own): the tiers light up in turn
+    bool joining = wifi && (wifiBusy() || wf.connecting);
+    if (joining) animating_ = true;
+    glyph(!wifi ? "wifi.slash" : joining ? wifiSearchingSymbol(motion::now())
+                 : wf.present && wf.current.empty() ? "wifi.exclamationmark" : sys::wifiSymbol(signal), 101, 18,
           14, "status:wifi");
     if (settings_.flag("menubar.spotlight")) glyph("magnifyingglass", 103, 15, 15, "status:search");
     glyph("switch.2", 104, 18, 14, "status:control");
@@ -1179,7 +1363,7 @@ float Shell::menuWidth(const std::vector<MenuEntry>& entries, float minW) {
         keyW = std::max(keyW, ts_.measure(Regular, 13, e.shortcut));
         gutter |= e.checked;
         if (!e.icon.empty()) badge = 34;
-        if (!e.trailing.empty()) trail = 20;
+        if (!e.trailing.empty() || (e.busy && e.icon.empty())) trail = 20;
     }
     return std::max(minW, labelW + keyW + (keyW > 0 ? 64 : 40) + (gutter ? 12 : 0) + badge + trail);
 }
@@ -1212,15 +1396,27 @@ void Shell::drawPopupMenu(const std::vector<MenuEntry>& entries, float x, float 
         ui::Node& row = L.box().row().h(24).pad(gutter ? 4.f : 10.5f, 0).padEdge(YGEdgeRight, 10.5f).align(YGAlignCenter);
         if (!e.disabled) row.hit(id);
         row.onPaint([this, hot](const Rect& f) { if (hot) R().rect(f, kMenuHiR, kMenuAccent); });
-        if (!e.icon.empty()) {   // round badge (Wi-Fi list), the row grows to fit it
+        // busy: a Wi-Fi network (its badge is its signal) gets a spinner where its lock goes; a device
+        // (its badge is what it is) a ring going round the badge
+        const bool busyBadge = e.busy && !e.icon.empty() && e.keepOpen;
+        const bool busyTrail = e.busy && !busyBadge;
+        if (e.busy) animating_ = true;
+        if (!e.icon.empty()) {   // round badge (Wi-Fi list, devices), the row grows to fit it
             row.h(32);
             ui::Node& badge = L.box().size(26, 26).margin(YGEdgeRight, 8);
-            badge.onPaint([this, e, hot](const Rect& f) {
+            badge.onPaint([this, e, hot, busyBadge](const Rect& f) {
                 gfx::Renderer& r = R();
-                r.rect(f, f.w / 2, e.iconOn ? (hot ? Color::white(0.28f) : kMenuAccent) : hot ? Color::white(0.28f) : fg(0.16f));
-                Rect g{f.x + 6, f.y + 7, 14, 12};
-                bool onColour = e.iconOn || hot || isDark();
+                bool on = e.iconOn && !busyBadge;
+                r.rect(f, f.w / 2, on ? (hot ? Color::white(0.28f) : kMenuAccent) : hot ? Color::white(0.28f) : fg(0.16f));
+                bool wifiSym = e.icon.rfind("wifi", 0) == 0;
+                Rect g = wifiSym ? Rect{f.x + 6, f.y + 7, 14, 12} : f.inset(6.5f);
+                bool onColour = on || hot || isDark();
                 symbol(g, e.icon, onColour ? Color::white() : menuInk(), 101);   // wifi.1 / .2 dim their empty tiers
+                if (busyBadge) {
+                    Color c = hot ? Color::white() : kMenuAccent;
+                    c.a = 1;
+                    ringSpinner(r, f.inset(-3), c, motion::now(), 2.f);
+                }
             });
             row.add(badge);
         }
@@ -1233,7 +1429,12 @@ void Shell::drawPopupMenu(const std::vector<MenuEntry>& entries, float x, float 
         row.add(L.label(e.label, Regular, 13, ink).grow().shrink(1));
         if (!e.shortcut.empty())
             row.add(L.label(e.shortcut, Regular, 13, e.disabled || hot ? ink : fg(0.45f)));
-        if (!e.trailing.empty()) {
+        if (busyTrail) {
+            ui::Node& tr = L.box().size(13, 13).margin(YGEdgeLeft, 8);
+            Color tc = hot ? Color::white() : fg(0.60f);
+            tr.onPaint([this, tc](const Rect& f) { spinner(R(), f, tc, motion::now()); });
+            row.add(tr);
+        } else if (!e.trailing.empty()) {
             ui::Node& tr = L.box().size(12, 14).margin(YGEdgeLeft, 8);
             Color tc = hot ? Color::white() : fg(0.50f);
             std::string sym = e.trailing;
@@ -1301,7 +1502,21 @@ void Shell::menuAction(int menu, const MenuEntry& e) {
 // ================================================================== dock
 void Shell::drawDock() {
     auto& L = *layout_;
-    const float tile = settings_.num("dock.size");
+    {   // a new size: the icons grow or shrink to it over a moment (not while a divider is dragged: that follows the hand)
+        float want = settings_.num("dock.size");
+        if (dockTile_ <= 0 || dockResizing_) dockTile_ = want;
+        float k = 1 - std::exp(-frameDt_ * 14.f);
+        dockTile_ += (want - dockTile_) * k;
+        if (std::fabs(want - dockTile_) > 0.05f) animating_ = true;
+        else {
+            dockTile_ = want;
+            if (dockSurfaceBig_ && !dockResizing_ && !single_ && views_[PDock].surf) {   // the glide is over: the surface's own size again
+                dockSurfaceBig_ = false;
+                views_[PDock].surf->setLayerSize(0, (int)std::ceil(dockSurfaceH()));
+            }
+        }
+    }
+    const float tile = dockTile();
     // Dock metrics, all relative to the tile size
     // even padding on all sides; corners concentric with the icons' (icon radius 0.225 + padding)
     const float padTop = kDockPad * tile, padBot = kDockPad * tile, padX = kDockPad * tile;
@@ -1412,7 +1627,8 @@ void Shell::drawDock() {
     for (size_t i = 0; i < slots.size(); i++) {
         if (slots[i].kind == KSep) continue;
         float target = 1;
-        if (magnify && (mouseInDock_ || !wpFor_.empty() || dlOpen_) && dockMenuFor_.empty() && !dockDragging_ && hide < 0.02f) {
+        if (magnify && (mouseInDock_ || !wpFor_.empty() || dlOpen_) && dockMenuFor_.empty() && !dockDragging_ && !dockResizing_ &&
+            hide < 0.02f) {
             float d = std::fabs(dockHoverX_ - (left0 + c0[i])) / slot;
             if (d < reach) {
                 float k = std::cos(d / reach * 1.5707963f);
@@ -1464,9 +1680,12 @@ void Shell::drawDock() {
     for (size_t i = 0; i < slots.size(); i++) {
         const Slot sl = slots[i];
         if (sl.kind == KSep) {
-            ui::Node& sep = L.box().size(sepW, tile).alignSelf(YGAlignCenter);
-            sep.onPaint([this, tile](const Rect& f) {
-                R().rect({f.cx() - 0.5f, f.cy() - tile * 0.40f, 1, tile * 0.80f}, 0, fg(0.28f));
+            // a divider: drag it up or down to resize the Dock (it brightens under the pointer)
+            ui::Node& sep = L.box().size(sepW, tile).alignSelf(YGAlignCenter).hit(sl.id);
+            bool hot = hover_ == sl.id || dockPressHit_ == sl.id;
+            sep.onPaint([this, tile, hot](const Rect& f) {
+                float w = hot ? 2.f : 1.f;
+                R().rect({f.cx() - w / 2, f.cy() - tile * 0.40f, w, tile * 0.80f}, w / 2, fg(hot ? 0.55f : 0.28f));
             });
             bar.add(sep);
             continue;
@@ -1608,7 +1827,7 @@ void Shell::drawTooltip() {
         hideTip();
         return;
     }
-    if (hover_.rfind("dock:", 0) != 0) {
+    if (hover_.rfind("dock:", 0) != 0 || dockResizing_) {   // (none while the Dock is resized)
         hideTip();
         return;
     }
@@ -2303,7 +2522,8 @@ void Shell::drawControlCenter() {
     Rect conn = cell(0, 0, 2, 2);
     module(conn, 28, "");
     struct C { const char* id; const char* sym; int fb; bool on; };
-    C cs[4] = {{"cc:wifi", wifi ? "wifi" : "wifi.slash", 101, wifi},
+    const bool joining = wifi && (wifiBusy() || wf.connecting), btWorking = bt && !btBusy_.empty();
+    C cs[4] = {{"cc:wifi", !wifi ? "wifi.slash" : joining ? wifiSearchingSymbol(motion::now()) : "wifi", 101, wifi},
                {"cc:bluetooth", "bluetooth", 121, bt},
                {"cc:nearby", "dot.radiowaves.left.and.right", 122, nearby},
                {"cc:airplane", "airplane", 127, airplane}};
@@ -2314,6 +2534,12 @@ void Shell::drawControlCenter() {
         Rect c{area.cx() - 26, area.cy() - 26, 52, 52};
         circle(c, cs[i].sym, cs[i].fb, cs[i].on);
         if (hover_ == cs[i].id) r.rect(c, 26, Color::white(0.10f));
+        if ((i == 0 && joining) || (i == 1 && btWorking)) {   // working on it: a ring going round the circle
+            Color rc = kMenuAccent;
+            rc.a = 1;
+            ringSpinner(r, c.inset(-6), rc, motion::now(), 2.5f);
+            animating_ = true;
+        }
         hits.push_back({cs[i].id, area.inset(4)});
     }
 
@@ -2458,6 +2684,12 @@ void Shell::drawControlCenter() {
         const float d = 46, p = (f.h - d) / 2;
         Rect c{f.x + p, f.y + p, d, d};
         circle(c, v->active ? "lock.fill" : "lock", 101, v->active);
+        if (v->connecting) {
+            Color rc = kMenuAccent;
+            rc.a = 1;
+            ringSpinner(r, c.inset(-6), rc, motion::now(), 2.5f);
+            animating_ = true;
+        }
         float tx = c.right() + 10, tw = f.right() - p - 4 - tx;
         std::string state = v->connecting ? tr("Connecting…") : v->active ? tr("Connected") : tr("Not Connected");
         ts_.drawIn(r, Semibold, 13, {tx, f.cy() - 17, tw, 17}, ts_.ellipsize(Semibold, 13, trf("VPN · %1", v->name), tw), ink, 0);
@@ -2704,6 +2936,64 @@ void Shell::checkBattery() {
 bool Shell::noteShowing() const {
     float t = now() - noteTime_;
     return t >= 0 && t <= kNoteLife;
+}
+
+void Shell::showLevelHud(int kind, float level, bool muted) {
+    if (now() - hud_.at > kHudHold + 0.4f || hud_.kind != kind) hud_.shown = -1;   // a new one starts from its level
+    hud_.at = now();
+    hud_.kind = kind;
+    hud_.level = std::clamp(level, 0.f, 1.f);
+    hud_.muted = muted;
+    redrawAll();
+}
+
+// The level HUD: a glass capsule that drops in under the right end of the menu bar - the symbol (the
+// speaker's waves follow the level, crossed out when muted; a small or a full sun), the level as a bar
+// that slides to each new step - held while the keys are pressed, then fading up and away.
+void Shell::drawLevelHud() {
+    float t = now() - hud_.at;
+    if (t < 0 || t > kHudHold + 0.4f) {
+        hud_.shown = -1;
+        return;
+    }
+    animating_ = true;
+    float in = motion::spring(t / motion::slow(), 0.36f, 0.72f);
+    float out = t > kHudHold ? motion::easeIn(std::min(1.f, (t - kHudHold) / 0.4f)) : 0.f;
+    float a = std::min(1.f, t / (0.12f * motion::slow())) * (1 - out);
+    if (a <= 0.01f) return;
+    if (hud_.shown < 0) hud_.shown = hud_.level;
+    hud_.shown += (hud_.level - hud_.shown) * (1 - std::exp(-frameDt_ * 18.f));   // glides to each step
+
+    gfx::Renderer& r = R();
+    const bool dark = isDark();
+    const float w = 250, h = 50;
+    Rect f{W_ - w - 12, kMenuBarH + 8 - (1 - in) * 14 - out * 10, w, h};
+    r.setOpacity(a);
+    r.shadow(f.offset(0, 10), h / 2, 26, Color::black(dark ? 0.32f : 0.16f));
+    GlassStyle g = liquidGlass();
+    g.frost = 0.7f;
+    if (dark) {
+        g.tint = Color{0.08f, 0.08f, 0.09f, 1};
+        g.tintAmount = 0.45f;
+        g.seeAmount = 0.42f;
+    } else {
+        g.tint = Color::white();
+        g.tintAmount = 0.55f;
+        g.seeAmount = 0.5f;
+    }
+    r.glass(f, h / 2, g);
+    popoverBorder(r, f, h / 2);
+    const Color ink = menuInk();
+    float lv = hud_.muted ? 0.f : hud_.shown;
+    std::string sym = hud_.kind == 1 ? (lv < 0.5f ? "sun.min.fill" : "sun.max.fill")
+                    : hud_.muted || lv <= 0.01f ? "speaker.slash.fill"
+                    : lv < 0.34f ? "speaker.wave.1.fill" : lv < 0.67f ? "speaker.wave.2.fill" : "speaker.wave.3.fill";
+    Rect ic{f.x + 16, f.cy() - 10, 22, 20};
+    symbol(ic, sym, ink, hud_.kind == 1 ? 124 : 125);
+    Rect track{ic.right() + 14, f.cy() - 4, f.right() - ic.right() - 14 - 20, 8};
+    r.rect(track, 4, fg(dark ? 0.18f : 0.14f));
+    if (lv > 0.003f) r.rect({track.x, track.y, std::max(track.h, track.w * std::clamp(lv, 0.f, 1.f)), track.h}, 4, ink);
+    r.setOpacity(1);
 }
 
 // The banner: slides in at the top right for kNoteLife seconds. Hovered, it stays and shows a ✕ (top
@@ -2968,15 +3258,24 @@ void Shell::clientMessage(Client& c, const Msg& m) {
         }
     } else if (v == "volume-up" || v == "volume-down" || v == "volume-mute") {   // media keys (labwc keybinds)
         sys::refreshStatus();
-        if (v == "volume-mute") sys::setMuted(!sys::audio().muted);
-        else {
+        float mx = maxVolume(), cur = std::min(sys::audio().volume, mx);
+        if (v == "volume-mute") {
+            bool m = !sys::audio().muted;
+            sys::setMuted(m);
+            showLevelHud(0, cur / mx, m);
+        } else {
             if (sys::audio().muted) sys::setMuted(false);
-            float mx = maxVolume(), cur = std::min(sys::audio().volume, mx);
-            sys::setVolume(std::clamp(cur + (v == "volume-up" ? 0.0625f : -0.0625f), 0.f, mx));
+            float nv = std::clamp(cur + (v == "volume-up" ? 0.0625f : -0.0625f), 0.f, mx);
+            sys::setVolume(nv);
+            showLevelHud(0, nv / mx, false);
         }
     } else if (v == "brightness-up" || v == "brightness-down") {
         float b = sys::brightness();
-        if (b >= 0) sys::setBrightness(std::clamp(b + (v == "brightness-up" ? 0.0625f : -0.0625f), 0.02f, 1.f));
+        if (b >= 0) {
+            float nb = std::clamp(b + (v == "brightness-up" ? 0.0625f : -0.0625f), 0.02f, 1.f);
+            sys::setBrightness(nb);
+            showLevelHud(1, nb, false);
+        }
     }
     redrawAll();
 }
@@ -3042,7 +3341,11 @@ void Shell::settingsChanged(Client* from) {
     if ((settings_.num("dock.size") != oldTile || settings_.num("dock.magnify.size") != oldMag ||
          newHideMode != oldHideMode) && !single_ && views_[PDock].surf) {
         views_[PDock].surf->setExclusiveZone(dockExclusive());
-        views_[PDock].surf->setLayerSize(0, (int)std::ceil(dockSurfaceH()));
+        // big enough for the glide from the size drawn now to the new one; back to its size after it
+        float drawn = dockTile_ > 0 ? dockTile_ : oldTile;
+        float h = std::max(dockSurfaceHFor(drawn), dockSurfaceH());
+        dockSurfaceBig_ = h > dockSurfaceH() + 0.5f;
+        views_[PDock].surf->setLayerSize(0, (int)std::ceil(h));
     }
     if (newHideMode != oldHideMode) {
         dockTouched_ = false;
@@ -3059,8 +3362,9 @@ void Shell::settingsChanged(Client* from) {
 
 // ================================================================ input
 void Shell::surfaceInput(Part p, platform::InputEvent e) {
+    const uint32_t screen = p == POverlay ? overlayScreen_ : 0;
     if (e.type == platform::EventType::Leave) {
-        if (p == pointerPart_) {
+        if (p == pointerPart_ && screen == pointerScreen_) {
             mx_ = my_ = -1;
             mouseInDock_ = false;
             hover_.clear();
@@ -3075,10 +3379,14 @@ void Shell::surfaceInput(Part p, platform::InputEvent e) {
         return;
     }
     pointerPart_ = p;
+    if (e.type != platform::EventType::Key) pointerScreen_ = screen;
+    if (e.type == platform::EventType::Button && e.pressed && p != POverlay) setActiveScreen(0);
     if (e.type != platform::EventType::Key) {
         e.x += views_[p].rect.x;
         e.y += views_[p].rect.y;
     }
+    std::optional<OnScreen> on;
+    if (screen && views_[p].surf) on.emplace(this, (float)views_[p].surf->width(), (float)views_[p].surf->height());
     onInput(e);
 }
 
@@ -3101,6 +3409,15 @@ void Shell::onInput(const platform::InputEvent& e) {
         const bool autoHide = dockCanHide();
         if (autoHide && my_ >= H_ - 8 && menuOpen_ < 0 && dockMenuFor_.empty()) dockHideTarget_ = 0;
 
+        // drag a divider up or down: the Dock grows or shrinks with it
+        if (dockPressHit_.rfind("dock:sep", 0) == 0) {
+            if (!dockResizing_ && std::fabs(e.y - dockPressY_) > 3) {
+                dockResizing_ = true;
+                dockResizeFrom_ = settings_.num("dock.size");
+            }
+            if (dockResizing_) dockResizeTo(dockResizeFrom_ + (dockPressY_ - e.y) * 0.8f);
+            break;
+        }
         // drag a pinned icon sideways to reorder the Dock (the order is kept)
         if (!dockPressHit_.empty() && dockPressHit_.size() > 5 && isdigit((unsigned char)dockPressHit_[5])) {
             if (!dockDragging_ && (std::fabs(e.x - dockPressX_) > 6 || std::fabs(e.y - dockPressY_) > 6)) {
@@ -3139,7 +3456,7 @@ void Shell::onInput(const platform::InputEvent& e) {
             zone = {0, H_ - 6, W_, 6};   // the hot edge that brings a hidden Dock back
         } else {
             float mag = std::clamp(settings_.num("dock.magnify.size"), 1.15f, 2.2f);
-            float lift = mouseInDock_ ? settings_.num("dock.size") * std::max(0.75f, mag - 0.85f) : 0.f;   // = the input region's
+            float lift = mouseInDock_ ? dockTile() * std::max(0.75f, mag - 0.85f) : 0.f;   // = the input region's
             zone.y -= lift;
             zone.h += lift;
         }
@@ -3151,7 +3468,10 @@ void Shell::onInput(const platform::InputEvent& e) {
             if (inDock) dockLastInside_ = now();
         }
         std::string h = hitAt(mx_, my_);
-        if (menuOpen_ >= 0 && h.rfind("menubar:", 0) == 0) menuOpen_ = std::stoi(h.substr(8));
+        if (menuOpen_ >= 0 && h.rfind("menubar:", 0) == 0) {
+            menuOpen_ = std::stoi(h.substr(8));
+            setActiveScreen(pointerScreen_);   // onto another screen's menu bar: the menu follows
+        }
         hover_ = h;
         updateWindowPicker();
         break;
@@ -3183,7 +3503,18 @@ void Shell::onInput(const platform::InputEvent& e) {
         if (e.button != BTN_LEFT) break;
         if (!e.pressed) {
             if (!dockPressHit_.empty()) {
-                if (dockDragging_) {
+                if (dockResizing_) {   // the new size, kept and told to the apps (Settings' slider follows)
+                    dockResizing_ = false;
+                    settings_.save();
+                    settingsChanged(nullptr);
+                    if (!single_ && views_[PDock].surf) {
+                        dockSurfaceBig_ = false;
+                        views_[PDock].surf->setExclusiveZone(dockExclusive());
+                        views_[PDock].surf->setLayerSize(0, (int)std::ceil(dockSurfaceH()));
+                    }
+                } else if (dockPressHit_.rfind("dock:sep", 0) == 0) {
+                    // a click on a divider does nothing
+                } else if (dockDragging_) {
                     saveDockOrder();
                 } else if (hitAt(e.x, e.y) == dockPressHit_) {
                     dockClick(dockPressHit_);   // opens on mouse-up, which lets drag reorder work
@@ -3249,8 +3580,11 @@ void Shell::onInput(const platform::InputEvent& e) {
             if (h.rfind("dockmenu:", 0) == 0 && h != "dockmenu:bg") {
                 size_t i = std::stoul(h.substr(9));
                 auto fn = i < dockMenuFns_.size() ? dockMenuFns_[i] : nullptr;
-                dockMenuFor_.clear();
+                bool keep = i < dockMenu_.size() && dockMenu_[i].keepOpen;
+                std::string menu = dockMenuFor_;
+                if (!keep) dockMenuFor_.clear();
                 if (fn) fn();
+                if (keep && dockMenuFor_ == menu && menu.rfind("status:", 0) == 0) openStatusMenu(menu);   // shows it working
             } else if (h != "dockmenu:bg") {
                 // another status item switches menus
                 bool other = h.rfind("status:", 0) == 0 && h != dockMenuFor_;
@@ -3674,13 +4008,15 @@ void Shell::tick() {
     // thread, so not while something moves (unless that goes on and on)
     bool moving = false;
     for (auto& v : views_) moving |= v.surf && v.animated;
-    if (now() - statusChecked_ > 3 && (!moving || now() - statusChecked_ > 10)) {
+    bool waiting = wifiBusy();   // joining a network: looked at every second, moving or not
+    if ((now() - statusChecked_ > 3 && (!moving || now() - statusChecked_ > 10)) || (waiting && now() - statusChecked_ > 1)) {
         statusChecked_ = now();
         sys::Wifi w0 = sys::wifi();
         bool bt0 = sys::bluetooth().powered;
         float v0 = sys::audio().volume;
         bool m0 = sys::audio().muted;
         sys::refreshStatus();
+        checkWifiJoin();
         checkBattery();
         checkVpns();
         if (w0.enabled != sys::wifi().enabled || w0.current != sys::wifi().current || bt0 != sys::bluetooth().powered ||
@@ -3787,7 +4123,7 @@ void Shell::probeDockTouch() {
     if (t - smartProbeAt_ < 0.22f) return;
     smartProbeAt_ = t;
 
-    const float tile = settings_.num("dock.size");
+    const float tile = dockTile();
     const float barH = tile * (1 + 2 * kDockPad);
     const float margin = kDockMargin * tile;
     const int scale = views_[PWall].surf ? views_[PWall].surf->scale() : 1;

@@ -3,6 +3,7 @@
 # Nothing appears on your screen. Run inside a private session bus:
 #   dbus-run-session -- tools/headless/comp-shot.sh OUT.png "app command" [seconds]
 # Env: SHOT_DATA_DIRS (in place of /usr/local/share:/usr/share), NOSHELL=1, COMP_ARGS="-v", SHELL_ENV="VAR=x ...", SHELL_ARGS="--blur 1.5", SHELL_SCRIPT="...", KEEPLOG=file, SIZE=1440x900, SCALE=1, OUTPUTS=2,
+#      REAL_CONFIG=1 (your own settings, not a copy: what the test changes stays changed),
 #      ACTIONS="cmd; cmd" (run before the shot; e.g. $VIN move 300 200 click: velocity-vinput for the screen)
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -14,7 +15,17 @@ printf "[org/gnome/desktop/wm/preferences]\nbutton-layout='close,minimize,maximi
 dconf compile "$T/dconf/db" "$T/dconf/db.d" && printf "user-db:user\nfile-db:%s\n" "$T/dconf/db" > "$T/dconf/profile"
 export XDG_DATA_DIRS="$T/share:${SHOT_DATA_DIRS:-/usr/local/share:/usr/share}"
 export GTK_THEME=VelocityOS:dark DCONF_PROFILE="$T/dconf/profile"
-dbus-update-activation-environment GTK_THEME DCONF_PROFILE XDG_DATA_DIRS 2>/dev/null
+# A copy of your settings (Velocity's, GSettings', GTK's, fonts'): the test looks like your desktop, and
+# what it changes (a Dock dragged bigger, an accent clicked) stays in the copy. REAL_CONFIG=1: your own.
+if [ -z "${REAL_CONFIG:-}" ]; then
+  SRC="${XDG_CONFIG_HOME:-$HOME/.config}"
+  mkdir -p "$T/config"
+  for d in velocityos dconf gtk-3.0 gtk-4.0 fontconfig; do
+    [ -e "$SRC/$d" ] && cp -r "$SRC/$d" "$T/config/" 2>/dev/null
+  done
+  export XDG_CONFIG_HOME="$T/config"
+fi
+dbus-update-activation-environment GTK_THEME DCONF_PROFILE XDG_DATA_DIRS ${XDG_CONFIG_HOME:+XDG_CONFIG_HOME} 2>/dev/null
 cat > "$T/keys" <<KEYS
 W-t exec echo W-t >> $T/keys.log
 Super_L release exec echo Super_L >> $T/keys.log

@@ -202,7 +202,7 @@ enum Act {
     ActColumns, ActGallery, ActCopyPath, ActDeleteNow, ActDeleteNowSure, ActMoveHere, ActLibrary, ActSearchHere,
     ActSearchHome, ActUndo, ActRedo, ActInvertSelection,
     ActClashStop, ActClashSkip, ActClashKeepBoth, ActClashReplace,
-    ActMakeAlias, ActShowOriginal, ActDeleteAlias,
+    ActMakeAlias, ActShowOriginal, ActDeleteAlias, ActCompress, ActExpand,
     ActQuestion = 120,   // + a server's question's choice
     ActFilter = 150,     // + index into the panel's filters
     ActOpenWith = 200,   // + index into openers_
@@ -530,8 +530,13 @@ private:
     struct TransferShown { float since = 0, pausedAt = -1, pausedFor = 0; };
     std::map<const files::Transfer*, TransferShown> shownT_;
     void startTransfer(const std::vector<std::string>& paths, const std::string& dest, bool move, const char* kind);
+    void startArchive(std::shared_ptr<files::Transfer> t);   // an expand / compress (archive.cpp), shown as a copy is
+    void compressSelection();
+    void expandSelection();
     void transferEnded(const std::shared_ptr<files::Transfer>& t);
     void buildTransfers(ui::Node& content);
+    // a file being copied here: how far it has got (0-1), else -1 (copies of a moment don't show)
+    float copyProgress(const std::string& path);
     std::shared_ptr<files::Transfer> clashing_;   // its question is the alert now
     bool clashAll_ = false;                       // the alert's "Apply to All"
     void askClash();
@@ -1143,6 +1148,29 @@ void Files::startTransfer(const std::vector<std::string>& paths, const std::stri
     redraw();
 }
 
+void Files::startArchive(std::shared_ptr<files::Transfer> t) {
+    transfers_.push_back(t);
+    shownT_[t.get()] = {now()};
+    animate();
+    redraw();
+}
+
+void Files::compressSelection() {
+    if (isVirtual() || isTrash()) return;
+    std::vector<std::string> paths;
+    for (int i : sel_)
+        if (i < (int)entries_.size() && entries_[i].app < 0 && !entries_[i].path.empty()) paths.push_back(entries_[i].path);
+    if (paths.empty()) return;
+    std::sort(paths.begin(), paths.end());
+    startArchive(files::compress(paths, files::parentOf(paths[0])));
+}
+
+void Files::expandSelection() {
+    for (int i : sel_)
+        if (i < (int)entries_.size() && files::isArchive(entries_[i].name) && !entries_[i].dir)
+            startArchive(files::expand(entries_[i].path, files::parentOf(entries_[i].path)));
+}
+
 void Files::transferEnded(const std::shared_ptr<files::Transfer>& t) {
     shownT_.erase(t.get());
     if (clashing_ == t) {
@@ -1164,7 +1192,9 @@ void Files::transferEnded(const std::shared_ptr<files::Transfer>& t) {
     } else if (t->move) {
         dirty_ = true;   // moved out of here (the file monitor says so too, a little later)
     }
-    if (!t->error.empty()) alert(t->move ? tr("The items couldn't be moved.") : tr("The items couldn't be copied."), t->error);
+    if (!t->error.empty())
+        alert(t->kind == "expand" ? tr("The archive couldn't be expanded.") : t->kind == "compress" ? tr("The items couldn't be compressed.")
+              : t->move ? tr("The items couldn't be moved.") : tr("The items couldn't be copied."), t->error);
     redraw();
 }
 
@@ -1204,6 +1234,18 @@ static std::string timeLeft(double s) {
     return trn("About %1 hour left", "About %1 hours left", (long long)std::ceil(s / 3600));
 }
 
+float Files::copyProgress(const std::string& path) {
+    if (path.empty()) return -1;
+    for (auto& t : transfers_) {
+        if (now() - shownT_[t.get()].since < 0.4f) continue;
+        std::lock_guard<std::mutex> l(t->m);
+        if (t->currentTo != path) continue;
+        long long total = t->itemTotal;
+        return total > 0 ? std::clamp((float)((double)(t->bytes - t->itemStart) / (double)total), 0.f, 1.f) : 0.f;
+    }
+    return -1;
+}
+
 // Copies and moves taking more than a moment: a row each over the status bar (what, how far, the time left),
 // with Pause / Resume and Stop
 void Files::buildTransfers(ui::Node& content) {
@@ -1229,7 +1271,9 @@ void Files::buildTransfers(ui::Node& content) {
             cur = t->current;
         }
         std::string where = placeName(t->dest);
-        std::string title = t->count == 1 && !cur.empty()
+        std::string title = t->kind == "expand" ? trf("Expanding “%1”", cur)
+                          : t->kind == "compress" ? (t->count == 1 && !cur.empty() ? trf("Compressing “%1”", cur) : trf("Compressing %1 items", t->count))
+                          : t->count == 1 && !cur.empty()
                                 ? (t->move ? trf("Moving “%1” to “%2”", cur, where) : trf("Copying “%1” to “%2”", cur, where))
                                 : (t->move ? trf("Moving %1 items to “%2”", t->count, where) : trf("Copying %1 items to “%2”", t->count, where));
         long long done = t->bytes, total = t->total;
@@ -1484,6 +1528,10 @@ void Files::openEntry(int i) {
         return;
     }
     std::string path = e.path;
+    if (files::isArchive(e.name) && files::archivesAvailable() && !isVirtual()) {   // an archive: expanded next to itself
+        startArchive(files::expand(path, files::parentOf(path)));
+        return;
+    }
     bool picture = e.type.rfind("image/", 0) == 0 && e.type != "image/svg+xml";
     bool deb = e.type == "application/vnd.debian.binary-package" || e.type == "application/x-deb";
     withToken([this, path, picture, deb](std::string token) {
@@ -1796,6 +1844,17 @@ void Files::contextMenu(int item, float x, float y) {
             sym("pencil");
             it.push_back({tr("Duplicate"), ActDuplicate});
             sym("plus.square.on.square");
+            if (!isNet() && files::archivesAvailable()) {
+                bool allArchives = std::all_of(sel_.begin(), sel_.end(), [&](int i) {
+                    return i < (int)entries_.size() && !entries_[i].dir && files::isArchive(entries_[i].name);
+                });
+                if (allArchives) {
+                    it.push_back({n == 1 ? trf("Expand “%1”", shortName) : trf("Expand %1 Archives", n), ActExpand});
+                    sym("archivebox.arrow.up");
+                }
+                it.push_back({n == 1 ? trf("Compress “%1”", shortName) : trf("Compress %1 Items", n), ActCompress});
+                sym("archivebox");
+            }
             if (!isNet()) {
                 it.push_back({tr("Make Alias"), ActMakeAlias});
                 sym("link");
@@ -1880,6 +1939,7 @@ std::vector<Menu> Files::menus() {
                   item(tr("Rename"), "↩", ActRename, n != 1 || !canFile),
                   item(tr("Duplicate"), "⌘D", ActDuplicate, n == 0 || !canFile),
                   item(tr("Make Alias"), "⌘L", ActMakeAlias, n == 0 || !canFile || isVirtual()),
+                  item(n > 1 ? trf("Compress %1 Items", n) : tr("Compress"), "", ActCompress, n == 0 || !canFile || isVirtual()),
                   item(tr("Show Original"), "⌘R", ActShowOriginal, n != 1 || !entries_[*sel_.begin()].link), sep,
                   isTrash() ? item(tr("Put Back"), "", ActPutBack, n == 0) : item(tr("Move to Trash"), "⌘⌫", ActTrash, n == 0 || !canFile),
                   optionItem(item(tr("Delete Immediately…"), "⌥⌘⌫", ActDeleteNow, n == 0 || isVirtual())),
@@ -2004,6 +2064,8 @@ void Files::action(int id) {
         break;
     case ActDuplicate: duplicate(); break;
     case ActMakeAlias: makeAlias(); break;
+    case ActCompress: compressSelection(); break;
+    case ActExpand: expandSelection(); break;
     case ActShowOriginal: showOriginal(); break;
     case ActDeleteAlias:   // the broken alias asked: to the Trash (Undo puts it back)
         for (int i = 0; i < (int)entries_.size(); i++)
@@ -3066,10 +3128,20 @@ void Files::build(ui::Node& root, bool focused) {
             bool target = dropItem_ == (int)i;
             bool trash = isTrash();
             bool hid = hiddenName(fe);
-            ic.onPaint([this, &R, sel, target, fe, trash, hid](const Rect& f) {   // a copy: it may slide out after it went
+            const float copying = copyProgress(fe.path);
+            ic.onPaint([this, &R, sel, target, fe, trash, hid, copying](const Rect& f) {   // a copy: it may slide out after it went
                 if (target) R.rectBorder(f.inset(-4), 10, Color{kAccent.r, kAccent.g, kAccent.b, 0.22f}, 2.f, kAccent);
                 else if (sel) R.rect(f.inset(-3), 9, fg(0.12f));
-                if (hid) {   // hidden (a dot file): faded
+                if (copying >= 0) {   // still arriving: faded, with a bar of how far it has got across its foot
+                    float op = r().opacity();
+                    r().setOpacity(op * 0.5f);
+                    drawIcon(fe, f, true, false);
+                    r().setOpacity(op);
+                    Rect bar{f.x + 6, f.bottom() - 9, f.w - 12, 6};
+                    R.shadow(bar.offset(0, 1), 3, 3, Color::black(0.25f));
+                    R.rect(bar, 3, isDark() ? Color{0.22f, 0.22f, 0.24f, 1} : Color{0.86f, 0.86f, 0.88f, 1});
+                    R.rect({bar.x, bar.y, std::max(bar.h, bar.w * copying), bar.h}, 3, kAccent);
+                } else if (hid) {   // hidden (a dot file): faded
                     float op = r().opacity();
                     r().setOpacity(op * 0.45f);
                     drawIcon(fe, f, true, !trash);
@@ -3084,7 +3156,7 @@ void Files::build(ui::Node& root, bool focused) {
             } else {
                 std::string name = ts().ellipsize(Regular, 12, fe.name, 92);
                 float tw = ts().measure(Regular, 12, name);
-                ui::Node& lbl = L.label(name, Regular, 12, sel ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) ? fg(0.42f) : kInk, 1)
+                ui::Node& lbl = L.label(name, Regular, 12, sel ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) || copying >= 0 ? fg(0.42f) : kInk, 1)
                                     .w(tw + 10).h(18).margin(YGEdgeTop, 5);
                 lbl.onPaint([&R, sel](const Rect& f) { if (sel) R.rect(f, 5, kAccent); });
                 cell.add(lbl);
@@ -3119,11 +3191,19 @@ void Files::build(ui::Node& root, bool focused) {
             ui::Node& ic = L.box().size(17, 17);
             bool trash = isTrash(), hid = hiddenName(fe);
             ic.onPaint([this, fe, trash](const Rect& f) { drawIcon(fe, f, false, !trash); });
-            if (hid) ic.fade(0.45f);   // hidden: faded
+            const float copying = copyProgress(fe.path);
+            if (hid || copying >= 0) ic.fade(0.45f);   // hidden, or still arriving: faded
             row.add(ic);
             Color c2 = sel && on ? Color::white(0.85f) : kInk2;
             if ((int)i == renaming_) row.add(nameField((int)i, 13, 0, 0).grow().shrink(1));
-            else row.add(L.label(fe.name, Regular, 13, sel && on ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) ? fg(0.42f) : kInk).grow().shrink(1));
+            else row.add(L.label(fe.name, Regular, 13, sel && on ? Color::white() : !enabled(fe) ? fg(0.3f) : hid || notMounted(fe) || copying >= 0 ? fg(0.42f) : kInk).grow().shrink(1));
+            if (copying >= 0) {   // still arriving: how far, as a ring after its name
+                ui::Node& pr = L.box().size(14, 14);
+                Color pc = sel && on ? Color::white() : kAccent;
+                pc.a = 1;
+                pr.onPaint([&R, copying, pc](const Rect& f) { progressRing(R, f, copying, pc, fg(0.16f), 2.5f); });
+                row.add(pr);
+            }
             std::string kind = kindOf(fe);
             std::string date = fe.app >= 0 ? "--" : dateOf(fe.mtime);
             std::string size = fe.size && fe.type.rfind("x-sphere/", 0) == 0 && fe.type != "x-sphere/share" ? humanBytes(fe.size)
@@ -3259,6 +3339,8 @@ void Files::build(ui::Node& root, bool focused) {
             move = move && t->move;
         }
         st = move ? trn("Moving %1 item…", "Moving %1 items…", n) : trn("Copying %1 item…", "Copying %1 items…", n);
+        if (transfers_.size() == 1 && transfers_[0]->kind == "expand") st = tr("Expanding…");
+        if (transfers_.size() == 1 && transfers_[0]->kind == "compress") st = tr("Compressing…");
     } else {
         long long n = (long long)entries_.size();
         std::string avail = humanBytes(freeBytes_);

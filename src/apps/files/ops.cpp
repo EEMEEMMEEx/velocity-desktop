@@ -376,8 +376,6 @@ void Transfer::answer(int r, bool all) {
     cv.notify_all();
 }
 
-namespace {
-
 // bytes to copy for src (a whole folder: everything in it; links as links)
 long long sizeOf(const std::string& src, const std::atomic<bool>& cancelled) {
     struct stat st;
@@ -407,6 +405,8 @@ bool keepGoing(Transfer& t) {
     }
     return !t.cancelled;
 }
+
+namespace {
 
 void keepTimes(const std::string& to, const struct stat& st) {
     struct timespec ts[2] = {st.st_atim, st.st_mtim};
@@ -513,9 +513,10 @@ void runTransfer(std::shared_ptr<Transfer> t, std::vector<std::string> paths) {
     };
     // what there is to copy (renames on one disk cost nothing): for the bar and the time left
     long long total = 0;
-    for (auto& src : paths) {
+    std::vector<long long> sizes(paths.size(), 0);
+    for (size_t k = 0; k < paths.size(); k++) {
         if (t->cancelled) break;
-        if (!t->move || !sameDevice(src, t->dest)) total += sizeOf(src, t->cancelled);
+        if (!t->move || !sameDevice(paths[k], t->dest)) total += sizes[k] = sizeOf(paths[k], t->cancelled);
     }
     t->total = total;
     t->preparing = false;
@@ -590,7 +591,17 @@ void runTransfer(std::shared_ptr<Transfer> t, std::vector<std::string> paths) {
         } else if (t->move && errno != EXDEV) {
             err = strerror(errno);
         } else {
+            {   // the copy in the folder it goes to shows how far it has got
+                std::lock_guard<std::mutex> l(t->m);
+                t->currentTo = to;
+                t->itemStart = t->bytes.load();
+                t->itemTotal = sizes[k];
+            }
             err = copyTree(*t, src, to);
+            {
+                std::lock_guard<std::mutex> l(t->m);
+                t->currentTo.clear();
+            }
             if (t->cancelled) {   // stopped partway: no half copy is left behind
                 std::error_code ec;
                 fs::remove_all(to, ec);

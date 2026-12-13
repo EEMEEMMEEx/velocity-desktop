@@ -292,6 +292,64 @@ void Shell::openTrayMenu(const std::string& h) {
     });
 }
 
+// a Bluetooth device's symbol from the icon name BlueZ gives it (freedesktop names)
+static std::string btSymbol(const std::string& icon) {
+    if (icon.find("headset") != std::string::npos || icon.find("headphones") != std::string::npos) return "headphones";
+    if (icon.find("audio") != std::string::npos) return "hifispeaker.fill";
+    if (icon.find("keyboard") != std::string::npos) return "keyboard.fill";
+    if (icon.find("mouse") != std::string::npos || icon.find("tablet") != std::string::npos) return "computermouse.fill";
+    if (icon.find("gaming") != std::string::npos || icon.find("joystick") != std::string::npos) return "gamecontroller.fill";
+    if (icon.find("phone") != std::string::npos) return "smartphone";
+    if (icon.find("computer") != std::string::npos) return "desktopcomputer";
+    if (icon.find("printer") != std::string::npos) return "printer.fill";
+    if (icon.find("camera") != std::string::npos) return "camera.fill";
+    return "bluetooth";
+}
+
+// Joins a Wi-Fi network from a menu: NetworkManager answers at once and connects after that, so
+// how it goes is watched (checkWifiJoin) - the bar's Wi-Fi icon goes through its tiers meanwhile.
+void Shell::joinWifi(const std::string& ssid) {
+    wifiJoining_ = ssid;
+    wifiJoinAt_ = now();
+    sys::wifiConnect(ssid, "", [this, ssid](bool ok, const std::string& err) {
+        if (!ok && wifiJoining_ == ssid) {
+            wifiJoining_.clear();
+            notify(trf("Couldn't join “%1”", ssid), err.empty() ? tr("The request failed.") : err, 101, "");
+        }
+        statusChecked_ = -10;
+        redrawAll();
+    });
+    statusChecked_ = -10;
+    redrawAll();
+}
+
+// (after each status refresh while joining) joined, or given up on
+void Shell::checkWifiJoin() {
+    if (wifiJoining_.empty()) return;
+    float t = now() - wifiJoinAt_;
+    // joined: the active connection's name is the network's (a profile may be named otherwise: then
+    // the network list says which one is up)
+    auto joined = [&] {
+        const sys::Wifi& w = sys::wifi();
+        if (w.current == wifiJoining_) return true;
+        if (w.connecting || w.current.empty() || t < 1.5f) return false;
+        sys::refreshNetwork();
+        for (const auto& n : sys::wifi().nets)
+            if (n.active && n.ssid == wifiJoining_) return true;
+        return false;
+    };
+    const sys::Wifi& w = sys::wifi();
+    if (joined()) {
+        wifiJoining_.clear();
+        redrawAll();
+    } else if ((t > 4 && !w.connecting) || t > 45 || !w.enabled) {
+        std::string ssid = wifiJoining_;
+        wifiJoining_.clear();
+        if (w.enabled) notify(trf("Couldn't join “%1”", ssid), tr("The network didn't accept the connection."), 101, "");
+        redrawAll();
+    }
+}
+
 void Shell::openStatusMenu(const std::string& h) {
     dockMenu_.clear();
     dockMenuFns_.clear();
@@ -309,6 +367,7 @@ void Shell::openStatusMenu(const std::string& h) {
         MenuEntry e{n.ssid, "", 1};
         e.icon = sys::wifiSymbol(n.strength);   // the symbol dims its own empty tiers
         e.iconOn = n.active;
+        e.busy = n.ssid == wifiJoining_;        // joining it: a spinner where the lock is
         if (n.secure) e.trailing = "lock.fill";
         dockMenu_.push_back(e);
         dockMenuFns_.push_back(std::move(fn));
@@ -324,12 +383,6 @@ void Shell::openStatusMenu(const std::string& h) {
     };
     auto sep = [&] { dockMenu_.push_back(separator()); dockMenuFns_.push_back(nullptr); };
     auto settingsPane = [this](const char* pane) { return [this, pane] { startApp("settings", pane); }; };
-    auto report = [this](const std::string& what) {
-        return [this, what](bool ok, const std::string& err) {
-            if (!ok) notify(what, err.empty() ? tr("The request failed.") : err, 101, "");
-            redrawAll();
-        };
-    };
 
     if (h == "status:wifi") {
         sys::refreshNetwork();
@@ -352,10 +405,7 @@ void Shell::openStatusMenu(const std::string& h) {
                         addNet(n, settingsPane("wifi"));
                     } else if (n.known || !n.secure) {
                         std::string ssid = n.ssid;
-                        addNet(n, [this, ssid, report] {
-                            sys::wifiConnect(ssid, "", report("Wi-Fi"));
-                            statusChecked_ = -10;
-                        });
+                        addNet(n, [this, ssid] { joinWifi(ssid); });
                     } else {   // needs a password: System Settings asks for it
                         addNet(n, settingsPane("wifi"));
                     }
@@ -411,10 +461,29 @@ void Shell::openStatusMenu(const std::string& h) {
                 sep();
                 header(tr("Devices"));
                 for (const auto& d : paired) {
-                    std::string right = d.battery >= 0 ? std::to_string(d.battery) + "%" : d.connected ? tr("Connected") : "";
                     std::string path = d.path, name = d.name;
-                    bool conn = d.connected;
-                    add(d.name, [this, path, conn, report, name] { sys::btConnect(path, !conn, report(name)); }, conn, right);
+                    bool conn = d.connected, busy = btBusy_.count(path) > 0;
+                    // (busy shows on the badge only: words here would widen the menu and move it)
+                    std::string right = d.battery >= 0 && !busy ? std::to_string(d.battery) + "%" : "";
+                    // a badge with what it is, blue while connected, a spinner while it connects; the menu
+                    // stays open and follows it (as Control Center's would)
+                    MenuEntry e{d.name, right, 1};
+                    e.icon = btSymbol(d.icon);
+                    e.iconOn = conn;
+                    e.busy = busy;
+                    e.keepOpen = true;
+                    dockMenu_.push_back(e);
+                    dockMenuFns_.push_back([this, path, conn, name] {
+                        if (btBusy_.count(path)) return;
+                        btBusy_.insert(path);
+                        sys::btConnect(path, !conn, [this, path, name](bool ok, const std::string& err) {
+                            btBusy_.erase(path);
+                            if (!ok) notify(trf("Couldn't connect to “%1”", name), err.empty() ? tr("The request failed.") : err, 121, "");
+                            if (dockMenuFor_ == "status:bt") openStatusMenu("status:bt");   // how it went, in the open menu
+                            redrawAll();
+                        });
+                        redrawAll();
+                    });
                 }
             }
         }

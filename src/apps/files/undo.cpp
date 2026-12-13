@@ -192,7 +192,7 @@ std::string apply(Step& s, bool back, std::vector<std::string>& select) {
                 if (e.empty()) select.push_back(i.b);
             }
         }
-    } else if (k == "copy" || k == "duplicate" || k == "alias") {
+    } else if (k == "copy" || k == "duplicate" || k == "alias" || k == "expand" || k == "compress") {   // what it made
         if (back) {
             for (auto& i : s.items) note(trashOne(i.b, i.c));
             replacedIn();
@@ -241,6 +241,8 @@ std::string label(const Step& s, bool redo) {
     if (k == "putback") return redo ? tr("Redo Put Back") : tr("Undo Put Back");
     if (k == "duplicate") return redo ? tr("Redo Duplicate") : tr("Undo Duplicate");
     if (k == "alias") return redo ? tr("Redo Make Alias") : tr("Undo Make Alias");
+    if (k == "expand") return redo ? tr("Redo Expand") : tr("Undo Expand");
+    if (k == "compress") return redo ? tr("Redo Compress") : tr("Undo Compress");
     if (k == "move")
         return n == 1 ? (redo ? trf("Redo Move of “%1”", one) : trf("Undo Move of “%1”", one))
                       : (redo ? trf("Redo Move of %1 Items", n) : trf("Undo Move of %1 Items", n));

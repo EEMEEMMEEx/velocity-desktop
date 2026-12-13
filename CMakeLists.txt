@@ -122,9 +122,9 @@ endfunction()
 sphere_program(velocity-shell src/shell/main.cpp src/shell/shell.cpp src/shell/launchpad.cpp src/shell/spotlight.cpp src/shell/topbar.cpp src/shell/missioncontrol.cpp src/shell/notifyd.cpp src/shell/filemanager.cpp src/shell/appmenus.cpp src/shell/auth.cpp src/shell/screenshare.cpp src/shell/tray.cpp src/shell/access.cpp src/shell/dockpop.cpp src/shell/media.cpp src/shell/forcequit.cpp src/shell/cliphist.cpp src/shell/clipboard.cpp)
 sphere_program(velocity-files src/apps/files/main.cpp src/apps/files/ops.cpp src/apps/files/undo.cpp src/apps/files/state.cpp src/apps/files/common.cpp
                src/apps/files/quicklook.cpp src/apps/files/info.cpp src/apps/files/portal.cpp src/apps/files/network.cpp
-               src/apps/files/drives.cpp src/apps/files/media.cpp src/apps/files/syntax.cpp)
+               src/apps/files/drives.cpp src/apps/files/media.cpp src/apps/files/syntax.cpp src/apps/files/archive.cpp)
 pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)   # Quick Look's sound (media.h)
-target_link_libraries(velocity-files PRIVATE PkgConfig::PULSE_SIMPLE)
+target_link_libraries(velocity-files PRIVATE PkgConfig::PULSE_SIMPLE ${CMAKE_DL_LIBS})   # dl: libarchive, opened when needed
 sphere_program(velocity-terminal src/apps/terminal/main.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp)
 target_link_libraries(velocity-terminal PRIVATE util)   # forkpty
 sphere_program(velocity-settings src/apps/settings/main.cpp src/apps/settings/updates.cpp src/apps/settings/mirrors.cpp src/apps/settings/appaccess.cpp)

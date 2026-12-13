@@ -47,6 +47,8 @@ struct MenuEntry {
     // and a small symbol on the right (lock.fill for secured networks)
     std::string icon, trailing;
     bool iconOn = false;
+    bool busy = false;          // working on it (joining, connecting): a spinner in the badge, else on the right
+    bool keepOpen = false;      // the menu stays open when it is clicked (and shows how it goes)
     // Option (⌥) items (not sent over IPC: the app resends its menus as ⌥ changes):
     // OptAlternate takes the place of the item before it while ⌥ is held; OptOnly is
     // there only while ⌥ is held.

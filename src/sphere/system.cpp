@@ -186,6 +186,55 @@ static std::vector<Volume> gVolumes;
 static std::vector<LoginItem> gLogin;
 static std::vector<Printer> gPrinters;
 
+// headless tests: VELOCITY_FAKE_NET=1, made-up Wi-Fi networks and Bluetooth devices (the real
+// machine's are never touched); joining takes 2.5 s, connecting a device 2 s
+static bool fakeNet() {
+    static const bool f = getenv("VELOCITY_FAKE_NET") != nullptr;
+    return f;
+}
+struct FakeNet {
+    bool wifiOn = true, btOn = true;
+    std::string current = "Home", joining;
+    std::vector<BtDev> devs;
+    FakeNet() {
+        devs = {{"/fake/bt/1", "Studio Headphones", "audio-headphones", "11:22:33:44:55:01", true, false, false, 80},
+                {"/fake/bt/2", "Desk Keyboard", "input-keyboard", "11:22:33:44:55:02", true, true, false, -1},
+                {"/fake/bt/3", "Travel Mouse", "input-mouse", "11:22:33:44:55:03", true, false, false, -1}};
+    }
+};
+static FakeNet& fake() {
+    static FakeNet f;
+    return f;
+}
+static void fakeFill() {
+    FakeNet& f = fake();
+    gWifi = Wifi{};
+    gWifi.present = true;
+    gWifi.enabled = f.wifiOn;
+    gWifi.device = "wlan0";
+    gWifi.connecting = !f.joining.empty();
+    if (f.wifiOn) {
+        gWifi.current = f.current;
+        gWifi.nets = {{"Home", 92, true, true, false}, {"Cafe Guest", 70, false, false, false},
+                      {"Office 5G", 58, true, true, false}, {"Neighbour", 31, true, false, false}};
+        for (auto& n : gWifi.nets) n.active = n.ssid == f.current;
+    }
+    gBt = Bluetooth{};
+    gBt.present = true;
+    gBt.powered = f.btOn;
+    gBt.alias = "velocity";
+    gBt.devices = f.devs;
+}
+static void after(int ms, std::function<void()> fn) {
+    auto* p = new std::function<void()>(std::move(fn));
+    g_timeout_add(ms, [](gpointer d) -> gboolean {
+        auto* f = static_cast<std::function<void()>*>(d);
+        (*f)();
+        delete f;
+        return G_SOURCE_REMOVE;
+    }, p);
+}
+
 const Wifi& wifi() { return gWifi; }
 const std::vector<NetDev>& netDevices() { return gNet; }
 bool networkingEnabled() { return gNetOn; }
@@ -254,6 +303,7 @@ static std::map<std::string, std::string> nmKnownWifi() {
 static void refreshVpns();
 static void vpnActiveState(GVariant* acs);
 void refreshNetwork() {
+    if (fakeNet()) return fakeFill();
     gWifi = Wifi{};
     gNet.clear();
     GVariant* nm = props(sysbus(), NM, NMP, NM);
@@ -345,17 +395,34 @@ void refreshNetwork() {
 }
 
 void setWifiEnabled(bool on) {
+    if (fakeNet()) {
+        fake().wifiOn = on;
+        return fakeFill();
+    }
     setProp(sysbus(), NM, NMP, NM, "WirelessEnabled", g_variant_new_boolean(on));
     gWifi.enabled = on;
 }
 
 void wifiScan() {
-    if (gWifiDevPath.empty()) return;
+    if (fakeNet() || gWifiDevPath.empty()) return;
     callAsync(sysbus(), NM, gWifiDevPath.c_str(), "org.freedesktop.NetworkManager.Device.Wireless", "RequestScan",
               g_variant_new("(a{sv})", nullptr), nullptr, 10000);
 }
 
 void wifiConnect(const std::string& ssid, const std::string& password, Done done) {
+    if (fakeNet()) {
+        fake().joining = ssid;
+        fake().current.clear();
+        fakeFill();
+        after(2500, [ssid] {
+            if (fake().joining == ssid) {
+                fake().current = ssid;
+                fake().joining.clear();
+            }
+        });
+        if (done) done(true, "");   // (NetworkManager too answers before it has joined)
+        return;
+    }
     if (gWifiDevPath.empty()) { if (done) done(false, tr("No Wi-Fi device")); return; }
     auto known = nmKnownWifi();
     auto finish = [done](bool ok, const std::string& err, GVariant*) {
@@ -1040,6 +1107,7 @@ void setNetworkingEnabled(bool on) {
 static bool nameHasOwner(GDBusConnection* c, const char* name);
 
 void refreshBluetooth() {
+    if (fakeNet()) return fakeFill();
     gBt = Bluetooth{};
     gBtAdapter.clear();
     // No bluetoothd running: no Bluetooth. Asked anyway, the bus tries to start it, and on a machine
@@ -1095,6 +1163,10 @@ void refreshBluetooth() {
 }
 
 void setBluetoothPowered(bool on) {
+    if (fakeNet()) {
+        fake().btOn = on;
+        return fakeFill();
+    }
     if (gBtAdapter.empty()) return;
     setProp(sysbus(), "org.bluez", gBtAdapter.c_str(), "org.bluez.Adapter1", "Powered", g_variant_new_boolean(on));
     refreshBluetooth();
@@ -1114,6 +1186,15 @@ static void markBusy(const std::string& path, bool b) {
 }
 
 void btConnect(const std::string& path, bool connect, Done done) {
+    if (fakeNet()) {
+        after(2000, [path, connect, done] {
+            for (auto& d : fake().devs)
+                if (d.path == path) d.connected = connect;
+            fakeFill();
+            if (done) done(true, "");
+        });
+        return;
+    }
     markBusy(path, true);
     callAsync(sysbus(), "org.bluez", path.c_str(), "org.bluez.Device1", connect ? "Connect" : "Disconnect", nullptr,
               [done](bool ok, const std::string& e, GVariant*) {
@@ -3837,15 +3918,22 @@ bool pickFiles(const std::string& title, const std::vector<std::string>& mimeTyp
 
 // ============================================================== refresh
 void refreshStatus() {
+    if (fakeNet()) {
+        fakeFill();
+        refreshAudio();
+        return;
+    }
     if (GVariant* nm = props(sysbus(), NM, NMP, NM)) {
         gWifi.enabled = vBool(nm, "WirelessEnabled");
         GVariant* acs = g_variant_lookup_value(nm, "ActiveConnections", G_VARIANT_TYPE("ao"));
         g_variant_unref(nm);
         gWifi.current.clear();   // the SSID of the active Wi-Fi connection, if any
+        gWifi.connecting = false;  // one on its way up (1: activating)
         for (auto& ac : paths(acs)) {
             GVariant* a = props(sysbus(), NM, ac.c_str(), "org.freedesktop.NetworkManager.Connection.Active");
             if (!a) continue;
             if (vStr(a, "Type") == "802-11-wireless" && (int)vNum(a, "State") == 2) gWifi.current = vStr(a, "Id");
+            if (vStr(a, "Type") == "802-11-wireless" && (int)vNum(a, "State") == 1) gWifi.connecting = true;
             g_variant_unref(a);
         }
         // a connection added or removed (a VPN from System Settings): the VPN list again

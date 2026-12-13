@@ -1033,3 +1033,79 @@ msgstr "ทำซ้ำการสร้างนามแฝง"
 msgid "Undo Make Alias"
 msgstr "เลิกทำการสร้างนามแฝง"
 
+
+#: src/apps/files/main.cpp src/apps/files/archive.cpp (archives)
+msgid "Expand “%1”"
+msgstr "แตกไฟล์ “%1”"
+
+msgid "Expand %1 Archives"
+msgstr "แตกไฟล์บีบอัด %1 รายการ"
+
+msgid "Compress “%1”"
+msgstr "บีบอัด “%1”"
+
+msgid "Compress %1 Items"
+msgstr "บีบอัด %1 รายการ"
+
+msgid "Compress"
+msgstr "บีบอัด"
+
+msgid "Expanding “%1”"
+msgstr "กำลังแตกไฟล์ “%1”"
+
+msgid "Compressing “%1”"
+msgstr "กำลังบีบอัด “%1”"
+
+msgid "Compressing %1 items"
+msgstr "กำลังบีบอัด %1 รายการ"
+
+msgid "Expanding…"
+msgstr "กำลังแตกไฟล์…"
+
+msgid "Compressing…"
+msgstr "กำลังบีบอัด…"
+
+msgid "The archive couldn't be expanded."
+msgstr "แตกไฟล์บีบอัดไม่ได้"
+
+msgid "The items couldn't be compressed."
+msgstr "บีบอัดรายการไม่ได้"
+
+msgid "Undo Expand"
+msgstr "เลิกทำการแตกไฟล์"
+
+msgid "Redo Expand"
+msgstr "ทำซ้ำการแตกไฟล์"
+
+msgid "Undo Compress"
+msgstr "เลิกทำการบีบอัด"
+
+msgid "Redo Compress"
+msgstr "ทำซ้ำการบีบอัด"
+
+msgid "Archive"
+msgstr "ไฟล์บีบอัด"
+
+msgid "expanded"
+msgstr "ที่แตกแล้ว"
+
+msgid "Archives can't be opened: libarchive isn't installed."
+msgstr "เปิดไฟล์บีบอัดไม่ได้: ไม่ได้ติดตั้ง libarchive"
+
+msgid "Archives can't be made: libarchive isn't installed."
+msgstr "สร้างไฟล์บีบอัดไม่ได้: ไม่ได้ติดตั้ง libarchive"
+
+msgid "“%1” couldn't be expanded: %2"
+msgstr "แตกไฟล์ “%1” ไม่ได้: %2"
+
+msgid "It isn't an archive Files can open."
+msgstr "ไม่ใช่ไฟล์บีบอัดที่ Files เปิดได้"
+
+msgid "The archive is protected by a password."
+msgstr "ไฟล์บีบอัดนี้มีรหัสผ่านป้องกัน"
+
+msgid "The archive is damaged."
+msgstr "ไฟล์บีบอัดเสียหาย"
+
+msgid "“%1” is empty."
+msgstr "“%1” ว่างเปล่า"

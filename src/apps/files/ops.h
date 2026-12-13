@@ -68,6 +68,8 @@ struct Transfer {
     std::string dest;
     std::string kind;                        // for Undo: "move", "copy", "duplicate"
     std::string current;                     // the item being copied now (under m)
+    std::string currentTo;                   // ... where it goes (under m; "" between items): it shows its progress there
+    std::atomic<long long> itemStart{0}, itemTotal{0};   // `bytes` when it began, its size
     // done: each item {where it was, where it is now}, and what Replace put in the Trash {path, in the Trash}
     std::vector<std::pair<std::string, std::string>> items, replaced;
     // a clash waiting for its answer (under m)
@@ -83,6 +85,20 @@ struct Transfer {
 };
 // Copies (or moves) into dir. Dropping into the folder an item already lives in duplicates it on copy.
 std::shared_ptr<Transfer> transfer(const std::vector<std::string>& paths, const std::string& dir, bool move);
+// (for the workers) bytes in src, a folder with all it holds; whether a and b are on one disk; waits
+// while paused, false once stopped
+long long sizeOf(const std::string& src, const std::atomic<bool>& cancelled);
+bool sameDevice(const std::string& a, const std::string& b);
+bool keepGoing(Transfer& t);
+
+// ---- archives (archive.cpp, libarchive): expanding and compressing, as transfers (kind "expand" /
+// "compress": the same progress row, Pause and Stop, Undo)
+bool isArchive(const std::string& name);         // one Files expands when it is opened (.zip, .tar.gz, .7z, .rar...)
+bool archivesAvailable();                         // libarchive could be loaded
+// next to it: one item at its top goes there as it is, more go in a folder named after the archive
+std::shared_ptr<Transfer> expand(const std::string& archive, const std::string& dir);
+// into dir as "name.zip" (one item) or "Archive.zip"
+std::shared_ptr<Transfer> compress(const std::vector<std::string>& paths, const std::string& dir);
 
 // ---- clipboard (a file in $XDG_RUNTIME_DIR, shared by all Files windows)
 void clipSet(const std::vector<std::string>& paths, bool cut);

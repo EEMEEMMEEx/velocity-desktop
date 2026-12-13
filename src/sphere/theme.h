@@ -102,6 +102,15 @@ float easeOut(float t);
 // spinning progress indicator: 12 spokes, the bright one stepping round once a
 // second (t: seconds, any clock). c: the spokes' colour (fg(0.9) on a window).
 void spinner(gfx::Renderer& r, const Rect& f, Color c, double t);
+// an arc going round inside f (around a round control that is busy: joining a network, connecting)
+void ringSpinner(gfx::Renderer& r, const Rect& f, Color c, double t, float width = 2.5f);
+// how far something has got: a track ring with the done part over it, from 12 o'clock
+void progressRing(gfx::Renderer& r, const Rect& f, float frac, Color c, Color track, float width = 2.5f);
+// the Wi-Fi symbol while it looks for or joins a network: its tiers light up in turn
+inline const char* wifiSearchingSymbol(double t) {
+    static const char* tiers[3] = {"wifi.1", "wifi.2", "wifi"};
+    return tiers[(int)(t / 0.38) % 3];
+}
 
 // ---- icons: Velocity OS Symbols (data/symbols, our own SVGs) and our app icons (data/appicons)
 class Icons {
