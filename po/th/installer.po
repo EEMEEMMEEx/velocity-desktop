@@ -344,3 +344,16 @@ msgstr "กำลังติดตั้งบูตโหลดเดอร์
 
 msgid "Finishing"
 msgstr "กำลังเก็บงานขั้นสุดท้าย"
+
+#: src/apps/installer/main.cpp (Debian edition)
+msgid "Copying the system"
+msgstr "กำลังคัดลอกระบบ"
+
+msgid "Setting up the boot splash"
+msgstr "กำลังตั้งค่าหน้าจอเริ่มระบบ"
+
+msgid "Only the desktop and its own apps. Add more later with apt."
+msgstr "เฉพาะเดสก์ท็อปและแอปของระบบ เพิ่มแอปอื่นภายหลังด้วย apt"
+
+msgid "This computer started in BIOS (legacy) mode. Velocity OS installs only on computers that start with UEFI: turn on UEFI in the firmware settings, then start from this disk again."
+msgstr "คอมพิวเตอร์เครื่องนี้เริ่มระบบในโหมด BIOS (legacy) Velocity OS ติดตั้งได้เฉพาะเครื่องที่เริ่มระบบด้วย UEFI เปิด UEFI ในหน้าตั้งค่าเฟิร์มแวร์ แล้วเริ่มเครื่องจากดิสก์นี้อีกครั้ง"

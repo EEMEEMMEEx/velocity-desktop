@@ -1,0 +1,5 @@
+// live medium: administrators are not asked for their password (installed systems ask as usual;
+// velocityos-install removes this file)
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("sudo")) return polkit.Result.YES;
+});

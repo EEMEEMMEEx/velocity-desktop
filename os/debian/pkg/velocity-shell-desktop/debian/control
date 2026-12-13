@@ -1,0 +1,70 @@
+Source: velocity-shell-desktop
+Section: x11
+Priority: optional
+Maintainer: Velocity OS <velocityos@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               pkgconf,
+               git,
+               ca-certificates,
+               wlroots0.19,
+               libwayland-dev,
+               wayland-protocols,
+               libegl-dev,
+               libgles-dev,
+               libfreetype-dev,
+               libharfbuzz-dev,
+               libfontconfig-dev,
+               libxkbcommon-dev,
+               libpng-dev,
+               libgdk-pixbuf-2.0-dev,
+               libglib2.0-dev,
+               libpulse-dev,
+               libasound2-dev,
+               libdrm-dev,
+               libinput-dev,
+               libxcb1-dev,
+               libpango1.0-dev,
+               libcairo2-dev,
+               libpixman-1-dev,
+               libcrypt-dev,
+               plymouth-themes
+Standards-Version: 4.7.0
+Homepage: https://github.com/arizkami/velocity-desktop
+Rules-Requires-Root: no
+
+Package: velocity-shell-desktop
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends},
+         wlroots0.19,
+         libarchive13t64,
+         librsvg2-common,
+         libpolkit-agent-1-0,
+         libpolkit-gobject-1-0,
+         polkitd,
+         pkexec,
+         dbus-user-session,
+         xdg-desktop-portal,
+         xdg-desktop-portal-wlr,
+         xdg-user-dirs,
+         xwayland,
+         dconf-cli,
+         gsettings-desktop-schemas
+Recommends: greetd,
+            plymouth,
+            plymouth-themes,
+            network-manager,
+            bluez,
+            upower,
+            power-profiles-daemon,
+            ufw,
+            accountsservice,
+            pipewire-pulse,
+            wireplumber,
+            labwc
+Description: Velocity OS desktop: shell, compositor, apps and login screen
+ The Velocity Shell Desktop: its own Wayland compositor (wlroots 0.19), the
+ shell with its menu bar, Dock and Mission Control, the login screen (for
+ greetd) and its apps, installed in /opt/velocityos, with a "Velocity OS"
+ session entry and the Velocity OS boot splash for Plymouth.

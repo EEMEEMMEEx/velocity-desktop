@@ -355,6 +355,25 @@ sudo os/build.sh iso        # rebuild only the ISO
 The ISO is in development like the desktop. It has been tested in QEMU/KVM with UEFI and virgl, from the
 live desktop through installing to the first login.
 
+### Debian edition
+
+`os/debian/` builds the same desktop as a live and install ISO based on **Debian 13 (trixie)**. Debian 13
+ships wlroots 0.18, so wlroots 0.19 is packaged alongside it, as on Arch. The build needs no root:
+`mmdebstrap` makes the Debian trees in a user namespace. It needs a Debian or Ubuntu host with a
+subordinate id range (`/etc/subuid`) and about 15 GB in `/var/tmp`.
+
+```bash
+os/debian/build.sh          # build environment, .debs, live system and ISO -> os/out/velocityos-debian-<date>-amd64.iso
+os/debian/build.sh package  # rebuild only the .debs (wlroots0.19, velocity-shell-desktop)
+os/debian/build.sh rootfs   # rebuild only the live system (os/debian/packages.list, os/debian/rootfs)
+os/debian/build.sh iso      # rebuild only the ISO
+```
+
+Its installer takes the same answers as the Arch edition's, so the Install Velocity OS app drives either.
+It copies the live system to the disk, so it works offline. It installs GRUB. The Debian edition is
+**UEFI only**: the ISO starts only on UEFI computers, and the installer refuses a computer started in BIOS
+mode. The Arch edition still supports BIOS.
+
 ## Development
 
 ### Builds and checks
@@ -449,7 +468,7 @@ session/          velocityos-session, session entry, portals, greetd config
 po/               translations (po/th)
 tools/            headless test kit, symbol and wallpaper generators, i18n tools
 scripts/          build, run and install scripts
-os/               the Velocity OS ISO: build.sh, PKGBUILDs, archiso profile
+os/               the Velocity OS ISO: build.sh, PKGBUILDs, archiso profile; os/debian: the Debian edition
 docs/             design notes
 ```
 

@@ -1,4 +1,4 @@
-// velocity-installer: Install Velocity OS, on the Arch-based live medium. The steps go down a sidebar
+// velocity-installer: Install Velocity OS, on the live medium (Arch-based, or the Debian edition). The steps go down a sidebar
 // with their dots, beside a framed pane with Go Back and Continue. It asks for: language (install or
 // try), keyboard layout, internet, applications and drivers, the disk (erase it; ext4 or Btrfs, optional
 // encryption), the account, the time zone (a map of them), a review, then the installation with its
@@ -53,15 +53,24 @@ const char* const kStepTitles[SCount] = {N_("Welcome to Velocity OS"),     N_("K
 // what velocityos-install's STEP lines say (shown through tr())
 [[maybe_unused]] const char* const kBackendSteps[] = {
     N_("Preparing the disk"), N_("Encrypting the disk"), N_("Formatting"), N_("Downloading and installing the software"),
-    N_("Setting up the system"), N_("Setting up the encryption"), N_("Installing the boot loader"), N_("Finishing")};
+    N_("Setting up the system"), N_("Setting up the encryption"), N_("Installing the boot loader"), N_("Finishing"),
+    // the Debian edition's (os/debian)
+    N_("Copying the system"), N_("Setting up the boot splash")};
 
 bool fakeMode() { return getenv("VELOCITY_FAKE_INSTALL") != nullptr; }
-bool liveMedium() { return fs::exists("/run/archiso/bootmnt") || fs::exists("/opt/velocityos-repo"); }
-bool canInstall() { return fakeMode() || liveMedium(); }
+// the Debian edition (os/debian): Debian's live-boot medium, apt, GRUB
+bool debianEdition() { return fs::exists("/etc/debian_version"); }
+bool liveMedium() {
+    return fs::exists("/run/archiso/bootmnt") || fs::exists("/opt/velocityos-repo") ||
+           fs::exists("/run/live/medium/live/filesystem.squashfs");
+}
 bool uefi() {
     if (const char* f = getenv("VELOCITYOS_FAKE_UEFI")) return *f == '1';
     return fakeMode() || fs::exists("/sys/firmware/efi/efivars");
 }
+// The Debian edition installs for UEFI only (os/debian: GRUB for x86_64-efi); the Arch edition does BIOS too
+bool firmwareOk() { return uefi() || !debianEdition(); }
+bool canInstall() { return (fakeMode() || liveMedium()) && firmwareOk(); }
 
 std::string capture(const std::string& cmd) {
     std::string out;
@@ -83,8 +92,15 @@ std::string exeDir() {
 std::string backendPath() {
     if (const char* b = getenv("VELOCITY_INSTALL_BACKEND")) return b;
     if (fs::exists("/usr/local/bin/velocityos-install")) return "/usr/local/bin/velocityos-install";
-    for (const char* rel : {"/../os/archiso/airootfs/usr/local/bin/velocityos-install",
-                            "/../../os/archiso/airootfs/usr/local/bin/velocityos-install"}) {
+    // (a checkout on a Debian-like system: the Debian edition's first)
+    const char* arch[] = {"/../os/archiso/airootfs/usr/local/bin/velocityos-install",
+                          "/../../os/archiso/airootfs/usr/local/bin/velocityos-install"};
+    const char* deb[] = {"/../os/debian/rootfs/usr/local/bin/velocityos-install",
+                         "/../../os/debian/rootfs/usr/local/bin/velocityos-install"};
+    std::vector<const char*> order;
+    for (const char* r : debianEdition() ? deb : arch) order.push_back(r);
+    for (const char* r : debianEdition() ? arch : deb) order.push_back(r);
+    for (const char* rel : order) {
         std::string p = exeDir() + rel;
         if (fs::exists(p)) return fs::weakly_canonical(p).string();
     }
@@ -155,7 +171,7 @@ std::vector<Disk> listDisks() {
         out.push_back({"sdc", "Kingston DataTraveler 3.0", "usb", 15502147584ull, true, false, {"KINGSTON (FAT32, 15.5 GB)"}});
         return out;
     }
-    std::string live = capture("findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null");
+    std::string live = capture("findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || findmnt -no SOURCE /run/live/medium 2>/dev/null");
     live = live.substr(0, live.find('\n'));
     std::istringstream ss(capture("lsblk -dnbP -e 7,11 -o NAME,SIZE,TYPE,RM,TRAN,MODEL 2>/dev/null"));
     std::string line;
@@ -679,7 +695,10 @@ void Installer::buildWelcome(ui::Node& root, const Rect& C) {
     }
     y += ch + 14;
     if (!canInstall()) {
-        std::string w = tr("Installing needs the Velocity OS live medium (the USB stick or DVD it starts from).");
+        std::string w = !firmwareOk()
+                            ? tr("This computer started in BIOS (legacy) mode. Velocity OS installs only on computers "
+                                 "that start with UEFI: turn on UEFI in the firmware settings, then start from this disk again.")
+                            : tr("Installing needs the Velocity OS live medium (the USB stick or DVD it starts from).");
         ui::Node& n = node(root, {C.x, y, C.w, 34});
         n.onPaint([this, w](const Rect& f) { para(Regular, 12, f.x, f.y, f.w, w, kOrange); });
     }
@@ -803,7 +822,8 @@ void Installer::buildSoftware(ui::Node& root, const Rect& C) {
     struct O { int v; std::string t, s; } opts[3] = {
         {0, tr("Default selection"), tr("The desktop, Firefox and Text Editor.")},
         {1, tr("Extended selection"), tr("Also LibreOffice, GIMP, VLC and Thunderbird, for working offline.")},
-        {2, tr("Minimal installation"), tr("Only the desktop and its own apps. Add more later with pacman.")}};
+        {2, tr("Minimal installation"), debianEdition() ? tr("Only the desktop and its own apps. Add more later with apt.")
+                                                        : tr("Only the desktop and its own apps. Add more later with pacman.")}};
     for (auto& o : opts) {
         option(root, C.x, y, C.w, "sw:" + std::to_string(o.v), software_ == o.v, true, o.t, o.s);
         y += 50;
@@ -1021,7 +1041,7 @@ void Installer::buildReview(ui::Node& root, const Rect& C) {
     const Disk* d = disk_ >= 0 ? &disks_[disk_] : nullptr;
     rows.push_back({tr("Disk"), d ? d->model + " (" + sizeStr(d->size) + ", /dev/" + d->name + ")" : "—"});
     rows.push_back({tr("Storage"), std::string(btrfs_ ? "Btrfs" : "ext4") + (encrypt_ && uefi() ? " · " + tr("encrypted") : "") +
-                                       " · " + (uefi() ? "UEFI, systemd-boot" : "BIOS, GRUB")});
+                                       " · " + (uefi() ? (debianEdition() ? "UEFI, GRUB" : "UEFI, systemd-boot") : "BIOS, GRUB")});
     rows.push_back({tr("Account"), name_.text + " (" + user_.text + ")"});
     rows.push_back({tr("Computer's name"), host_.text});
     const inst::Zone* z = inst::findZone(zone_);

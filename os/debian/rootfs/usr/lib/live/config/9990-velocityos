@@ -1,0 +1,5 @@
+#!/bin/sh
+# live-config, last: the live user's password is "velocity" (as on the Arch-based medium), and the desktop
+# starts in English with the US and Thai keyboards, unless the boot menu said otherwise.
+echo "velocity:velocity" | chpasswd
+install -d -o velocity -g velocity /home/velocity/.config/velocityos 2>/dev/null || true

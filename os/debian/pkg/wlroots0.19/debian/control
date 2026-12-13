@@ -1,0 +1,55 @@
+Source: wlroots0.19
+Section: libs
+Priority: optional
+Maintainer: Velocity OS <velocityos@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               meson,
+               ninja-build,
+               pkgconf,
+               glslang-tools,
+               hwdata,
+               libdisplay-info-dev,
+               libdrm-dev,
+               libegl-dev,
+               libgbm-dev,
+               libgles-dev,
+               libinput-dev,
+               liblcms2-dev,
+               libliftoff-dev,
+               libpixman-1-dev,
+               libseat-dev,
+               libsystemd-dev,
+               libudev-dev,
+               libvulkan-dev,
+               libwayland-dev,
+               libxcb-composite0-dev,
+               libxcb-dri3-dev,
+               libxcb-errors-dev,
+               libxcb-ewmh-dev,
+               libxcb-icccm4-dev,
+               libxcb-present-dev,
+               libxcb-render0-dev,
+               libxcb-render-util0-dev,
+               libxcb-res0-dev,
+               libxcb-shm0-dev,
+               libxcb-xfixes0-dev,
+               libxcb-xinput-dev,
+               libxkbcommon-dev,
+               wayland-protocols,
+               xwayland
+Standards-Version: 4.7.0
+Homepage: https://gitlab.freedesktop.org/wlroots/wlroots
+Rules-Requires-Root: no
+
+Package: wlroots0.19
+Architecture: amd64
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}, hwdata
+Recommends: xwayland
+Provides: libwlroots-0.19, libwlroots-0.19-dev
+Conflicts: libwlroots-0.19, libwlroots-0.19-dev
+Replaces: libwlroots-0.19, libwlroots-0.19-dev
+Description: modular Wayland compositor library (0.19 series, for velocity-compositor)
+ wlroots 0.19, which velocity-compositor is written against: the library, its
+ headers and pkg-config file (wlroots-0.19), in one package. Debian 13 ships
+ the 0.18 series; this sits beside it.

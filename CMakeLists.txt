@@ -13,6 +13,12 @@ pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET
   wayland-client wayland-egl wayland-cursor egl glesv2
   freetype2 harfbuzz fontconfig xkbcommon libpng gdk-pixbuf-2.0 gio-2.0 gio-unix-2.0 libpulse alsa libdrm)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+# ext-background-effect-v1 came with wayland-protocols 1.45: older systems (Debian 13 has 1.44) use the
+# copy in protocols/ (MIT, from wayland-protocols)
+set(EBE_XML ${WAYLAND_PROTOCOLS_DIR}/staging/ext-background-effect/ext-background-effect-v1.xml)
+if(NOT EXISTS ${EBE_XML})
+  set(EBE_XML ${CMAKE_SOURCE_DIR}/protocols/ext-background-effect-v1.xml)
+endif()
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 
 # ---- Yoga layout: system package if present, otherwise fetched from GitHub ----
@@ -47,7 +53,7 @@ function(wl_protocol name xml)
 endfunction()
 wl_protocol(xdg-shell ${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml)
 wl_protocol(xdg-activation-v1 ${WAYLAND_PROTOCOLS_DIR}/staging/xdg-activation/xdg-activation-v1.xml)
-wl_protocol(ext-background-effect-v1 ${WAYLAND_PROTOCOLS_DIR}/staging/ext-background-effect/ext-background-effect-v1.xml)
+wl_protocol(ext-background-effect-v1 ${EBE_XML})
 wl_protocol(xdg-output-unstable-v1 ${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml)
 # vendored (wlr-protocols, MIT-style licence in the files)
 wl_protocol(wlr-layer-shell-unstable-v1 ${CMAKE_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml)
@@ -170,7 +176,6 @@ if(WLROOTS_FOUND)
     list(APPEND SPROTO_HDRS ${SPROTO_DIR}/${name}-protocol.h)
   endforeach()
   # protocols velocity-compositor implements itself (wlroots 0.19 has no helper for them)
-  set(EBE_XML ${WAYLAND_PROTOCOLS_DIR}/staging/ext-background-effect/ext-background-effect-v1.xml)
   add_custom_command(OUTPUT ${SPROTO_DIR}/ext-background-effect-v1-protocol.h ${SPROTO_DIR}/ext-background-effect-v1-protocol.c
     COMMAND ${WAYLAND_SCANNER} server-header ${EBE_XML} ${SPROTO_DIR}/ext-background-effect-v1-protocol.h
     COMMAND ${WAYLAND_SCANNER} private-code ${EBE_XML} ${SPROTO_DIR}/ext-background-effect-v1-protocol.c

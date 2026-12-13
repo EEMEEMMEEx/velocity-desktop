@@ -278,10 +278,11 @@ void rescan() {
                          Own{"diskutil", "Disk Utility", "Disk Utility", "disk utility partition format erase mount drive ntfs lvm zfs gparted", "ยูทิลิตี้ดิสก์",
                              "ดิสก์ พาร์ทิชัน ฟอร์แมต ไดรฟ์"},
                          Own{"mission-control", "Mission Control", "", "mission control windows expose overview spaces", nullptr},
-                         // the live medium's installer (os/archiso), only there
+                         // the live medium's installer (os/archiso, os/debian), only there
                          Own{"installer", "Install Velocity OS", "Installer", "install installer setup disk arch", "ติดตั้ง Velocity OS",
                              "ติดตั้ง"}}) {
         if (std::string(o.appId) == "installer" && !std::filesystem::exists("/run/archiso/bootmnt") &&
+            !std::filesystem::exists("/run/live/medium/live/filesystem.squashfs") &&   // (the Debian edition's)
             !getenv("VELOCITY_FAKE_INSTALL"))
             continue;
         App a;

@@ -1,0 +1,13 @@
+# Velocity OS, Debian edition: the release number is CMakeLists.txt's project VERSION, its name
+# src/sphere/version.h's. VERSION_CODENAME is Debian's suite, for scripts that pick a repository by it.
+NAME="Velocity OS"
+PRETTY_NAME="Velocity OS Kyoto"
+ID=velocityos
+ID_LIKE=debian
+VERSION="0.1.0 (Kyoto)"
+VERSION_ID=0.1.0
+VERSION_CODENAME=trixie
+DEBIAN_CODENAME=trixie
+ANSI_COLOR="1"
+HOME_URL="https://github.com/arizkami/velocity-desktop"
+LOGO=velocityos

@@ -1,0 +1,35 @@
+#!/usr/bin/make -f
+# Velocity OS's desktop from this checkout (os/debian/build.sh copies the tracked files in): installs to
+# /opt/velocityos with scripts/install.sh, as the Arch package does (os/pkg/velocity-shell-desktop).
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+B = build-release
+DEST = $(CURDIR)/debian/velocity-shell-desktop
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cmake -S . -B $(B) -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/velocityos
+
+override_dh_auto_build:
+	cmake --build $(B)
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	scripts/install.sh --no-build --no-assets --dest $(DEST) --prefix /opt/velocityos
+	# the boot splash: the logo plus the spinner theme's images (copies: Plymouth's initramfs hook takes
+	# the theme's directory whole)
+	install -d $(DEST)/usr/share/plymouth/themes/velocityos
+	install -m644 os/plymouth/velocityos/velocityos.plymouth os/plymouth/velocityos/watermark.png \
+		$(DEST)/usr/share/plymouth/themes/velocityos/
+	find /usr/share/plymouth/themes/spinner -maxdepth 1 -name '*.png' ! -name watermark.png \
+		-exec install -m644 -t $(DEST)/usr/share/plymouth/themes/velocityos {} +
+	test -f $(DEST)/usr/share/plymouth/themes/velocityos/throbber-0001.png
+	install -Dm644 os/plymouth/greetd-plymouth.conf \
+		$(DEST)/usr/lib/systemd/system/greetd.service.d/velocityos-plymouth.conf
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_dwz:

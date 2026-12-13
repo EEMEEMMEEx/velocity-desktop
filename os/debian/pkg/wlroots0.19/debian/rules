@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+# wlroots 0.19 from its release tarball (os/debian/build.sh downloads and checks it)
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=meson
+
+override_dh_auto_configure:
+	dh_auto_configure -- -Dexamples=false
+
+# the library, headers and .pc all in the one package (its SONAME has no number after .so)
+override_dh_makeshlibs:
+	dh_makeshlibs -V 'wlroots0.19 (>= 0.19.3)'
