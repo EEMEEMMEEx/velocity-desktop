@@ -58,6 +58,7 @@ struct Overview;
 struct Gestures;
 struct Shot;
 struct FullBar;
+struct Spaces;
 
 // scene nodes point back at what they belong to (node->data)
 enum class Kind { View, Layer, Deco, Unmanaged };
@@ -165,6 +166,11 @@ struct View : Tagged {
     wlr_box requested{};                     // last content box asked for (setContent)
     wlr_box icon{};                          // its Dock icon (foreign-toplevel set_rectangle), layout coords
     wlr_box outBox{};                        // the work area of the screen it was last on (rescue after unplug)
+    // spaces.cpp: the desktop it is on (allSpaces: on every one)
+    int space = 0;
+    bool allSpaces = false;
+    bool onSpace() const;                    // on the desktop shown now
+    bool shown() const { return mapped && !minimized && onSpace(); }
 
     wlr_surface* surface() const;
     std::string title() const;
@@ -338,6 +344,37 @@ struct Server {
     void overviewMapped(View* v);            // a new window: Mission Control steps aside
     void overviewScreensChanged();           // a screen came, went or moved: leave it
 
+    // spaces.cpp: desktops (workspaces). Each window is on one (or on all); one is shown at a time on
+    // every screen. Switching slides the screens' windows sideways (pictures, clipped to their screen),
+    // four fingers follow it, a capsule under the menu bar says which desktop it is. Names and the count
+    // are kept in ~/.config/velocityos/spaces.conf; the shell reads $XDG_RUNTIME_DIR/velocity-compositor-
+    // <socket>.spaces ("current count", then "name<TAB>windows" per desktop).
+    int space = 0;                           // the desktop shown
+    Spaces* sp = nullptr;
+    std::string spacesFile;
+    void setupSpaces();
+    int spaceCount() const;
+    std::string spaceName(int i) const;      // its name, or "Desktop N"
+    int spaceWindows(int i) const;
+    void switchSpace(int to, bool animate = true);
+    void spaceStep(int dir);                 // -1 / +1: the one before / after (a bounce at the ends)
+    int addSpace();                          // a new one at the end: its index
+    void removeSpace(int i);                 // its windows go to the one before it
+    void renameSpace(int i, const std::string& name);
+    void moveSpace(int from, int to);        // reorder
+    void moveToSpace(View* v, int to, bool follow);
+    void showSpace();                        // the windows of the shown desktop, the others hidden (no slide)
+    bool spaceFollowBegin();                 // four fingers sideways: the slide follows them
+    void spaceFollow(double dx);
+    void spaceFollowEnd(bool cancelled, double speed);
+    void tickSpaces();
+    void spacesSettle();                     // a slide ends now (Mission Control opens)
+    void spacesForget(View* v);
+    void spacesChanged();                    // count, names or windows changed: saved, published
+    void spaceLine(const char* line);        // the control fifo's "space ..."
+    // the desktop as it looks on screen o: wallpaper and its windows, dw x dh pixels
+    wlr_buffer* spacePicture(int i, Output* o, int dw, int dh);
+
     // screenshot.cpp: Super-Shift-3 / 4 / 5 (screen, a portion or a window; the bar)
     Shot* shot = nullptr;
     void screenshot(const std::string& how);   // "screen", "area", "window", "" (the bar)
@@ -489,6 +526,10 @@ struct SceneItem {
 bool sceneWalk(wlr_scene_node* n, int ox, int oy, wlr_scene_node* stop, std::vector<SceneItem>& out,
                bool rootEvenIfHidden = false);
 void sceneRender(Server* s, wlr_render_pass* pass, const std::vector<SceneItem>& items, int ox, int oy, float kx, float ky);
+// blur.cpp: leaves the backdrop-blur nodes out of `items` (a picture of a window: the blur there is
+// for where the window is now, a still once it moves); the shown ones go to `glass` if given
+void withoutBlur(std::vector<SceneItem>& items, std::vector<SceneItem>* glass = nullptr);
+bool isBlurNode(wlr_scene_node* n);
 // a cached texture of this buffer (sceneRender's) goes now, and with it its lock on the buffer
 void forgetTexture(wlr_buffer* buf);
 void dropTempTextures(Server* s);           // after the pass that used sceneRender was submitted

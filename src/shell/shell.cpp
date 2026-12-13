@@ -1312,6 +1312,21 @@ void Shell::drawMenuBar() {
         b.add(ic);
         root.add(b);
     }
+    // the desktop shown, once there are two or more: its number in an outlined square
+    if (desktops_.size() >= 2 && desktop_ >= 0 && desktop_ < (int)desktops_.size()) {
+        std::string num = std::to_string(desktop_ + 1);
+        ui::Node& b = L.box().row().h(kMenuBarH).pad(8, 0).center().hit("status:desktops");
+        bool dopen = dockMenuFor_ == "status:desktops";
+        b.onPaint([this, dopen, openBg, pill](const Rect& f) { if (dopen) R().rect(pill(f), 6, openBg); });
+        ui::Node& badge = L.box().size(18, 15);
+        badge.onPaint([this, num, ink, dark](const Rect& f) {
+            softShadow(dark, [&](float dx, float dy, Color sc) { R().rectBorder(f.offset(dx, dy), 4, Color::black(0), 1.4f, sc); });
+            R().rectBorder(f, 4, Color::black(0), 1.4f, ink);
+            ts_.drawIn(R(), Bold, 10, f, num, ink, 1);
+        });
+        b.add(badge);
+        root.add(b);
+    }
     // the input menu: which keyboard layout types (EN / TH)
     if (inputLayouts_.size() >= 2 && inputLayout_ >= 0 && inputLayout_ < (int)inputLayouts_.size()) {
         std::string code = layoutBadge(inputLayout_);
@@ -4003,6 +4018,7 @@ void Shell::tick() {
     if (now() - layoutChecked_ > 0.2f) {   // Super+Space switched the keyboard layout
         layoutChecked_ = now();
         refreshInputLayouts();
+        refreshDesktops();
     }
     // Wi-Fi / Bluetooth / volume changed elsewhere: asked over D-Bus, which takes a few ms of this
     // thread, so not while something moves (unless that goes on and on)
@@ -4259,6 +4275,45 @@ void Shell::refreshInputLayouts() {
         inputLayout_ = active;
         redrawAll();
     }
+}
+
+void Shell::refreshDesktops() {
+    std::string path = layoutPath(".spaces");
+    struct stat st{};
+    if (path.empty() || stat(path.c_str(), &st) != 0) {
+        if (!desktops_.empty()) {
+            desktops_.clear();
+            redrawAll();
+        }
+        desktopsStamp_ = -1;
+        return;
+    }
+    long long stamp = ((long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec) ^ ((long long)st.st_ino << 20);
+    if (stamp == desktopsStamp_) return;
+    desktopsStamp_ = stamp;
+    std::ifstream in(path);
+    std::string line;
+    int cur = 0, count = 0, pinned = 0;
+    if (std::getline(in, line)) sscanf(line.c_str(), "%d %d %d", &cur, &count, &pinned);
+    std::vector<DesktopInfo> all;
+    while (std::getline(in, line) && (int)all.size() < count) {
+        size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+        DesktopInfo d;
+        d.name = line.substr(0, t1);
+        if (t1 != std::string::npos) d.windows = atoi(line.substr(t1 + 1, t2 - t1 - 1).c_str());
+        // "Desktop N" from the compositor: in this language
+        if (t2 != std::string::npos && line.substr(t2 + 1) == "0") d.name = trf("Desktop %1", (int)all.size() + 1);
+        all.push_back(d);
+    }
+    bool changed = cur != desktop_ || all.size() != desktops_.size() || (pinned != 0) != desktopAll_;
+    for (size_t i = 0; !changed && i < all.size(); i++)
+        changed = all[i].name != desktops_[i].name || all[i].windows != desktops_[i].windows;
+    if (!changed) return;
+    desktop_ = cur;
+    desktops_ = all;
+    desktopAll_ = pinned != 0;
+    if (dockMenuFor_ == "status:desktops") openStatusMenu("status:desktops");   // open: kept up to date
+    redrawAll();
 }
 
 bool compositorCtlAvailable() {

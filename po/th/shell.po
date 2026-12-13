@@ -598,3 +598,22 @@ msgstr "ประวัติคลิปบอร์ด · กด Return เพ
 msgid "Saved and copied to the clipboard"
 msgstr "บันทึกและคัดลอกไปที่คลิปบอร์ดแล้ว"
 
+
+#: src/shell/topbar.cpp (desktops)
+msgid "Desktops"
+msgstr "เดสก์ท็อป"
+
+msgid "%1 window"
+msgstr "%1 หน้าต่าง"
+
+msgid "%1 windows"
+msgstr "%1 หน้าต่าง"
+
+msgid "New Desktop"
+msgstr "เดสก์ท็อปใหม่"
+
+msgid "Move Window To"
+msgstr "ย้ายหน้าต่างไปที่"
+
+msgid "All Desktops"
+msgstr "ทุกเดสก์ท็อป"

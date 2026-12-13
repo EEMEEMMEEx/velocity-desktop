@@ -292,6 +292,7 @@ void winCopy(wlr_ext_image_capture_source_v1* b, wlr_ext_image_copy_capture_fram
     if (root->parent) wlr_scene_node_coords(&root->parent->node, &px, &py);
     std::vector<SceneItem> all, items;
     sceneWalk(root, px, py, nullptr, all, true);
+    withoutBlur(all);   // (the backdrop blur is the screen's, not the window's: its glass shows clear)
     for (const SceneItem& it : all) {
         bool shadow = false;
         for (wlr_scene_buffer* sb : v->deco.shadow)

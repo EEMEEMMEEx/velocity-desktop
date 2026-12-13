@@ -120,7 +120,7 @@ void View::setMinimized(bool on) {
     if (on) s->fullBarForget(this);
     minimized = on;
     if (xw) wlr_xwayland_surface_set_minimized(xw, on);
-    wlr_scene_node_set_enabled(&tree->node, !on && mapped);
+    wlr_scene_node_set_enabled(&tree->node, !on && mapped && onSpace());
     if (!on) s->animMinimize(this, false);
     if (ftl) wlr_foreign_toplevel_handle_v1_set_minimized(ftl, on);
     if (on && s->focused == this) {
@@ -167,7 +167,7 @@ void View::place() {
     for (int i = 0; i < 20; i++) {
         bool clash = false;
         for (View* v : s->views)
-            if (v != this && v->mapped && !v->minimized && v->x == nx && v->y == ny) clash = true;
+            if (v != this && v->shown() && v->x == nx && v->y == ny) clash = true;
         if (!clash) break;
         nx += 26;
         ny += 26;
@@ -183,6 +183,7 @@ void View::onMap() {
     if (!placed) {
         place();
         placed = true;
+        space = s->space;   // a new window opens on the desktop shown
     }
     wlr_scene_node_set_enabled(&tree->node, true);
     deco.rule = s->ruleFor(appId());
@@ -226,11 +227,13 @@ void View::onMap() {
     s->focusView(this);
     s->overviewMapped(this);
     s->animOpen(this);
+    s->spacesChanged();   // its desktop has one more window
 }
 
 void View::onUnmap() {
     s->pointerRefocusSoon();
     s->overviewForget(this);
+    s->spacesForget(this);
     s->shotForget(this);
     s->fullBarForget(this);
     s->animClose(this);   // a snapshot before the tree goes
@@ -282,6 +285,7 @@ static void keyboardEnter(Server* s, wlr_surface* surf) {
 
 void Server::focusView(View* v, bool raise) {
     if (!v || !v->mapped) return;
+    if (!v->onSpace()) switchSpace(v->space);   // a window on another desktop: go there (the Dock, Alt-Tab...)
     if (v->minimized) v->setMinimized(false);
     if (raise) {
         wlr_scene_node_raise_to_top(&v->tree->node);
@@ -292,6 +296,7 @@ void Server::focusView(View* v, bool raise) {
         if (focused) focused->setActivated(false);
         focused = v;
         v->setActivated(true);
+        spacesChanged();   // (the menu bar's "on all desktops" is about this window)
     }
     // a layer surface that holds the keyboard (Spotlight, Launchpad) keeps it
     if (layerFocus && layerFocus->ls->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE)
@@ -302,7 +307,7 @@ void Server::focusView(View* v, bool raise) {
 
 void Server::focusTop() {
     for (View* v : views)
-        if (v->mapped && !v->minimized) {
+        if (v->shown()) {
             focusView(v, false);
             return;
         }
@@ -320,7 +325,7 @@ void Server::focusLayer(LayerSurf* l) {
 void Server::cycle(bool backward) {
     std::vector<View*> list;
     for (View* v : views)
-        if (v->mapped) list.push_back(v);
+        if (v->mapped && v->onSpace()) list.push_back(v);
     if (list.size() < 2) {
         if (!list.empty()) focusView(list[0]);
         return;
@@ -444,7 +449,7 @@ LayerSurf::LayerSurf(Server* srv, wlr_layer_surface_v1* l) : s(srv), ls(l) {
             s->layerFocus = nullptr;
             View* f = s->focused;
             s->focused = nullptr;
-            if (f && f->mapped && !f->minimized) s->focusView(f, false);
+            if (f && f->shown()) s->focusView(f, false);
             else s->focusTop();
         }
         if (Output* o = ls->output ? static_cast<Output*>(ls->output->data) : nullptr) s->arrangeLayers(o);

@@ -762,6 +762,7 @@ static bool windowPicture(Server* s, View* v, bool shadow, Picture& out) {
     if (root->parent) wlr_scene_node_coords(&root->parent->node, &px, &py);
     std::vector<SceneItem> all, below, frame;
     sceneWalk(root, px, py, nullptr, all, true);
+    withoutBlur(all);   // (the backdrop blur is the screen's, not the window's: its glass shows clear)
     for (const SceneItem& it : all) {
         bool isShadow = false;
         for (wlr_scene_buffer* sb : v->deco.shadow)

@@ -217,6 +217,21 @@ A-space exec $send spotlight
 W-v exec $send clipboard
 F3 mission-control
 C-Up mission-control
+C-A-Left space-prev
+C-A-Right space-next
+C-W-Left space-prev
+C-W-Right space-next
+C-A-S-Left space-move-prev
+C-A-S-Right space-move-next
+C-W-1 space 1
+C-W-2 space 2
+C-W-3 space 3
+C-W-4 space 4
+C-W-5 space 5
+C-W-6 space 6
+C-W-7 space 7
+C-W-8 space 8
+C-W-9 space 9
 W-t exec $HERE/velocity-terminal
 W-e exec $HERE/velocity-files
 C-S-Escape exec tuxmanager

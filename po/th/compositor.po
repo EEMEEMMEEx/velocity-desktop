@@ -12,3 +12,7 @@ msgstr "ภาพหน้าจอ %Y-%m-%d เวลา %H.%M.%S"
 msgid "Capture"
 msgstr "จับภาพ"
 
+
+#: src/compositor/spaces.cpp
+msgid "Desktop %1"
+msgstr "เดสก์ท็อป %1"

@@ -539,6 +539,25 @@ void Shell::openStatusMenu(const std::string& h) {
         add(tr("Next Input Source"), [this] { setInputLayout((inputLayout_ + 1) % std::max<int>(1, (int)inputLayouts_.size())); },
             false, switchShortcut());
         add(tr("Keyboard Settings…"), settingsPane("keyboard"));
+    } else if (h == "status:desktops") {
+        header(tr("Desktops"));
+        for (int i = 0; i < (int)desktops_.size(); i++) {
+            const DesktopInfo& d = desktops_[i];
+            std::string right = d.windows == 0 ? tr("No Windows") : trn("%1 window", "%1 windows", d.windows);
+            add(d.name, [i] { compositorCtl("space " + std::to_string(i)); }, i == desktop_, right);
+        }
+        add(tr("New Desktop"), [] { compositorCtl("space new go"); }, false, "");
+        // the window in front, to another desktop (it goes along)
+        if (activeForeign() || activeClient()) {
+            sep();
+            header(tr("Move Window To"));
+            for (int i = 0; i < (int)desktops_.size(); i++)
+                if (i != desktop_) add(desktops_[i].name, [i] { compositorCtl("space move " + std::to_string(i)); });
+            add(tr("New Desktop"), [n = (int)desktops_.size()] { compositorCtl("space move " + std::to_string(n)); });
+            add(tr("All Desktops"), [] { compositorCtl("space all"); }, desktopAll_);   // it stays as desktops change
+        }
+        sep();
+        add(tr("Mission Control"), [this] { openMissionControl(); }, false, "");
     } else if (h == "status:focus") {
         header(tr("Focus"));
         add(tr("Do Not Disturb"), [this] { ccToggle("focus"); }, doNotDisturb());

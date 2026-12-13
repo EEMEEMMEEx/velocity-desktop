@@ -5,7 +5,9 @@
 //   A-Tab    switcher         actions: exec CMD, close, minimize, maximize, unmaximize, fullscreen,
 //                                      snap-left, snap-right, switcher, switcher-back (the Alt-Tab
 //                                      panel), mission-control, next-window, prev-window, exit,
-//                                      screenshot [screen|area|window] (none: the bar)
+//                                      screenshot [screen|area|window] (none: the bar),
+//                                      space-next, space-prev, space N (1-based), space-move-next,
+//                                      space-move-prev, space-new (desktops: spaces.cpp)
 #include "server.h"
 #include <filesystem>
 #include <fcntl.h>
@@ -489,7 +491,11 @@ void Server::loadBindings(const std::string& path) {
                               "Print screenshot screen", "W-S-3 screenshot screen", "C-W-S-3 screenshot screen",
                               "W-S-4 screenshot area", "C-W-S-4 screenshot area", "W-S-5 screenshot",
                               "W-S-Left display-left", "W-S-Right display-right", "W-S-Up display-up",
-                              "W-S-Down display-down", "C-W-S-Right display-next"}) {
+                              "W-S-Down display-down", "C-W-S-Right display-next",
+                              "C-A-Left space-prev", "C-A-Right space-next", "C-W-Left space-prev", "C-W-Right space-next",
+                              "C-A-S-Left space-move-prev", "C-A-S-Right space-move-next",
+                              "C-W-1 space 1", "C-W-2 space 2", "C-W-3 space 3", "C-W-4 space 4", "C-W-5 space 5",
+                              "C-W-6 space 6", "C-W-7 space 7", "C-W-8 space 8", "C-W-9 space 9"}) {
             std::istringstream is(l);
             std::string k, a;
             is >> k >> a;
@@ -576,7 +582,13 @@ void Server::runAction(const std::string& a, const std::string& arg) {
                     }
                 }
             }
-    } else if (a == "exit") wl_display_terminate(dpy);
+    } else if (a == "space-next") spaceStep(1);
+    else if (a == "space-prev") spaceStep(-1);
+    else if (a == "space") switchSpace(atoi(arg.c_str()) - 1);
+    else if (a == "space-move-next") { if (v && space + 1 < spaceCount()) moveToSpace(v, space + 1, true); }
+    else if (a == "space-move-prev") { if (v && space > 0) moveToSpace(v, space - 1, true); }
+    else if (a == "space-new") { if (int i = addSpace(); i >= 0) switchSpace(i); }
+    else if (a == "exit") wl_display_terminate(dpy);
 }
 
 bool Server::runBinding(uint32_t mods, xkb_keysym_t sym, bool release) {
@@ -940,6 +952,7 @@ void Server::setupControl(const char* socket) {
             else if (!strncmp(line, "pointer ", 8)) s->setPointerPrefs(line + 8);   // the shell: System Settings' choices
             else if (!strncmp(line, "gesture ", 8)) s->gestureLine(line + 8);     // tests
             else if (!strcmp(line, "mission-control")) s->missionControl(-1);   // the shell's Mission Control
+            else if (!strncmp(line, "space ", 6)) s->spaceLine(line + 6);       // desktops (spaces.cpp)
             else if (!strcmp(line, "switcher")) s->switcher(false);
             else if (!strcmp(line, "screenshot")) s->screenshot("");   // the shell: Spotlight, menus
             else if (!strncmp(line, "screenshot ", 11)) s->screenshot(line + 11);
@@ -949,6 +962,7 @@ void Server::setupControl(const char* socket) {
     publishLayout(0);
     publishGraphics();
     setupAppmenu();
+    setupSpaces();
 }
 
 void Server::layoutChanged(wlr_keyboard* from) {

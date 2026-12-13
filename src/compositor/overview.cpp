@@ -25,12 +25,13 @@ namespace sc {
 namespace mo = sphere::motion;
 
 wlr_buffer* cairoBuffer(cairo_surface_t* surf);   // deco.cpp
+wlr_buffer* scaledBuffer(Server* s, wlr_buffer* src, const wlr_fbox& box, int dw, int dh);   // anim.cpp
 
 namespace {
 
 constexpr mo::Bezier kGlide{0.2f, 0.85f, 0.25f, 1.0f};   // fast out, soft landing
 constexpr double kOpenDur = 0.32, kCloseDur = 0.26, kRelayoutDur = 0.24;
-constexpr float kDim = 0.42f;
+constexpr float kDim = 0.30f;   // over the blur (Lite graphics: the dim alone, a little stronger)
 constexpr double kAccentR = 10 / 255.0, kAccentG = 132 / 255.0, kAccentB = 1.0;
 
 // the switcher's cells (logical px)
@@ -126,11 +127,31 @@ struct Thumb {
     wlr_buffer* pic = nullptr;
     wlr_scene_buffer* node = nullptr;
     wlr_box from{}, slot{}, at{};   // glide start, end, where it is now (layout coordinates)
+    bool fresh = false;             // came in with another desktop: fades in as it glides
+};
+
+// Mission Control's desktops bar: a tile per desktop on each screen (its picture there, its name),
+// and a + at the end
+struct Desk {
+    Output* out = nullptr;
+    int space = 0;
+    wlr_box box{};                  // the tile's buffer (picture, ring, name, the close button's room)
+    wlr_box pic{};                  // the picture (layout coordinates)
+    wlr_scene_buffer* node = nullptr;
+    std::vector<uint32_t> px;       // the picture's pixels (ARGB, premultiplied)
+    int pw = 0, ph = 0;
+};
+struct Plus {
+    Output* out = nullptr;
+    wlr_box box{};
+    wlr_scene_buffer* node = nullptr;
+    bool hot = false;
 };
 
 struct Overview {
     enum Mode { Mission, Switch } mode = Mission;
     wlr_scene_tree* tree = nullptr;
+    std::vector<wlr_scene_buffer*> blurs;   // Mission Control: the desktop behind, blurred (one per screen)
     std::vector<wlr_scene_rect*> dims;
     std::vector<Thumb> items;       // front (last used) first
     int sel = -1;
@@ -148,6 +169,23 @@ struct Overview {
     wlr_scene_buffer* ring = nullptr;
     wlr_scene_buffer* label = nullptr;
     int hoverFor = -1, labelW = 0, labelH = 0;
+    // the desktops bar
+    std::vector<Desk> desks;
+    std::vector<Plus> pluses;
+    std::map<Output*, int> stripH;  // how much of the top of each screen it takes
+    int deskHover = -1, deskPress = -1;
+    bool closeHover = false;
+    double lastDeskClick = 0;
+    int lastDeskClicked = -1;
+    int editing = -1;               // the desktop being renamed (its name typed in its tile)
+    std::string editText;
+    bool editAll = false;           // the whole name selected (as it starts): typing replaces it
+    float stripE = 0;               // the bar's appearance (0..1)
+    // a window dragged onto a desktop
+    int pressIdx = -1;
+    double pressX = 0, pressY = 0, grabX = 0, grabY = 0;
+    bool dragging = false;
+    int dropDesk = -1;              // the tile under it (-2: a +)
     // switcher
     bool shown = false;
     wl_event_source* timer = nullptr;
@@ -161,9 +199,12 @@ struct Overview {
 static void dropVisuals(Overview* o) {
     if (o->tree) wlr_scene_node_destroy(&o->tree->node);   // its buffers' nodes go with it
     o->tree = nullptr;
+    o->blurs.clear();
     o->dims.clear();
     o->ring = o->label = o->panel = nullptr;
     o->hoverFor = -1;
+    o->desks.clear();    // (their nodes went with the tree)
+    o->pluses.clear();
     for (Thumb& t : o->items) {
         t.node = nullptr;
         if (t.pic) wlr_buffer_drop(t.pic);
@@ -202,7 +243,9 @@ static void layoutMission(Server* s, Overview* o) {
         if (!n) continue;
         wlr_box u = out->usable;
         const float gap = 36;
-        float ax = u.x + 48, ay = u.y + 56, aw = u.width - 96.f, ah = u.height - 56.f - 56.f;
+        auto strip = o->stripH.find(out);
+        float top = strip != o->stripH.end() ? strip->second + 26.f : 56.f;
+        float ax = u.x + 48, ay = u.y + top, aw = u.width - 96.f, ah = u.height - top - 56.f;
         if (aw < 100 || ah < 100) { ax = u.x; ay = u.y; aw = u.width; ah = u.height; }
         auto ww = [&](size_t i) { return (float)std::max(1, mine[i]->from.width); };
         auto wh = [&](size_t i) { return (float)std::max(1, mine[i]->from.height); };
@@ -313,21 +356,285 @@ static void setHover(Server* s, Overview* o, int idx) {
     scheduleAll(s);
 }
 
-static void openMission(Server* s) {
-    i18n::reload();   // no "settings" message here: the language as it is set now
-    auto* o = new Overview;
-    o->mode = Overview::Mission;
-    o->before = s->focused;
-    s->ov = o;
-    o->tree = wlr_scene_tree_create(s->lOverview);
-    for (Output* out : s->outputs) {
-        float c[4] = {0, 0, 0, 0};
-        wlr_scene_rect* r = wlr_scene_rect_create(o->tree, out->full.width, out->full.height, c);
-        wlr_scene_node_set_position(&r->node, out->full.x, out->full.y);
-        o->dims.push_back(r);
+// ================================================================== the desktops bar
+constexpr int kDeskM = 11;        // room around a tile's picture (the ring, the close button)
+constexpr int kDeskLabel = 24;    // the name under it
+constexpr int kDeskGap = 16;
+
+static bool readPixels(Server* s, wlr_buffer* b, int w, int h, std::vector<uint32_t>& px) {
+    px.assign((size_t)w * h, 0);
+    wlr_texture* tex = wlr_texture_from_buffer(s->renderer, b);
+    if (!tex) return false;
+    wlr_texture_read_pixels_options ro{};
+    ro.data = px.data();
+    ro.format = DRM_FORMAT_ARGB8888;
+    ro.stride = (uint32_t)w * 4;
+    bool ok = wlr_texture_read_pixels(tex, &ro);
+    wlr_texture_destroy(tex);
+    return ok;
+}
+
+static void deskPicture(Server* s, Desk& d) {
+    float scale = outputScale(s, d.out);
+    d.pw = std::max(2, (int)std::lround(d.pic.width * scale));
+    d.ph = std::max(2, (int)std::lround(d.pic.height * scale));
+    d.px.clear();
+    if (wlr_buffer* b = s->spacePicture(d.space, d.out, d.pw, d.ph)) {
+        if (!readPixels(s, b, d.pw, d.ph, d.px)) d.px.clear();
+        wlr_buffer_drop(b);
     }
+    dropTempTextures(s);
+}
+
+static void drawDesk(Server* s, Overview* o, int idx) {
+    Desk& d = o->desks[idx];
+    float scale = outputScale(s, d.out);
+    int W = d.box.width, H = d.box.height;
+    Canvas c(W, H, scale);
+    cairo_t* cr = c.cr;
+    double px = d.pic.x - d.box.x, py = d.pic.y - d.box.y, pw = d.pic.width, ph = d.pic.height;
+    bool cur = d.space == s->space, hot = o->deskHover == idx && !o->dragging, drop = o->dropDesk == idx;
+    const double r = 9;
+    // a soft shadow under it
+    for (int i = 6; i > 0; i -= 2) {
+        roundRect(cr, px - i, py - i + 3, pw + 2 * i, ph + 2 * i, r + i);
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.05);
+        cairo_fill(cr);
+    }
+    // the desktop's picture, rounded
+    cairo_save(cr);
+    roundRect(cr, px, py, pw, ph, r);
+    cairo_clip(cr);
+    if (!d.px.empty()) {
+        cairo_surface_t* img = cairo_image_surface_create_for_data((unsigned char*)d.px.data(), CAIRO_FORMAT_ARGB32, d.pw, d.ph, d.pw * 4);
+        cairo_translate(cr, px, py);
+        cairo_scale(cr, pw / d.pw, ph / d.ph);
+        cairo_set_source_surface(cr, img, 0, 0);
+        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+        cairo_paint(cr);
+        cairo_surface_destroy(img);
+    } else {
+        cairo_set_source_rgba(cr, 0.12, 0.13, 0.16, 1);
+        cairo_paint(cr);
+    }
+    cairo_restore(cr);
+    if (drop) {   // a window held over it: it lights up to take it
+        roundRect(cr, px, py, pw, ph, r);
+        cairo_set_source_rgba(cr, kAccentR, kAccentG, kAccentB, 0.28);
+        cairo_fill(cr);
+    }
+    // its ring: the desktop shown in accent, the one under the pointer in white
+    roundRect(cr, px - 0.5, py - 0.5, pw + 1, ph + 1, r + 0.5);
+    if (cur || drop) {
+        cairo_set_source_rgba(cr, kAccentR, kAccentG, kAccentB, 1);
+        cairo_set_line_width(cr, 3);
+    } else if (hot) {
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.85);
+        cairo_set_line_width(cr, 2);
+    } else {
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.22);
+        cairo_set_line_width(cr, 1);
+    }
+    cairo_stroke(cr);
+    // the name (typed into while renaming)
+    bool editing = o->editing == d.space;
+    std::string name = editing ? o->editText : s->spaceName(d.space);
+    PangoLayout* lay = textLayout(cr, name.empty() ? " " : name, 12, cur || editing, pw + 2 * kDeskM - 8);
+    int tw = 0, th = 0;
+    pango_layout_get_pixel_size(lay, &tw, &th);
+    double ly = py + ph + 7;
+    if (editing) {
+        double fw = std::max<double>(tw + 18, 60), fx = px + (pw - fw) / 2;
+        roundRect(cr, fx, ly - 3, fw, th + 6, (th + 6) / 2.0);
+        cairo_set_source_rgba(cr, 0.10, 0.10, 0.12, 0.92);
+        cairo_fill_preserve(cr);
+        cairo_set_source_rgba(cr, kAccentR, kAccentG, kAccentB, 1);
+        cairo_set_line_width(cr, 1.5);
+        cairo_stroke(cr);
+        double tx = px + (pw - tw) / 2.0;
+        if (o->editAll && !name.empty()) {   // selected: the accent behind it
+            roundRect(cr, tx - 2, ly, tw + 4, th, 3);
+            cairo_set_source_rgba(cr, kAccentR, kAccentG, kAccentB, 0.75);
+            cairo_fill(cr);
+        }
+        cairo_move_to(cr, tx, ly);
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.98);
+        pango_cairo_show_layout(cr, lay);
+        if (!o->editAll || name.empty()) {
+            cairo_rectangle(cr, tx + (name.empty() ? 0 : tw) + 1, ly + 1, 1.5, th - 2);   // the caret
+            cairo_set_source_rgba(cr, kAccentR, kAccentG, kAccentB, 1);
+            cairo_fill(cr);
+        }
+    } else {
+        double tx = px + (pw - tw) / 2.0;
+        for (int i = 0; i < 2; i++) {   // a shadow, then the text: legible over any wallpaper
+            cairo_move_to(cr, tx, ly + (i == 0 ? 1 : 0));
+            if (i == 0) cairo_set_source_rgba(cr, 0, 0, 0, 0.55);
+            else cairo_set_source_rgba(cr, 1, 1, 1, cur ? 1 : 0.86);
+            pango_cairo_show_layout(cr, lay);
+        }
+    }
+    g_object_unref(lay);
+    // the close button, on the tile under the pointer (a desktop of its own: never the last one)
+    if (hot && s->spaceCount() > 1 && o->editing < 0) {
+        double cx = px + 1, cy = py + 1, rr = 9.5;
+        cairo_new_path(cr);   // (the text left a current point: no line from it)
+        cairo_arc(cr, cx, cy, rr, 0, 2 * M_PI);
+        if (o->closeHover) cairo_set_source_rgba(cr, 0.95, 0.27, 0.25, 1);
+        else cairo_set_source_rgba(cr, 0.22, 0.22, 0.25, 0.96);
+        cairo_fill_preserve(cr);
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.35);
+        cairo_set_line_width(cr, 1);
+        cairo_stroke(cr);
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.95);
+        cairo_set_line_width(cr, 1.7);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        double k = 3.6;
+        cairo_move_to(cr, cx - k, cy - k);
+        cairo_line_to(cr, cx + k, cy + k);
+        cairo_move_to(cr, cx + k, cy - k);
+        cairo_line_to(cr, cx - k, cy + k);
+        cairo_stroke(cr);
+    }
+    wlr_buffer* b = c.finish();
+    if (!d.node) {
+        d.node = wlr_scene_buffer_create(o->tree, b);
+        d.node->point_accepts_input = noInput;
+    } else {
+        wlr_scene_buffer_set_buffer(d.node, b);
+    }
+    wlr_buffer_drop(b);
+    wlr_scene_buffer_set_dest_size(d.node, W, H);
+}
+
+static void drawPlus(Server* s, Plus& p, wlr_scene_tree* tree) {
+    float scale = outputScale(s, p.out);
+    int W = p.box.width, H = p.box.height;
+    Canvas c(W, H, scale);
+    cairo_t* cr = c.cr;
+    roundRect(c.cr, 0.5, 0.5, W - 1, H - 1, 9);
+    cairo_set_source_rgba(cr, 1, 1, 1, p.hot ? 0.22 : 0.10);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 1, 1, 1, p.hot ? 0.55 : 0.25);
+    cairo_set_line_width(cr, 1);
+    cairo_stroke(cr);
+    cairo_set_source_rgba(cr, 1, 1, 1, p.hot ? 1 : 0.8);
+    cairo_set_line_width(cr, 2.2);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    double cx = W / 2.0, cy = H / 2.0, k = std::min(9.0, H / 6.0);
+    cairo_move_to(cr, cx - k, cy);
+    cairo_line_to(cr, cx + k, cy);
+    cairo_move_to(cr, cx, cy - k);
+    cairo_line_to(cr, cx, cy + k);
+    cairo_stroke(cr);
+    wlr_buffer* b = c.finish();
+    if (!p.node) {
+        p.node = wlr_scene_buffer_create(tree, b);
+        p.node->point_accepts_input = noInput;
+    } else {
+        wlr_scene_buffer_set_buffer(p.node, b);
+    }
+    wlr_buffer_drop(b);
+    wlr_scene_buffer_set_dest_size(p.node, W, H);
+}
+
+// where the bar is now (it drops in and fades in with Mission Control)
+static void placeDesks(Overview* o) {
+    float e = o->stripE;
+    int dy = (int)std::lround(-(1 - e) * 26);
+    for (Desk& d : o->desks) {
+        if (!d.node) continue;
+        wlr_scene_node_set_position(&d.node->node, d.box.x, d.box.y + dy);
+        setOpacity(d.node, e);
+    }
+    for (Plus& p : o->pluses) {
+        if (!p.node) continue;
+        wlr_scene_node_set_position(&p.node->node, p.box.x, p.box.y + dy);
+        setOpacity(p.node, e);
+    }
+}
+
+// the tiles laid out along the top of each screen (smaller when there are many), their pictures
+static void layoutDesks(Server* s, Overview* o) {
+    for (Desk& d : o->desks)
+        if (d.node) wlr_scene_node_destroy(&d.node->node);
+    for (Plus& p : o->pluses)
+        if (p.node) wlr_scene_node_destroy(&p.node->node);
+    o->desks.clear();
+    o->pluses.clear();
+    o->stripH.clear();
+    o->deskHover = o->deskPress = -1;
+    int n = s->spaceCount();
+    for (Output* out : s->outputs) {
+        if (!out->active()) continue;
+        wlr_box u = out->usable.width > 0 ? out->usable : out->full;
+        double aspect = (double)out->full.width / std::max(1, out->full.height);
+        double th = std::clamp(u.height * 0.105, 56.0, 118.0), tw = th * aspect, plusW = std::max(40.0, th * 0.42);
+        double maxW = u.width - 96.0;
+        double total = n * tw + n * kDeskGap + plusW;
+        if (total > maxW) {
+            double k = (maxW - n * kDeskGap - plusW) / (n * tw);
+            tw *= k;
+            th *= k;
+            total = n * tw + n * kDeskGap + plusW;
+        }
+        int x = u.x + (int)std::lround((u.width - total) / 2), y = u.y + 18;
+        for (int i = 0; i < n; i++) {
+            Desk d;
+            d.out = out;
+            d.space = i;
+            d.pic = {x, y, (int)std::lround(tw), (int)std::lround(th)};
+            d.box = {x - kDeskM, y - kDeskM, d.pic.width + 2 * kDeskM, d.pic.height + 2 * kDeskM + kDeskLabel};
+            deskPicture(s, d);
+            o->desks.push_back(std::move(d));
+            x += (int)std::lround(tw) + kDeskGap;
+        }
+        Plus p;
+        p.out = out;
+        p.box = {x, y, (int)std::lround(plusW), (int)std::lround(th)};
+        o->pluses.push_back(p);
+        o->stripH[out] = 18 + (int)std::lround(th) + kDeskLabel + 6;
+    }
+    for (size_t i = 0; i < o->desks.size(); i++) drawDesk(s, o, (int)i);
+    for (Plus& p : o->pluses) drawPlus(s, p, o->tree);
+    placeDesks(o);
+}
+
+static void redrawDesks(Server* s, Overview* o) {
+    for (size_t i = 0; i < o->desks.size(); i++) drawDesk(s, o, (int)i);
+    scheduleAll(s);
+}
+
+// the windows moved between desktops: their pictures again
+static void repaintDesks(Server* s, Overview* o) {
+    for (Desk& d : o->desks) deskPicture(s, d);
+    redrawDesks(s, o);
+}
+
+static int deskAt(Overview* o, double x, double y) {
+    for (size_t i = 0; i < o->desks.size(); i++) {   // the picture and the room around it (the close button)
+        const Desk& d = o->desks[i];
+        if (inside({d.box.x, d.box.y, d.box.width, d.pic.height + 2 * kDeskM}, x, y)) return (int)i;
+    }
+    return -1;
+}
+
+static int plusAt(Overview* o, double x, double y) {
+    for (size_t i = 0; i < o->pluses.size(); i++)
+        if (inside(o->pluses[i].box, x, y)) return (int)i;
+    return -1;
+}
+
+static bool overClose(Overview* o, int desk, double x, double y) {
+    if (desk < 0 || desk >= (int)o->desks.size()) return false;
+    const wlr_box& p = o->desks[desk].pic;
+    return std::hypot(x - (p.x + 1), y - (p.y + 1)) <= 11;
+}
+
+
+static void buildItems(Server* s, Overview* o) {
     for (View* v : s->views) {
-        if (!v->mapped || v->minimized) continue;
+        if (!v->shown()) continue;
         s->endAnims(v, true);
         wlr_buffer* pic = s->framePicture(v, 0);
         if (!pic) continue;
@@ -344,6 +651,133 @@ static void openMission(Server* s) {
         wlr_scene_buffer_set_dest_size(it->node, it->at.width, it->at.height);
         wlr_scene_node_set_position(&it->node->node, it->at.x, it->at.y);
     }
+}
+
+static void dropItem(Overview* o, int idx) {
+    if (idx < 0 || idx >= (int)o->items.size()) return;
+    if (o->items[idx].node) wlr_scene_node_destroy(&o->items[idx].node->node);
+    if (o->items[idx].pic) wlr_buffer_drop(o->items[idx].pic);
+    o->items.erase(o->items.begin() + idx);
+}
+
+static void layoutMission(Server* s, Overview* o);
+static void setHover(Server* s, Overview* o, int idx);
+
+// the others close ranks / glide to new places
+static void relayout(Server* s, Overview* o, double dur = kRelayoutDur) {
+    for (Thumb& t : o->items) t.from = t.at;
+    layoutMission(s, o);
+    o->dimmed = true;
+    o->t0 = mo::now();
+    o->dur = dur * mo::slow();
+    scheduleAll(s);
+}
+
+// Mission Control shows another desktop: its windows come in, the others go
+static void missionShowSpace(Server* s, Overview* o, int i) {
+    setHover(s, o, -1);
+    o->editing = -1;
+    s->switchSpace(i, false);
+    o->before = nullptr;
+    while (!o->items.empty()) dropItem(o, 0);
+    buildItems(s, o);
+    layoutDesks(s, o);
+    layoutMission(s, o);
+    for (Thumb& t : o->items) {
+        const wlr_box& b = t.slot;
+        t.from = {b.x + b.width / 12, b.y + b.height / 12, b.width - b.width / 6, b.height - b.height / 6};
+        t.at = t.from;
+        t.fresh = true;
+        if (t.node) setOpacity(t.node, 0);
+    }
+    o->dimmed = true;
+    o->t0 = mo::now();
+    o->dur = kOpenDur * mo::slow();
+    scheduleAll(s);
+}
+
+static void finishRename(Server* s, Overview* o, bool keep) {
+    if (o->editing < 0) return;
+    if (keep) s->renameSpace(o->editing, o->editText);
+    o->editing = -1;
+    redrawDesks(s, o);
+}
+
+// What is behind the windows on screen `out` (the wallpaper, the desktop's icons), heavily blurred:
+// drawn at half size, halved down to ~1/40 (each step a 2x2 average) and brought back up in doubling
+// steps (bilinear), which smooths it like a wide Gaussian. Made once as Mission Control opens - the
+// windows are hidden while it is open, so it doesn't change.
+static wlr_buffer* blurredBackdrop(Server* s, Output* out) {
+    float scale = outputScale(s, out);
+    int W = out->full.width, H = out->full.height;
+    int w = std::max(8, (int)std::lround(W * scale / 2)), h = std::max(8, (int)std::lround(H * scale / 2));
+    std::vector<SceneItem> items;
+    sceneWalk(&s->lBackground->node, 0, 0, nullptr, items);
+    sceneWalk(&s->lBottom->node, 0, 0, nullptr, items);
+    const wlr_drm_format* fmt = argbFormat(s);
+    wlr_buffer* cur = fmt ? wlr_allocator_create_buffer(s->allocator, w, h, fmt) : nullptr;
+    if (!cur) return nullptr;
+    wlr_render_pass* pass = wlr_renderer_begin_buffer_pass(s->renderer, cur, nullptr);
+    if (!pass) {
+        wlr_buffer_drop(cur);
+        return nullptr;
+    }
+    wlr_render_rect_options clear{};
+    clear.box = {0, 0, w, h};
+    clear.color = {0.06f, 0.07f, 0.10f, 1};
+    clear.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
+    wlr_render_pass_add_rect(pass, &clear);
+    sceneRender(s, pass, items, out->full.x, out->full.y, (float)w / W, (float)h / H);
+    wlr_render_pass_submit(pass);
+    dropTempTextures(s);
+    int target = std::max(16, W / 40);   // the blur's reach: about W / 40 logical px
+    auto step = [&](int nw, int nh) {
+        wlr_buffer* next = scaledBuffer(s, cur, {0, 0, (double)w, (double)h}, nw, nh);
+        wlr_buffer_drop(cur);
+        cur = next;
+        w = nw;
+        h = nh;
+        return cur != nullptr;
+    };
+    while (w > target * 2 && cur)
+        if (!step(std::max(1, w / 2), std::max(1, h / 2))) return nullptr;
+    // back up to a quarter of the screen; the scene stretches the rest (smooth by now)
+    while (w * 2 <= W / 4 && cur)
+        if (!step(w * 2, h * 2)) return nullptr;
+    dropTempTextures(s);
+    return cur;
+}
+
+static void openMission(Server* s) {
+    i18n::reload();   // no "settings" message here: the language as it is set now
+    auto* o = new Overview;
+    o->mode = Overview::Mission;
+    o->before = s->focused;
+    s->ov = o;
+    o->tree = wlr_scene_tree_create(s->lOverview);
+    // the desktop behind, blurred (it blurs in as Mission Control opens), under the dim
+    for (Output* out : s->outputs) {
+        if (!out->active() || s->lite) continue;   // (Lite graphics: the dim alone)
+        wlr_buffer* b = blurredBackdrop(s, out);
+        if (!b) continue;
+        wlr_scene_buffer* n = wlr_scene_buffer_create(o->tree, b);
+        wlr_buffer_drop(b);
+        n->point_accepts_input = noInput;
+        wlr_scene_buffer_set_dest_size(n, out->full.width, out->full.height);
+        wlr_scene_node_set_position(&n->node, out->full.x, out->full.y);
+        setOpacity(n, 0);
+        o->blurs.push_back(n);
+    }
+    for (Output* out : s->outputs) {
+        float c[4] = {0, 0, 0, 0};
+        wlr_scene_rect* r = wlr_scene_rect_create(o->tree, out->full.width, out->full.height, c);
+        wlr_scene_node_set_position(&r->node, out->full.x, out->full.y);
+        o->dims.push_back(r);
+    }
+    s->spacesSettle();   // a desktop sliding in: there now
+    buildItems(s, o);
+    o->stripE = 0;
+    layoutDesks(s, o);   // (before the grid: it takes the top of each screen)
     layoutMission(s, o);
     wlr_scene_node_set_enabled(&s->lViews->node, false);
     o->t0 = mo::now();
@@ -357,6 +791,10 @@ static void closeMission(Server* s, View* target) {
     Overview* o = s->ov;
     if (!o || o->closing) return;
     setHover(s, o, -1);
+    finishRename(s, o, true);
+    o->pressIdx = o->deskPress = -1;
+    o->dragging = false;
+    o->dropDesk = -1;
     o->closing = true;
     o->follow = false;
     o->dimFrom = o->dimNow;
@@ -377,12 +815,23 @@ static void closeMission(Server* s, View* target) {
 static void tickMission(Server* s, Overview* o, double now) {
     float p = o->follow ? o->fingers : o->dur > 0 ? mo::clamp01((float)((now - o->t0) / o->dur)) : 1.f;
     float e = kGlide(p);
-    for (Thumb& t : o->items) {
+    for (size_t i = 0; i < o->items.size(); i++) {
+        Thumb& t = o->items[i];
+        if (o->dragging && (int)i == o->pressIdx) continue;   // it follows the pointer
         t.at = lerpBox(t.from, t.slot, e);
         if (!t.node) continue;
         wlr_scene_node_set_position(&t.node->node, t.at.x, t.at.y);
         wlr_scene_buffer_set_dest_size(t.node, t.at.width, t.at.height);
+        if (t.fresh) {   // another desktop's windows fade in as they settle
+            setOpacity(t.node, mo::easeOut(p));
+            if (p >= 1) t.fresh = false;
+        }
     }
+    // the desktops bar drops in with it and goes with it
+    if (o->closing) o->stripE = std::min(o->stripE, 1 - mo::easeInOut(p));
+    else if (!o->dimmed) o->stripE = mo::easeOut(p);
+    else o->stripE = 1;
+    placeDesks(o);
     // the dim follows the open / close; a re-layout (a window went) keeps it
     float dim = kDim;
     if (o->closing) dim = o->dimFrom * (1 - mo::easeInOut(p));
@@ -391,8 +840,9 @@ static void tickMission(Server* s, Overview* o, double now) {
         o->dimmed = p >= 1 && !o->follow;
     }
     o->dimNow = dim;
+    for (wlr_scene_buffer* b : o->blurs) setOpacity(b, dim / kDim);   // the blur comes and goes with the dim
     for (wlr_scene_rect* r : o->dims) {
-        float c[4] = {0, 0, 0, dim};
+        float c[4] = {0, 0, 0, o->blurs.empty() ? dim * 1.4f : dim};
         wlr_scene_rect_set_color(r, c);
     }
     placeHover(s, o);
@@ -674,6 +1124,42 @@ bool Server::overviewKey(uint32_t mods, xkb_keysym_t sym, bool pressed) {
     // Mission Control
     if (!pressed || isModifierKey(sym)) return false;
     if (o->closing) return true;
+    if (o->editing >= 0) {   // typing a desktop's name
+        if (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) finishRename(this, o, true);
+        else if (sym == XKB_KEY_Escape) finishRename(this, o, false);
+        else if (sym == XKB_KEY_BackSpace) {
+            std::string& t = o->editText;
+            if (o->editAll) t.clear();
+            while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80) t.pop_back();
+            if (!t.empty()) t.pop_back();
+            o->editAll = false;
+            redrawDesks(this, o);
+        } else if (sym == XKB_KEY_Left || sym == XKB_KEY_Right || sym == XKB_KEY_End || sym == XKB_KEY_Home) {
+            o->editAll = false;   // the caret to the end (there is only the end)
+            redrawDesks(this, o);
+        } else if (!(mods & (WLR_MODIFIER_CTRL | WLR_MODIFIER_LOGO))) {
+            char buf[16] = {};
+            if (xkb_keysym_to_utf8(sym, buf, sizeof buf) > 1 && (unsigned char)buf[0] >= 0x20 && buf[0] != 0x7f &&
+                o->editText.size() < 64) {
+                if (o->editAll) o->editText.clear();
+                o->editAll = false;
+                o->editText += buf;
+                redrawDesks(this, o);
+            }
+        }
+        return true;
+    }
+    // Control with ← → or a number: another desktop's windows
+    if ((mods & WLR_MODIFIER_CTRL) && (sym == XKB_KEY_Left || sym == XKB_KEY_Right)) {
+        int to = space + (sym == XKB_KEY_Right ? 1 : -1);
+        if (to >= 0 && to < spaceCount()) missionShowSpace(this, o, to);
+        return true;
+    }
+    if ((mods & WLR_MODIFIER_CTRL) && sym >= XKB_KEY_1 && sym <= XKB_KEY_9) {
+        int to = (int)(sym - XKB_KEY_1);
+        if (to < spaceCount() && to != space) missionShowSpace(this, o, to);
+        return true;
+    }
     int n = (int)o->items.size();
     switch (sym) {
     case XKB_KEY_Escape: case XKB_KEY_F3:
@@ -727,13 +1213,68 @@ bool Server::overviewMotion() {
             }
         return false;   // the pointer still reaches the windows below
     }
+    double x = cursor->x, y = cursor->y;
+    // a window held: moved far enough it is dragged (onto a desktop to move it there)
+    if (o->pressIdx >= 0 && o->pressIdx < (int)o->items.size() && !o->closing) {
+        Thumb& t = o->items[o->pressIdx];
+        if (!o->dragging && std::hypot(x - o->pressX, y - o->pressY) > 6) {
+            o->dragging = true;
+            setHover(this, o, -1);
+            if (t.node) wlr_scene_node_raise_to_top(&t.node->node);
+            redrawDesks(this, o);
+        }
+        if (o->dragging) {
+            wlr_seat_pointer_clear_focus(seat);
+            setCursor("grabbing");
+            int d = deskAt(o, x, y), pl = plusAt(o, x, y);
+            int drop = d >= 0 ? d : pl >= 0 ? -2 : -1;
+            if (drop != o->dropDesk) {
+                o->dropDesk = drop;
+                for (size_t i = 0; i < o->pluses.size(); i++) {
+                    bool hot = (int)i == pl;
+                    if (hot != o->pluses[i].hot) {
+                        o->pluses[i].hot = hot;
+                        drawPlus(this, o->pluses[i], o->tree);
+                    }
+                }
+                redrawDesks(this, o);
+            }
+            // over the bar it shrinks to half a tile, held where it was grabbed: the tile shows it lights up
+            double tileH = o->desks.empty() ? 80 : o->desks[0].pic.height;
+            double k = drop != -1 ? std::min(1.0, tileH * 0.5 / std::max(1, t.slot.height)) : 1.0;
+            int w = std::max(8, (int)std::lround(t.slot.width * k)), h = std::max(8, (int)std::lround(t.slot.height * k));
+            t.at = {(int)std::lround(x - o->grabX * w), (int)std::lround(y - o->grabY * h), w, h};
+            if (t.node) {
+                wlr_scene_node_set_position(&t.node->node, t.at.x, t.at.y);
+                wlr_scene_buffer_set_dest_size(t.node, w, h);
+            }
+            scheduleAll(this);
+            return true;
+        }
+    }
     if (overLayer(this)) {   // the menu bar and the Dock stay usable
         setHover(this, o, -1);
         return false;
     }
     wlr_seat_pointer_clear_focus(seat);
     setCursor("default");
-    if (!o->closing) setHover(this, o, thumbAt(o, cursor->x, cursor->y));
+    if (o->closing) return true;
+    int d = deskAt(o, x, y), pl = plusAt(o, x, y);
+    bool ch = d >= 0 && spaceCount() > 1 && overClose(o, d, x, y);
+    if (d != o->deskHover || ch != o->closeHover) {
+        o->deskHover = d;
+        o->closeHover = ch;
+        redrawDesks(this, o);
+    }
+    for (size_t i = 0; i < o->pluses.size(); i++) {
+        bool hot = (int)i == pl;
+        if (hot != o->pluses[i].hot) {
+            o->pluses[i].hot = hot;
+            drawPlus(this, o->pluses[i], o->tree);
+            scheduleAll(this);
+        }
+    }
+    setHover(this, o, d >= 0 || pl >= 0 ? -1 : thumbAt(o, x, y));
     return true;
 }
 
@@ -751,13 +1292,91 @@ bool Server::overviewButton(bool press) {
                 }
         return true;
     }
+    double x = cursor->x, y = cursor->y;
+    if (!press && o->pressIdx >= 0) {   // a window let go
+        int idx = o->pressIdx, drop = o->dropDesk;
+        bool dragged = o->dragging;
+        o->pressIdx = -1;
+        o->dragging = false;
+        o->dropDesk = -1;
+        for (Plus& p : o->pluses)
+            if (p.hot) {
+                p.hot = false;
+                drawPlus(this, p, o->tree);
+            }
+        setCursor("default");
+        if (o->closing || idx >= (int)o->items.size()) return true;
+        if (!dragged) {   // a click: that window, in front
+            closeMission(this, o->items[idx].v);
+            return true;
+        }
+        View* v = o->items[idx].v;
+        int to = drop >= 0 ? o->desks[drop].space : drop == -2 ? addSpace() : -1;
+        if (to >= 0 && to != space) {
+            moveToSpace(v, to, false);
+            dropItem(o, idx);
+            if (drop == -2) layoutDesks(this, o);   // one more tile
+            else repaintDesks(this, o);
+        } else {
+            redrawDesks(this, o);
+        }
+        relayout(this, o);   // the others close ranks (or it goes back to its place)
+        return true;
+    }
     if (overLayer(this)) {   // a click in the Dock or the menu bar: it does its thing, Mission Control goes
         if (press) closeMission(this, nullptr);
         return false;
     }
-    if (press && !o->closing) {
-        int i = thumbAt(o, cursor->x, cursor->y);
-        closeMission(this, i >= 0 ? o->items[i].v : nullptr);
+    if (o->closing) return true;
+    if (press) {
+        int d = deskAt(o, x, y);
+        if (o->editing >= 0 && (d < 0 || o->desks[d].space != o->editing)) finishRename(this, o, true);
+        if (d >= 0) {
+            o->deskPress = d;
+            return true;
+        }
+        if (plusAt(o, x, y) >= 0) {   // a new desktop (Mission Control stays on this one)
+            if (addSpace() >= 0) {
+                layoutDesks(this, o);
+                relayout(this, o);
+            }
+            return true;
+        }
+        int i = thumbAt(o, x, y);
+        if (i >= 0) {   // a click or the start of a drag: the release says which
+            o->pressIdx = i;
+            o->pressX = x;
+            o->pressY = y;
+            const wlr_box& a = o->items[i].at;
+            o->grabX = (x - a.x) / std::max(1, a.width);
+            o->grabY = (y - a.y) / std::max(1, a.height);
+            return true;
+        }
+        closeMission(this, nullptr);   // the desktop: leave
+        return true;
+    }
+    if (o->deskPress >= 0) {
+        int d = deskAt(o, x, y), pressed = o->deskPress;
+        o->deskPress = -1;
+        if (d != pressed || d >= (int)o->desks.size()) return true;
+        int which = o->desks[d].space;
+        if (spaceCount() > 1 && overClose(o, d, x, y)) {   // the close button: its windows join the one before
+            removeSpace(which);
+            missionShowSpace(this, o, space);
+            return true;
+        }
+        double now = mo::now();
+        bool twice = o->lastDeskClicked == which && now - o->lastDeskClick < 0.45;
+        o->lastDeskClick = now;
+        o->lastDeskClicked = which;
+        if (twice) {   // a double click names it
+            o->editing = which;
+            o->editText = spaceName(which);
+            o->editAll = true;
+            redrawDesks(this, o);
+            return true;
+        }
+        if (which != space) missionShowSpace(this, o, which);
     }
     return true;
 }
@@ -803,17 +1422,17 @@ void Server::overviewForget(View* v) {
         return;
     }
     setHover(this, o, -1);
-    if (o->items[idx].node) wlr_scene_node_destroy(&o->items[idx].node->node);
-    if (o->items[idx].pic) wlr_buffer_drop(o->items[idx].pic);
-    o->items.erase(o->items.begin() + idx);
+    if (o->pressIdx == idx) {
+        o->pressIdx = -1;
+        o->dragging = false;
+        o->dropDesk = -1;
+    } else if (o->pressIdx > idx) {
+        o->pressIdx--;
+    }
+    dropItem(o, idx);
     if (o->closing) return;
-    // the others close ranks
-    for (Thumb& t : o->items) t.from = t.at;
-    layoutMission(this, o);
-    o->dimmed = true;
-    o->t0 = mo::now();
-    o->dur = kRelayoutDur * mo::slow();
-    scheduleAll(this);
+    relayout(this, o);   // the others close ranks
+    repaintDesks(this, o);
 }
 
 void Server::overviewMapped(View* v) {

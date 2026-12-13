@@ -27,10 +27,14 @@ namespace sc {
 namespace mo = sphere::motion;
 
 struct Snap {
-    wlr_buffer* buf = nullptr;
+    wlr_buffer* buf = nullptr;   // the window, its glass clear (no backdrop blur)
+    wlr_buffer* glass = nullptr; // the blur behind its glass as it is now, same box (glassPicture)
     int bw = 0, bh = 0;          // buffer pixels
     wlr_box box{};               // layout coordinates it covers
 };
+
+// the live blur fades out this fast as an animation starts (the picture's glass shows clear)
+constexpr double kGlassFade = 0.16;
 
 struct Anim {
     enum Kind { Open, Close, Zoom, Genie } kind;
@@ -42,6 +46,7 @@ struct Anim {
     const double* ghostDt = nullptr;                      // kGhostDt / kGenieDt
     const float* ghostAlpha = nullptr;
     wlr_scene_buffer* soft = nullptr;   // open / close: the snapshot out of focus, on top
+    wlr_scene_buffer* glass = nullptr;  // the blur that was behind its glass, fading out (kGlassFade)
     wlr_scene_rect* backdrop = nullptr; // full screen: black over the screen, under the window
     float backFrom = 0, backTo = 0;     // its opacity at the start / end
     Snap snap;
@@ -70,13 +75,36 @@ static float viewScale(Server* s, View* v) {
     return s->maxScale();
 }
 
-// The window as it looks now (or as it looked when it was hidden), shadow included.
-static bool snapshot(Server* s, View* v, Snap& out) {
+static wlr_buffer* renderItems(Server* s, const std::vector<SceneItem>& items, const Snap& at) {
+    const wlr_drm_format* fmt = argbFormat(s);
+    wlr_buffer* buf = fmt ? wlr_allocator_create_buffer(s->allocator, at.bw, at.bh, fmt) : nullptr;
+    if (!buf) return nullptr;
+    wlr_render_pass* pass = wlr_renderer_begin_buffer_pass(s->renderer, buf, nullptr);
+    if (!pass) {
+        wlr_buffer_drop(buf);
+        return nullptr;
+    }
+    wlr_render_rect_options clear{};
+    clear.box = {0, 0, at.bw, at.bh};
+    clear.color = {0, 0, 0, 0};
+    clear.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
+    wlr_render_pass_add_rect(pass, &clear);
+    sceneRender(s, pass, items, at.box.x, at.box.y, (float)at.bw / at.box.width, (float)at.bh / at.box.height);
+    wlr_render_pass_submit(pass);
+    dropTempTextures(s);
+    return buf;
+}
+
+// The window as it looks now (or as it looked when it was hidden), shadow included, without its
+// backdrop blur (a still of what was behind it). glass: also the blur as it shows now, to fade out
+// (only while the window is shown: a hidden one's blur is old).
+static bool snapshot(Server* s, View* v, Snap& out, bool glass = false) {
     wlr_scene_node* root = &v->tree->node;
     int px = 0, py = 0;
     if (root->parent) wlr_scene_node_coords(&root->parent->node, &px, &py);
-    std::vector<SceneItem> items;
+    std::vector<SceneItem> items, blur;
     sceneWalk(root, px, py, nullptr, items, true);
+    withoutBlur(items, glass && root->enabled ? &blur : nullptr);
     if (items.empty()) return false;
     int x0 = INT32_MAX, y0 = INT32_MAX, x1 = INT32_MIN, y1 = INT32_MIN;
     bool content = false;
@@ -93,24 +121,9 @@ static bool snapshot(Server* s, View* v, Snap& out) {
     out.box = {x0, y0, x1 - x0, y1 - y0};
     out.bw = std::min(8192, (int)std::ceil(out.box.width * scale));
     out.bh = std::min(8192, (int)std::ceil(out.box.height * scale));
-    const wlr_drm_format* fmt = argbFormat(s);
-    if (!fmt) return false;
-    out.buf = wlr_allocator_create_buffer(s->allocator, out.bw, out.bh, fmt);
+    out.buf = renderItems(s, items, out);
     if (!out.buf) return false;
-    wlr_render_pass* pass = wlr_renderer_begin_buffer_pass(s->renderer, out.buf, nullptr);
-    if (!pass) {
-        wlr_buffer_drop(out.buf);
-        out.buf = nullptr;
-        return false;
-    }
-    wlr_render_rect_options clear{};
-    clear.box = {0, 0, out.bw, out.bh};
-    clear.color = {0, 0, 0, 0};
-    clear.blend_mode = WLR_RENDER_BLEND_MODE_NONE;
-    wlr_render_pass_add_rect(pass, &clear);
-    sceneRender(s, pass, items, out.box.x, out.box.y, (float)out.bw / out.box.width, (float)out.bh / out.box.height);
-    wlr_render_pass_submit(pass);
-    dropTempTextures(s);
+    out.glass = blur.empty() ? nullptr : renderItems(s, blur, out);
     return true;
 }
 
@@ -176,6 +189,9 @@ static wlr_buffer* scaledCopy(Server* s, wlr_buffer* src, const wlr_fbox& box, i
     wlr_texture_destroy(tex);
     return dst;
 }
+
+// for overview.cpp's blurred backdrop
+wlr_buffer* scaledBuffer(Server* s, wlr_buffer* src, const wlr_fbox& box, int dw, int dh) { return scaledCopy(s, src, box, dw, dh); }
 
 // The window's frame (titlebar and content, no shadow), at most maxSide pixels a side (0: as it is).
 wlr_buffer* Server::framePicture(View* v, int maxSide, int* bwOut, int* bhOut) {
@@ -292,7 +308,15 @@ static Anim* start(Server* s, Anim::Kind kind, View* v, Snap snap, double dur, i
     a->t0 = mo::now();
     a->dur = dur * mo::slow();
     a->tree = wlr_scene_tree_create(s->lAnim);
-    // scene order = creation order: the oldest ghost at the bottom, the snapshot itself on top
+    // scene order = creation order: the glass's blur, the oldest ghost, ..., the snapshot itself on top
+    if (snap.glass) {
+        if (strips == 1 && !mesh && !mo::reduceMotion()) {
+            a->glass = wlr_scene_buffer_create(a->tree, snap.glass);   // (the scene keeps it locked)
+            if (a->glass) a->glass->point_accepts_input = noInput;
+        }
+        wlr_buffer_drop(snap.glass);
+        a->snap.glass = nullptr;
+    }
     a->mesh = mesh;
     if (mesh) {   // ghosts are drawn into the mesh's buffer
         a->ghostDt = kGenieDt;
@@ -324,7 +348,19 @@ static Anim* start(Server* s, Anim::Kind kind, View* v, Snap snap, double dur, i
 }
 
 static void reveal(View* v) {
-    if (v && v->mapped && !v->minimized) wlr_scene_node_set_enabled(&v->tree->node, true);
+    if (v && v->shown()) wlr_scene_node_set_enabled(&v->tree->node, true);
+}
+
+// for spaces.cpp's slide: the window as it looks (shadow included), and where that is
+bool viewPicture(Server* s, View* v, wlr_buffer** buf, int* bw, int* bh, wlr_box* box, wlr_buffer** glass) {
+    Snap snap;
+    if (!v->mapped || !snapshot(s, v, snap, glass != nullptr)) return false;
+    if (glass) *glass = snap.glass;
+    *buf = snap.buf;
+    *bw = snap.bw;
+    *bh = snap.bh;
+    *box = snap.box;
+    return true;
 }
 
 static void finish(Server* s, Anim* a, bool showView) {
@@ -722,6 +758,19 @@ void Server::tickAnims() {
             continue;
         }
         pose(a, a->nodes, p, 1);
+        if (a->glass) {   // the blur behind the glass, where the window is, fading out
+            wlr_scene_buffer* n = a->nodes[0];
+            float g = 1 - mo::easeOut(mo::clamp01((float)((now - a->t0) / (kGlassFade * mo::slow()))));
+            if (g <= 0) {
+                wlr_scene_node_destroy(&a->glass->node);
+                a->glass = nullptr;
+            } else {
+                setOpacity(a->glass, n->opacity * g);
+                wlr_scene_node_set_position(&a->glass->node, n->node.x, n->node.y);
+                wlr_scene_buffer_set_dest_size(a->glass, n->dst_width > 0 ? n->dst_width : a->snap.box.width,
+                                               n->dst_height > 0 ? n->dst_height : a->snap.box.height);
+            }
+        }
         if (a->soft) {   // cross-fade with the out-of-focus copy, keeping the total opacity
             wlr_scene_buffer* n = a->nodes[0];
             float op = n->opacity;
@@ -794,7 +843,7 @@ void Server::animClose(View* v) {
     endAnims(v, false);
     if (!enabled() || wasPending || v->minimized || !v->tree->node.enabled) return;
     Snap snap;
-    if (!snapshot(this, v, snap)) {
+    if (!snapshot(this, v, snap, true)) {
         if (getenv("VELOCITY_ANIM_DEBUG")) fprintf(stderr, "[anim] close: no snapshot\n");
         return;
     }
@@ -808,13 +857,13 @@ void Server::animClose(View* v) {
 }
 
 void Server::animZoom(View* v, const wlr_box& fromFrame, const wlr_box& toFrame) {
-    if (!enabled() || !v->mapped || v->minimized || v->pendingOpen) return;
+    if (!enabled() || !v->shown() || v->pendingOpen) return;
     endAnims(v, true);
     if (fromFrame.width == toFrame.width && fromFrame.height == toFrame.height && fromFrame.x == toFrame.x &&
         fromFrame.y == toFrame.y)
         return;
     Snap snap;
-    if (!snapshot(this, v, snap)) return;
+    if (!snapshot(this, v, snap, true)) return;
     Anim* a = start(this, Anim::Zoom, v, snap, 0.18);
     // callers have already moved the tree to the new place (the size follows when the client
     // redraws): the snapshot shows the old frame size at the new position
@@ -831,7 +880,7 @@ void Server::animFullscreen(View* v, const wlr_box& fromFrame, const wlr_box& to
     Output* o = v->lastOutput ? v->lastOutput : outputAt(toFrame.x + 10, toFrame.y + 10);
     if (!o) return animZoom(v, fromFrame, toFrame);
     Snap snap;
-    if (!snapshot(this, v, snap)) return;
+    if (!snapshot(this, v, snap, true)) return;
     Anim* a = start(this, Anim::Zoom, v, snap, 0.4);
     // above the menu bar and the Dock, as the full-screen window is (or was)
     wlr_scene_node_reparent(&a->tree->node, lFull);

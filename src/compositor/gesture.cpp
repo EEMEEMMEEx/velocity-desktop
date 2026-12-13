@@ -15,7 +15,8 @@
 //   swipe up       Mission Control; the windows follow the fingers and it opens if they went far
 //                  enough (or fast enough), else everything goes back
 //   swipe down     leave Mission Control
-//   swipe left / right   the window switcher, a step for each stretch; lifting picks the window
+//   swipe left / right   three fingers: the window switcher, a step for each stretch; lifting picks the
+//                  window. Four: the desktop before / after slides in with them (spaces.cpp)
 //   pinch in       Launchpad, spread out: leave it
 // Two fingers (pinch to zoom, swipes, holds) go to the app under the pointer (pointer-gestures-v1).
 // Tests: "gesture swipe|pinch begin FINGERS", "gesture swipe update DX DY",
@@ -44,7 +45,7 @@ struct Prefs {
     bool mouseNatural = false, leftHanded = false;
     double mouseSpeed = 0;
     std::string accel = "default";
-    bool gMission = true, gApps = true, gLaunchpad = true;
+    bool gMission = true, gApps = true, gLaunchpad = true, gSpaces = true;
 };
 
 bool envOn(const char* var, bool def) {
@@ -76,7 +77,9 @@ struct Gestures {
     Hook swipeBegin, swipeUpdate, swipeEnd, pinchBegin, pinchUpdate, pinchEnd, holdBegin, holdEnd;
 
     // the gesture now
-    enum Kind { None, Client, Mission, MissionBack, Apps, Undecided, Pinch } kind = None;
+    enum Kind { None, Client, Mission, MissionBack, Apps, Spaces, Undecided, Pinch } kind = None;
+    uint32_t fingers = 0;
+    double speedX = 0;         // sideways px / ms, smoothed
     bool swipe = false;
     double dx = 0, dy = 0;     // since it began
     double scale = 1;
@@ -180,6 +183,7 @@ void Server::setPointerPrefs(const char* line) {
         else if (k == "gesture.mission") p.gMission = on;
         else if (k == "gesture.apps") p.gApps = on;
         else if (k == "gesture.launchpad") p.gLaunchpad = on;
+        else if (k == "gesture.spaces") p.gSpaces = on;
     }
     for (wlr_input_device* d : gest->devices) applyPrefs(this, d);
     if (getenv("VELOCITY_CTL_DEBUG"))
@@ -204,8 +208,10 @@ void Server::gestureSwipeBegin(uint32_t t, uint32_t fingers) {
     g->lastT = t;
     g->lastDy = 0;
     g->speed = 0;
+    g->speedX = 0;
+    g->fingers = fingers;
     const Prefs& p = g->prefs;
-    if (fingers >= 3 && (p.gMission || p.gApps) && desktopFree(this)) {
+    if (fingers >= 3 && (p.gMission || p.gApps || p.gSpaces) && desktopFree(this)) {
         g->kind = Gestures::Undecided;
         return;
     }
@@ -226,6 +232,7 @@ void Server::gestureSwipeUpdate(uint32_t t, uint32_t fingers, double dx, double 
     if (t > g->lastT) {   // upward speed, for a quick flick
         double v = -dy / (double)(t - g->lastT);
         g->speed = g->speed * 0.5 + v * 0.5;
+        g->speedX = g->speedX * 0.5 + std::fabs(dx) / (double)(t - g->lastT) * 0.5;
         g->lastT = t;
     }
     const Prefs& p = g->prefs;
@@ -238,6 +245,8 @@ void Server::gestureSwipeUpdate(uint32_t t, uint32_t fingers, double dx, double 
                 missionControl(0);   // down: leave it (nothing to leave: nothing happens)
                 g->kind = Gestures::MissionBack;
             }
+        } else if (!vertical && g->fingers >= 4 && p.gSpaces) {
+            g->kind = spaceFollowBegin() ? Gestures::Spaces : Gestures::None;
         } else if (!vertical && p.gApps) {
             g->kind = Gestures::Apps;
             g->steps = g->dx < 0 ? -1 : 1;
@@ -248,6 +257,7 @@ void Server::gestureSwipeUpdate(uint32_t t, uint32_t fingers, double dx, double 
         (void)fingers;
     }
     if (g->kind == Gestures::Mission) missionFollow((float)(-g->dy / kMissionDist));
+    else if (g->kind == Gestures::Spaces) spaceFollow(g->dx);
     else if (g->kind == Gestures::Apps) {   // one step per stretch, back again if the fingers turn back
         int n = 1 + (int)(std::fabs(g->dx) / kAppStep);
         int want = g->dx < 0 ? -n : n;
@@ -265,6 +275,7 @@ void Server::gestureSwipeEnd(uint32_t t, bool cancelled) {
     case Gestures::Client: wlr_pointer_gestures_v1_send_swipe_end(pointerGestures, seat, t, cancelled); break;
     case Gestures::Mission: missionFollowEnd(!cancelled && (-g->dy > kMissionDist * 0.3 || g->speed > kFlick)); break;
     case Gestures::Apps: switcherDone(!cancelled); break;
+    case Gestures::Spaces: spaceFollowEnd(cancelled, g->speedX); break;
     default: break;
     }
     g->kind = Gestures::None;

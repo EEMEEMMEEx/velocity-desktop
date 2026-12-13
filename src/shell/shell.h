@@ -694,6 +694,17 @@ private:
     float layoutChecked_ = -10;
     long long layoutStamp_ = -1;
     void refreshInputLayouts();
+    // the compositor's desktops ($XDG_RUNTIME_DIR/velocity-compositor-<socket>.spaces, spaces.cpp):
+    // the menu bar shows which one is shown once there are two or more
+    struct DesktopInfo {
+        std::string name;
+        int windows = 0;
+    };
+    std::vector<DesktopInfo> desktops_;
+    int desktop_ = 0;
+    bool desktopAll_ = false;   // the window in front is on every desktop
+    long long desktopsStamp_ = -1;
+    void refreshDesktops();
     void setInputLayout(int index);
     std::string layoutBadge(int index) const;
     float flashTime_ = -10;   // screenshot flash

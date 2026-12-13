@@ -16,9 +16,17 @@
 // wlr_scene has no custom shaders, so the blur runs in wlroots' GLES2 context between the
 // scene's render passes. A backdrop is only rebuilt when something below it, or the surface
 // itself, changed (a signature of the nodes below), so an idle desktop stays idle.
+//
+// The backdrop is right for where the window is now, and only there: a picture of the window
+// (animations, the desktop slide, Mission Control, a window screenshot or a shared window) leaves it
+// out (withoutBlur), so the glass shows what is really behind it, unblurred, instead of a frozen
+// blur. An animation fades the live blur out as it starts (glassPicture), and the blur fades back in
+// whenever it shows again (kBlurFadeIn) - at the end of an animation, a desktop switch, a restore.
 #include "server.h"
 #include "ext-background-effect-v1-protocol.h"
+#include "../sphere/motion.h"
 #include <unordered_map>
+#include <unordered_set>
 #include <filesystem>
 #include <fstream>
 
@@ -44,20 +52,60 @@ struct BlurSurf {
     // different sizes they were reallocated for each one, every frame: a GPU sync on NVIDIA.)
     std::vector<Level> levels;
     uint64_t sig = 0;
+    bool hidden = true;         // not shown last frame: the blur fades in when it shows again
+    bool shown = false;         // shown this frame
+    double fadeFrom = 0;        // when it started to
 
     BlurSurf() {
         pixman_region32_init(&pending);
         pixman_region32_init(&current);
     }
     ~BlurSurf();
-    void dropNode() {
-        if (node) {
-            nodeDestroy.off();
-            wlr_scene_node_destroy(&node->node);
-            node = nullptr;
-        }
-    }
+    void dropNode();
 };
+
+// the backdrop nodes, so pictures of a window can leave them out
+static std::unordered_set<wlr_scene_node*> gBlurNodes;
+
+bool isBlurNode(wlr_scene_node* n) { return gBlurNodes.count(n) != 0; }
+
+void withoutBlur(std::vector<SceneItem>& items, std::vector<SceneItem>* glass) {
+    if (gBlurNodes.empty()) return;
+    std::vector<SceneItem> keep;
+    keep.reserve(items.size());
+    for (const SceneItem& it : items) {
+        if (!gBlurNodes.count(it.n)) keep.push_back(it);
+        else if (glass && it.n->enabled) glass->push_back(it);   // (one hidden on its own: not shown)
+    }
+    items.swap(keep);
+}
+
+void BlurSurf::dropNode() {
+    if (node) {
+        gBlurNodes.erase(&node->node);
+        nodeDestroy.off();
+        wlr_scene_node_destroy(&node->node);
+        node = nullptr;
+    }
+}
+
+// the blur fading in as it shows again (seconds; slowed with the animations)
+constexpr double kBlurFadeIn = 0.22;
+static bool gBlurFading = false;   // a frame more, please
+
+static void showBlur(BlurSurf* b) {
+    double now = sphere::motion::now();
+    b->shown = true;
+    if (b->hidden) {
+        b->hidden = false;
+        b->fadeFrom = sphere::motion::reduceMotion() ? -1e9 : now;
+    }
+    double k = (now - b->fadeFrom) / (kBlurFadeIn * sphere::motion::slow());
+    float a = k >= 1 ? 1.f : sphere::motion::easeOut((float)std::max(0.0, k));
+    if (a < 1) gBlurFading = true;
+    if (b->node->opacity != a) wlr_scene_buffer_set_opacity(b->node, a);
+    wlr_scene_node_set_enabled(&b->node->node, true);
+}
 
 // ---------------------------------------------------------------------------- GL
 
@@ -685,7 +733,9 @@ static bool updateOne(Server* s, BlurSurf* b) {
         b->node = wlr_scene_buffer_create(b->surfNode->node.parent, nullptr);
         b->node->point_accepts_input = noInput;
         wlr_scene_node_place_below(&b->node->node, &b->surfNode->node);
+        gBlurNodes.insert(&b->node->node);
         b->nodeDestroy.on(&b->node->node.events.destroy, [b](void*) {
+            gBlurNodes.erase(&b->node->node);
             b->nodeDestroy.off();
             b->node = nullptr;
         });
@@ -742,7 +792,7 @@ static bool updateOne(Server* s, BlurSurf* b) {
         }
     }
     if (hs.h == b->sig && b->node->buffer) {
-        wlr_scene_node_set_enabled(&b->node->node, true);
+        showBlur(b);
         return false;
     }
 
@@ -915,7 +965,7 @@ static bool updateOne(Server* s, BlurSurf* b) {
     wlr_scene_buffer_set_source_box(b->node, &inChain);
     wlr_scene_buffer_set_dest_size(b->node, E.width, E.height);
     wlr_scene_node_set_position(&b->node->node, b->surfNode->node.x + E.x, b->surfNode->node.y + E.y);
-    wlr_scene_node_set_enabled(&b->node->node, true);
+    showBlur(b);
     b->sig = hs.h;
     return true;
 }
@@ -988,7 +1038,14 @@ void Server::updateBlur() {
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](auto& a, auto& b) { return a.first < b.first; });
     int drawn = 0;
-    for (auto& [rank, b] : ranked) drawn += updateOne(this, b);
+    gBlurFading = false;
+    for (auto& [rank, b] : ranked) {
+        b->shown = false;
+        drawn += updateOne(this, b);
+        b->hidden = !b->shown;
+    }
+    if (gBlurFading)
+        for (Output* o : outputs) wlr_output_schedule_frame(o->out);
     float cpuMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (probe && g->timer()) {
         g->begin();

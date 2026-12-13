@@ -696,7 +696,7 @@ bool Server::fullBarMotion(Tagged* hit) {
     View* v = nullptr;
     if (o)
         for (View* w : views)
-            if (w->mapped && !w->minimized && w->fullscreen && w->lastOutput == o) {
+            if (w->shown() && w->fullscreen && w->lastOutput == o) {
                 v = w;
                 break;
             }

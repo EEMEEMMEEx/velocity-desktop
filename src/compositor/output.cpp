@@ -129,6 +129,7 @@ Output::Output(Server* srv, wlr_output* o) : s(srv), out(o) {
         auto t0 = std::chrono::steady_clock::now();
         s->tickAnims();
         s->tickOverview();
+        s->tickSpaces();
         s->tickFullBar();
         auto t1 = std::chrono::steady_clock::now();
         s->updateBlur();
