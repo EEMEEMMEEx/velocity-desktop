@@ -34,7 +34,8 @@ const std::vector<App>& all();
 void rescan();
 bool changedOnDisk();        // any applications/ directory newer than the last scan
 
-// Starts a desktop entry. `token` is an xdg-activation token for focus.
+// Starts a desktop entry (Velocity OS's own apps too: theirs, org.velocityos.<id>.desktop). `token` is an
+// xdg-activation token for focus.
 bool launch(const App& a, const std::string& token, std::string* error = nullptr);
 
 // An icon name ("org.gnome.Nautilus", "dialog-information") as a file in the

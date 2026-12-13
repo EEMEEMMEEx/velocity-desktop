@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Force Quit Applications
+Name[th]=บังคับออกจากแอปพลิเคชัน
+Comment=Quit apps that stopped responding
+Comment[th]=ปิดแอปที่ไม่ตอบสนอง
+Exec=@PREFIX@/bin/velocity-forcequit
+Icon=@PREFIX@/share/velocityos/appicons/Activity Monitor.png
+Categories=System;
+StartupNotify=true
+NoDisplay=true

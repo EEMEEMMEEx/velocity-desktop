@@ -238,15 +238,17 @@ install(FILES session/velocityos-portals.conf DESTINATION share/xdg-desktop-port
 # folders opened from other apps (xdg-open, "Open Containing Folder") open in Files in the Velocity OS session
 # (the entry names the prefix installed to, which `cmake --install --prefix` may change: written then)
 install(FILES session/velocityos-mimeapps.list DESTINATION share/applications)
+# every Velocity OS app's entry (session/applications): Files opens them from Applications, other desktops list them
 install(CODE "
-  file(READ \"${CMAKE_SOURCE_DIR}/session/org.velocityos.files.desktop.in\" d)
-  string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
-  file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\" \"\${d}\")
-  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.files.desktop\")
-  file(READ \"${CMAKE_SOURCE_DIR}/session/org.velocityos.packages.desktop.in\" d)
-  string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
-  file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.packages.desktop\" \"\${d}\")
-  message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/org.velocityos.packages.desktop\")")
+  file(GLOB entries \"${CMAKE_SOURCE_DIR}/session/applications/*.desktop.in\")
+  foreach(e \${entries})
+    get_filename_component(n \"\${e}\" NAME)
+    string(REGEX REPLACE \"[.]in$\" \"\" n \"\${n}\")
+    file(READ \"\${e}\" d)
+    string(REPLACE \"@PREFIX@\" \"\${CMAKE_INSTALL_PREFIX}\" d \"\${d}\")
+    file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/\${n}\" \"\${d}\")
+    message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/\${n}\")
+  endforeach()")
 install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)
 install(FILES session/greetd/config.toml session/greetd/greeter.conf DESTINATION share/velocityos/greetd)   # login screen examples  # velocity-compositor: lights over Electron apps' buttons

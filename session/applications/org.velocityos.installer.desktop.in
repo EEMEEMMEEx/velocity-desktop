@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install Velocity OS
+Name[th]=ติดตั้ง Velocity OS
+Comment=Install Velocity OS on this computer
+Comment[th]=ติดตั้ง Velocity OS ลงในคอมพิวเตอร์เครื่องนี้
+Exec=@PREFIX@/bin/velocity-installer
+Icon=@PREFIX@/share/velocityos/appicons/Installer.png
+Categories=System;
+StartupNotify=true
+NoDisplay=true

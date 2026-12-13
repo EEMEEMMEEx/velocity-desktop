@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mission Control
+Name[th]=Mission Control
+Comment=See all open windows and desktops
+Comment[th]=ดูหน้าต่างและเดสก์ท็อปที่เปิดอยู่ทั้งหมด
+Exec=@PREFIX@/bin/velocity-shell --send mission-control
+Categories=System;
+NoDisplay=true

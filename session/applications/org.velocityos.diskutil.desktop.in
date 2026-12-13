@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Utility
+Name[th]=ยูทิลิตี้ดิสก์
+Comment=Erase, partition and mount disks
+Comment[th]=ลบ แบ่งพาร์ทิชัน และเมานต์ดิสก์
+Exec=@PREFIX@/bin/velocity-diskutil
+Icon=@PREFIX@/share/velocityos/appicons/Disk Utility.png
+Categories=System;
+Keywords=partition;format;drive;
+StartupNotify=true

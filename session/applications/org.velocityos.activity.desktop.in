@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Activity Monitor
+Name[th]=ตัวตรวจสอบกิจกรรม
+Comment=See the processes, processor, memory and network
+Comment[th]=ดูโปรเซส หน่วยประมวลผล หน่วยความจำ และเครือข่าย
+Exec=@PREFIX@/bin/velocity-activity
+Icon=@PREFIX@/share/velocityos/appicons/Activity Monitor.png
+Categories=System;Monitor;
+Keywords=task manager;processes;cpu;memory;
+StartupNotify=true

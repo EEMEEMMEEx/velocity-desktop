@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[th]=เทอร์มินัล
+Comment=Use the command line
+Comment[th]=ใช้งานบรรทัดคำสั่ง
+Exec=@PREFIX@/bin/velocity-terminal
+Icon=@PREFIX@/share/velocityos/appicons/Terminal.png
+Categories=System;TerminalEmulator;
+Keywords=shell;console;command line;
+StartupNotify=true

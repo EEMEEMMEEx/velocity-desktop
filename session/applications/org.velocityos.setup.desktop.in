@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Setup Assistant
+Name[th]=ผู้ช่วยตั้งค่า
+Comment=Set up a new account
+Comment[th]=ตั้งค่าบัญชีใหม่
+Exec=@PREFIX@/bin/velocity-setup
+Icon=@PREFIX@/share/velocityos/appicons/Settings.png
+Categories=System;
+StartupNotify=true
+NoDisplay=true

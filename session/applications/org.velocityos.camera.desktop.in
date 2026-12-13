@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+Name[th]=กล้อง
+Comment=Take photos and videos with the webcam
+Comment[th]=ถ่ายรูปและวิดีโอด้วยเว็บแคม
+Exec=@PREFIX@/bin/velocity-camera
+Icon=@PREFIX@/share/velocityos/appicons/Camera.png
+Categories=AudioVideo;Video;
+Keywords=webcam;photo;selfie;
+StartupNotify=true

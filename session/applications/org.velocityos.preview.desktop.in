@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+Name[th]=ดูตัวอย่าง
+Comment=View pictures
+Comment[th]=ดูรูปภาพ
+Exec=@PREFIX@/bin/velocity-preview %F
+Icon=@PREFIX@/share/velocityos/appicons/file image.png
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/x-icon;
+Keywords=image viewer;pictures;photos;
+StartupNotify=true

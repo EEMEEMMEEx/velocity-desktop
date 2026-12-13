@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[th]=เครื่องคิดเลข
+Comment=Do arithmetic
+Comment[th]=คำนวณตัวเลข
+Exec=@PREFIX@/bin/velocity-calculator
+Icon=@PREFIX@/share/velocityos/appicons/Calculator.png
+Categories=Utility;Calculator;
+Keywords=calc;math;
+StartupNotify=true

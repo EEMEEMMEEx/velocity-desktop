@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Name[th]=การตั้งค่าระบบ
+Comment=Change how your computer works
+Comment[th]=เปลี่ยนการทำงานของคอมพิวเตอร์
+Exec=@PREFIX@/bin/velocity-settings
+Icon=@PREFIX@/share/velocityos/appicons/Settings.png
+Categories=Settings;
+Keywords=preferences;control panel;
+StartupNotify=true

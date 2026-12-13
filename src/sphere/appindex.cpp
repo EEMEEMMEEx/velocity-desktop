@@ -1,4 +1,5 @@
 #include "sphere/appindex.h"
+#include "sphere/app.h"
 #include "sphere/i18n.h"
 #include "sphere/sysinfo.h"
 
@@ -378,8 +379,17 @@ const std::vector<App>& all() {
 bool changedOnDisk() { return gScanned && newestAppDir() > gScanTime; }
 
 bool launch(const App& a, const std::string& token, std::string* error) {
-    if (a.sphere) return false;
-    GDesktopAppInfo* info = g_desktop_app_info_new(a.id.c_str());
+    // Velocity OS's own apps start from their entries (session/applications: org.velocityos.<id>.desktop)
+    std::string entry = a.sphere ? "org.velocityos." + a.sphereAppId + ".desktop" : a.id;
+    GDesktopAppInfo* info = g_desktop_app_info_new(entry.c_str());
+    if (!info && a.sphere) {
+        // not installed (run from the build tree): the program beside this one; Mission Control is the shell's
+        bool ok = a.sphereAppId == "mission-control" ? sphere::launch("shell", {"--send", "mission-control"})
+                                                     : sphere::launch(a.sphereAppId, {}, token);
+        if (!ok && error) *error = tr("Couldn't start the application.");
+        if (ok) noteLaunched(a.id);
+        return ok;
+    }
     if (!info) {
         if (error) *error = tr("The application is no longer installed.");
         return false;

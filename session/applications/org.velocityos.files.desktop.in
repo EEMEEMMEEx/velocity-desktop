@@ -2,9 +2,11 @@
 Type=Application
 Name=Files
 Name[th]=ตัวจัดการไฟล์
-Comment=Browse folders
+Comment=Browse folders and files
+Comment[th]=เรียกดูโฟลเดอร์และไฟล์
 Exec=@PREFIX@/bin/velocity-files %U
 Icon=@PREFIX@/share/velocityos/appicons/Files.png
+Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
-NoDisplay=true
+Keywords=folder;file manager;explorer;
 StartupNotify=true
