@@ -2159,7 +2159,8 @@ void Shell::openDockMenu(const std::string& h) {
         }
         bool hasAny = !cs.empty() || !fw.empty();
         if (hasAny) sep();
-        add(!hasAny ? tr("Open") : tr("New Window"), [this, appId] { startApp(appId); });
+        // System Settings has one window (a second launch shows its page there): no New Window
+        if (!hasAny || appId != "settings") add(!hasAny ? tr("Open") : tr("New Window"), [this, appId] { startApp(appId); });
         if (alt) {   // the app's program (Velocity's own) or its desktop entry, selected in Files
             std::string where = appFile(appId);
             add(tr("Show in Files"), where.empty() ? nullptr : std::function<void()>([this, where] { startApp("files", where); }));

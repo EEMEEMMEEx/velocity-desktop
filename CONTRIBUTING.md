@@ -17,7 +17,19 @@ easiest to review and merge.
 
 ## Building
 
-See [Build](README.md#build) in the README:
+Install the libraries in [Build](README.md#build) in the README first (Debian and Ubuntu, or Arch). In
+short, on Ubuntu or Debian:
+
+```bash
+sudo apt install build-essential cmake ninja-build pkgconf git \
+  libwayland-dev wayland-protocols libegl-dev libgles-dev \
+  libfreetype-dev libfontconfig-dev libharfbuzz-dev libxkbcommon-dev libpng-dev \
+  libgdk-pixbuf-2.0-dev libglib2.0-dev libpulse-dev libasound2-dev libdrm-dev libcrypt-dev \
+  libwlroots-0.19-dev libseat-dev libinput-dev libxcb1-dev libpango1.0-dev libcairo2-dev libpixman-1-dev \
+  libyoga-dev weston
+```
+
+Then:
 
 ```bash
 cmake -S . -B build -G Ninja
@@ -42,7 +54,10 @@ anything. `scripts/install.sh` installs it as a session into `/opt/velocityos`.
   - 4-space indents;
   - `sphere::` and the existing helpers (`App`, `ui::Node`, `gfx::Renderer`, `sys::`) rather than new
     libraries;
-  - no new dependencies without talking about it first.
+  - no new dependencies without talking about it first. One that is agreed goes in three places: the
+    README's [Build](README.md#build) lists, `os/debian/pkg/velocity-shell-desktop/debian/control` and
+    `os/pkg/velocity-shell-desktop/PKGBUILD` (build-time ones as `Build-Depends` / `makedepends`, run-time
+    ones as `Depends` / `depends`, optional ones as `Recommends` / `optdepends`).
 - The project's internal names (`libsphere`, `sphere::`, `src/sphere/`) are kept on purpose. Use
   "Velocity" for what users see.
 - **Comments say why**, in plain sentences. Explain anything a reader can't see from the code: a

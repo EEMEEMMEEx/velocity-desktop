@@ -4,3 +4,4 @@
 inode/directory=org.velocityos.files.desktop;
 application/vnd.debian.binary-package=org.velocityos.packages.desktop;
 application/x-deb=org.velocityos.packages.desktop;
+x-scheme-handler/settings=org.velocityos.settings.desktop;

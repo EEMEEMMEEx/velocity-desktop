@@ -545,7 +545,7 @@ void CameraApp::action(int id) {
         else rescan();
         break;
     case ActPrivacy:
-        withToken([](std::string token) { launch("settings", {"privacy", "camera"}, token); });
+        withToken([](std::string token) { launch("settings", {"settings://privacy/camera"}, token); });
         break;
     }
     redraw();

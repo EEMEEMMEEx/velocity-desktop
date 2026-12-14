@@ -11,6 +11,9 @@
 //                    softwareupdate | mirrors]
 //   velocity-settings privacy camera | microphone | location | screenshot | background | speakers |
 //                   notification | disks     (what was allowed in the "Allow … ?" dialogs)
+//   velocity-settings settings://PANE[/SUB...]   the same as a link (settings://privacy/camera,
+//                   settings://general/about); xdg-open settings://... comes here too
+// One window: launched again while open, it shows the page in the window that is open and ends.
 #include "sphere/app.h"
 #include "sphere/fonts.h"
 #include "sphere/sysinfo.h"
@@ -27,6 +30,10 @@
 #include <ctime>
 #include <fstream>
 #include <functional>
+#include <cstring>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <map>
@@ -320,10 +327,37 @@ std::vector<std::string>& wallpapers() {
 }
 void rescanWallpapers() { wallpapers() = S::wallpaperChoices(); }
 
+// settings://PANE[/SUB[/MORE]] (or settings:PANE/SUB): the words the app takes on its command line,
+// e.g. settings://privacy/camera = privacy camera, settings://general/about = about
+std::vector<std::string> linkWords(const std::vector<std::string>& args) {
+    if (args.empty() || args[0].rfind("settings:", 0) != 0) return args;
+    std::string p = args[0].substr(9);
+    if (auto q = p.find_first_of("?#"); q != std::string::npos) p.resize(q);
+    std::vector<std::string> out;
+    std::string w;
+    auto flush = [&] {
+        if (!w.empty()) out.push_back(w);
+        w.clear();
+    };
+    for (size_t i = 0; i < p.size(); i++) {
+        if (p[i] == '/') flush();
+        else if (p[i] == '%' && i + 2 < p.size() && isxdigit((unsigned char)p[i + 1]) && isxdigit((unsigned char)p[i + 2])) {
+            w += (char)strtol(p.substr(i + 1, 2).c_str(), nullptr, 16);
+            i += 2;
+        } else w += p[i];
+    }
+    flush();
+    if (out.size() > 1 && out[0] == "general") out.erase(out.begin());   // general/about: About is one of General's pages
+    out.insert(out.end(), args.begin() + 1, args.end());
+    return out;
+}
+
 // =============================================================== the app
 class SystemSettings : public App {
 public:
     SystemSettings() : App(*findApp("settings"), 801, 625) {}
+    // the socket other launches hand their page to (see main): this window shows it, not a second one
+    void takeLinks(int fd) { linksFd_ = fd; }
 
 protected:
     void started(const std::vector<std::string>& args) override;
@@ -602,6 +636,9 @@ private:
     void search();
     void openTopic(int t);
     void openSub(const std::string& sub);
+    void go(const std::vector<std::string>& words);   // to the page these words (or a settings:// link) name
+    void linkArrived();
+    int linksFd_ = -1;
     float popupScroll_ = 0, popupMax_ = 0;
     // Sharing: the services' state (systemctl, read again after 2 s), and whether an administrator unlocked them
     std::vector<S::Service> services_;
@@ -613,6 +650,42 @@ private:
 // =========================================================== navigation
 void SystemSettings::started(const std::vector<std::string>& args) {
     S::refresh();
+    if (linksFd_ >= 0) watchFd(linksFd_, [this] { linkArrived(); });
+    go(args);
+}
+
+// another launch of Settings (the menu bar, the Dock, an app, xdg-open settings://...): its page, here
+void SystemSettings::linkArrived() {
+    int c = accept4(linksFd_, nullptr, nullptr, SOCK_CLOEXEC);
+    if (c < 0) return;
+    std::string line;
+    pollfd pf{c, POLLIN, 0};
+    char buf[4096];
+    while (line.find('\n') == std::string::npos && poll(&pf, 1, 500) > 0) {
+        ssize_t n = recv(c, buf, sizeof buf, 0);
+        if (n <= 0) break;
+        line.append(buf, (size_t)n);
+    }
+    if (auto nl = line.find('\n'); nl != std::string::npos) {
+        Msg m = ipcDecode(line.substr(0, nl));
+        if (m.size() >= 2 && m[0] == "open") {
+            static const char ok[] = "ok\n";
+            (void)!send(c, ok, sizeof ok - 1, MSG_NOSIGNAL);
+            activateWith(m[1]);
+            // a question open (a password, a warning): it stays, over the page it was asked on
+            if (!sheet_.open && !mirApplying_) {
+                popup_.open = false;
+                searching_ = false;
+                go(std::vector<std::string>(m.begin() + 2, m.end()));
+            }
+            redraw();
+        }
+    }
+    close(c);
+}
+
+void SystemSettings::go(const std::vector<std::string>& words) {
+    std::vector<std::string> args = linkWords(words);
     int p = paneIndex("general");
     std::string sub;
     if (!args.empty()) {
@@ -6277,7 +6350,81 @@ void SystemSettings::buildSheet(ui::Node& root) {
 
 } // namespace
 
+// One Settings window: a launch while one is open hands it the page (and the activation token, so it
+// comes to the front) through this socket and ends; the first one listens on it.
+static std::string linksPath() {
+    const char* rt = getenv("XDG_RUNTIME_DIR");
+    const char* wd = getenv("WAYLAND_DISPLAY");
+    return std::string(rt ? rt : "/tmp") + "/velocity-settings-" + (wd ? wd : "wayland-0") + ".sock";
+}
+
+static bool linksAddr(sockaddr_un& a) {
+    std::string p = linksPath();
+    if (p.size() >= sizeof a.sun_path) return false;
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    memcpy(a.sun_path, p.c_str(), p.size() + 1);
+    return true;
+}
+
+// true: the Settings already open took it (it said "ok")
+static bool handToOpen(const std::vector<std::string>& words) {
+    sockaddr_un a;
+    if (!linksAddr(a)) return false;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return false;
+    bool ok = false;
+    if (connect(fd, (sockaddr*)&a, sizeof a) == 0) {
+        const char* tok = getenv("XDG_ACTIVATION_TOKEN");
+        Msg m{"open", tok ? tok : ""};
+        m.insert(m.end(), words.begin(), words.end());
+        std::string s = ipcEncode(m);
+        if (send(fd, s.data(), s.size(), MSG_NOSIGNAL) == (ssize_t)s.size()) {
+            pollfd pf{fd, POLLIN, 0};
+            char buf[8] = {};
+            ok = poll(&pf, 1, 2000) > 0 && recv(fd, buf, sizeof buf - 1, 0) > 0 && !strncmp(buf, "ok", 2);
+        }
+    }
+    close(fd);
+    return ok;
+}
+
+static int listenForLinks() {
+    sockaddr_un a;
+    if (!linksAddr(a)) return -1;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0) return -1;
+    if (bind(fd, (sockaddr*)&a, sizeof a) != 0) {   // left by one that ended (or doesn't answer): ours now
+        unlink(a.sun_path);
+        if (bind(fd, (sockaddr*)&a, sizeof a) != 0) { close(fd); return -1; }
+    }
+    if (listen(fd, 8) != 0) { close(fd); return -1; }
+    return fd;
+}
+
 int main(int argc, char** argv) {
+    // the words (a page, a settings:// link) without the options App::run reads; scripted and
+    // screenshot runs (tests) always get a window of their own
+    std::vector<std::string> words;
+    bool own = false;
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        if (a == "--screenshot" || a == "--script") own = true;
+        if (a == "--scale" || a == "--screenshot" || a == "--frames" || a == "--script" || a == "--icons" || a == "--blur") i++;
+        else if (a.rfind("--", 0) != 0) words.push_back(a);
+    }
+    int links = -1;
+    if (!own) {
+        if (handToOpen(words)) return 0;
+        links = listenForLinks();
+    }
     SystemSettings app;
-    return app.run(argc, argv);
+    app.takeLinks(links);
+    int r = app.run(argc, argv);
+    if (links >= 0) {   // closed: the next launch opens a window of its own
+        sockaddr_un a;
+        if (linksAddr(a)) unlink(a.sun_path);
+        close(links);
+    }
+    return r;
 }

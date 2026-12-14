@@ -207,7 +207,10 @@ switch changes the machine; nothing is simulated.
 | Wallpaper | `org.gnome.desktop.background`, per screen, with fill, fit, stretch, center, tile and span |
 | Printers | CUPS |
 
-`velocity-settings <pane>` opens a pane directly, for example `velocity-settings wallpaper`.
+`velocity-settings <pane>` opens a pane directly, for example `velocity-settings wallpaper`. So does a
+`settings://` link: `settings://wifi`, `settings://privacy/camera`, `settings://general/about`, from a
+terminal (`xdg-open settings://sound`), a browser or another app. System Settings has one window: opened
+again while it is open, from anywhere, it shows the page in the window that is already there.
 
 ### Languages
 
@@ -256,19 +259,60 @@ This list is incomplete; the project is still in development.
 
 ## Build
 
-Dependencies on Debian or Ubuntu:
+The same lists as the packages (`os/debian/pkg/velocity-shell-desktop/debian/control` for Debian and
+Ubuntu, `os/pkg/velocity-shell-desktop/PKGBUILD` for Arch); keep them in step.
+
+**Debian or Ubuntu** (checked on Ubuntu 26.04):
 
 ```bash
-sudo apt install cmake ninja-build libwayland-dev wayland-protocols libegl-dev libgles-dev \
+# to build: the shell, the apps and libsphere
+sudo apt install build-essential cmake ninja-build pkgconf git \
+  libwayland-dev wayland-protocols libegl-dev libgles-dev \
   libfreetype-dev libfontconfig-dev libharfbuzz-dev libxkbcommon-dev libpng-dev \
-  libgdk-pixbuf-2.0-dev libglib2.0-dev libpulse-dev weston
-# for velocity-compositor (optional, but the session's default):
-sudo apt install libwlroots-0.19-dev libinput-dev libseat-dev
-# at run time, for Quick Look's music, movies and PDFs (optional):
-sudo apt install ffmpeg poppler-utils
+  libgdk-pixbuf-2.0-dev libglib2.0-dev libpulse-dev libasound2-dev libdrm-dev libcrypt-dev
+# to build velocity-compositor (the session's compositor; without it only the shell and apps build)
+sudo apt install libwlroots-0.19-dev libseat-dev libinput-dev libxcb1-dev \
+  libpango1.0-dev libcairo2-dev libpixman-1-dev
+# Yoga from the system (optional: without it CMake fetches v3.2.1 from GitHub, which needs git)
+sudo apt install libyoga-dev
+# to try it in a window (scripts/run-*.sh)
+sudo apt install weston
 ```
 
-Yoga is taken from the system (`libyoga-dev`) when it is there, otherwise CMake fetches v3.2.1.
+At run time, for the installed session:
+
+```bash
+# needed
+sudo apt install libarchive13t64 librsvg2-common libpolkit-agent-1-0 libpolkit-gobject-1-0 \
+  polkitd pkexec dbus-user-session xdg-desktop-portal xdg-desktop-portal-wlr xdg-user-dirs \
+  xwayland dconf-cli gsettings-desktop-schemas
+# what System Settings and the menu bar change (each pane says so when its service is missing)
+sudo apt install network-manager bluez upower power-profiles-daemon ufw accountsservice \
+  pipewire-pulse wireplumber cups
+# the login screen
+sudo apt install greetd
+# smaller things: Quick Look's music, movies and PDFs (ffmpeg, poppler-utils), Spotlight's Copy
+# (wl-clipboard), settings:// and other links from outside (xdg-utils), Boot Manager's kernel modules
+# (kmod), Flatpak apps in Launchpad (flatpak)
+sudo apt install ffmpeg poppler-utils wl-clipboard xdg-utils kmod flatpak
+```
+
+Debian 13 has no `libwlroots-0.19-dev` (it ships 0.18): `os/debian/build.sh package` makes a wlroots 0.19
+package from `os/debian/pkg/wlroots0.19`.
+
+**Arch Linux**:
+
+```bash
+sudo pacman -S --needed base-devel cmake ninja pkgconf git wayland-protocols \
+  wayland libglvnd freetype2 harfbuzz fontconfig libxkbcommon libpng gdk-pixbuf2 glib2 libpulse \
+  alsa-lib libdrm libinput libxcb pango cairo pixman \
+  polkit xdg-desktop-portal xdg-desktop-portal-wlr xdg-user-dirs xorg-xwayland libcanberra
+# optional, as above
+sudo pacman -S --needed greetd networkmanager bluez upower power-profiles-daemon ufw \
+  accountsservice pipewire-pulse pacman-contrib ffmpeg poppler wl-clipboard xdg-utils flatpak
+```
+
+wlroots 0.19 (`wlroots0.19`) comes from `os/pkg/wlroots0.19` when your mirrors don't have it.
 
 ```bash
 cmake -S . -B build -G Ninja
