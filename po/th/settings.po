@@ -3231,3 +3231,57 @@ msgstr "กำลังเตรียมโฟลเดอร์บ้านใ
 
 msgid "The package manager downloads the lists from the new servers. This can take a minute."
 msgstr "ตัวจัดการแพ็กเกจกำลังดาวน์โหลดรายการจากเซิร์ฟเวอร์ใหม่ อาจใช้เวลาประมาณหนึ่งนาที"
+
+msgid "Default Apps"
+msgstr "แอปเริ่มต้น"
+
+msgid "default browser web email mail open with file types pictures music videos pdf text editor"
+msgstr "แอปเริ่มต้น เบราว์เซอร์ เว็บ อีเมล เมล เปิดด้วย ชนิดไฟล์ รูปภาพ เพลง วิดีโอ pdf ข้อความ"
+
+msgid "Web Browser"
+msgstr "เว็บเบราว์เซอร์"
+
+msgid "Email"
+msgstr "อีเมล"
+
+msgid "Folders"
+msgstr "โฟลเดอร์"
+
+msgid "Text"
+msgstr "ข้อความ"
+
+msgid "PDF Documents"
+msgstr "เอกสาร PDF"
+
+msgid "Pictures"
+msgstr "รูปภาพ"
+
+msgid "Music"
+msgstr "เพลง"
+
+msgid "Videos"
+msgstr "วิดีโอ"
+
+msgid "Choose the app that opens links, email addresses and each kind of file when you open them."
+msgstr "เลือกแอปที่ใช้เปิดลิงก์ ที่อยู่อีเมล และไฟล์แต่ละชนิดเมื่อคุณเปิด"
+
+msgid "No app installed"
+msgstr "ไม่มีแอปที่ติดตั้งไว้"
+
+msgid "The default app couldn't be changed."
+msgstr "เปลี่ยนแอปเริ่มต้นไม่ได้"
+
+msgid "Not chosen: apps ask which one to use"
+msgstr "ยังไม่ได้เลือก: แอปจะถามว่าจะใช้แอปไหน"
+
+msgid "Use the apps that came with the system"
+msgstr "ใช้แอปที่มากับระบบ"
+
+msgid "Reset…"
+msgstr "รีเซ็ต…"
+
+msgid "Use the apps that came with the system?"
+msgstr "ใช้แอปที่มากับระบบไหม"
+
+msgid "The defaults chosen here go back to the ones your system was set up with."
+msgstr "แอปเริ่มต้นที่เลือกไว้ที่นี่จะกลับไปเป็นแบบที่ระบบตั้งไว้ตอนแรก"

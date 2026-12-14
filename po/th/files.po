@@ -1189,3 +1189,30 @@ msgstr "ถามก่อนล้างถังขยะ"
 
 msgid "Emptying the Trash erases its items for good."
 msgstr "การล้างถังขยะจะลบรายการในนั้นอย่างถาวร"
+
+msgid "“%1” is in use."
+msgstr "“%1” กำลังถูกใช้งานอยู่"
+
+msgid "These %1 items are in use."
+msgstr "รายการทั้ง %1 รายการนี้กำลังถูกใช้งานอยู่"
+
+msgid "%1 of these items are in use."
+msgstr "%1 รายการในนี้กำลังถูกใช้งานอยู่"
+
+msgid "%1 has “%2” open (process %3)."
+msgstr "%1 เปิด “%2” อยู่ (โปรเซส %3)"
+
+msgid "%1 is working in “%2” (process %3)."
+msgstr "%1 กำลังทำงานอยู่ในโฟลเดอร์ “%2” (โปรเซส %3)"
+
+msgid "%1 is running from “%2” (process %3)."
+msgstr "%1 กำลังรันจาก “%2” (โปรเซส %3)"
+
+msgid "%1 has “%2” open."
+msgstr "%1 เปิด “%2” อยู่"
+
+msgid "…and %1 more."
+msgstr "…และอีก %1 รายการ"
+
+msgid "Nothing was changed. Close it in the program that is using it (or quit the program), then try again."
+msgstr "ยังไม่ได้ทำอะไรกับรายการนี้ ปิดไฟล์ในโปรแกรมที่ใช้อยู่ (หรือออกจากโปรแกรมนั้น) แล้วลองอีกครั้ง"

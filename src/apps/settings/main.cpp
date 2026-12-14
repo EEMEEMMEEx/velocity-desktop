@@ -276,6 +276,7 @@ const std::vector<Topic>& topics() {
         {"general", "softwareupdate", N_("Software Update"), N_("upgrade updates packages download server mirror")},
         {"general", "storage", N_("Storage"), N_("disk space free used capacity")},
         {"general", "login", N_("Login Items"), N_("startup autostart open at login apps")},
+        {"general", "defaultapps", N_("Default Apps"), N_("default browser web email mail open with file types pictures music videos pdf text editor")},
         {"general", "language", N_("Language & Region"), N_("language thai english region format input sources keyboard layout")},
         {"general", "datetime", N_("Date & Time"), N_("clock time zone 24-hour date")},
         {"general", "sharing", N_("Sharing"), N_("file sharing remote login ssh screen sharing samba hostname")},
@@ -479,6 +480,7 @@ private:
     void openDownloadServer();
     Page storage();
     Page loginItems();
+    Page defaultApps();
     Page language();
     void setLanguage(const std::string& code);
     Page dateTime();
@@ -579,7 +581,7 @@ void SystemSettings::started(const std::vector<std::string>& args) {
     int p = paneIndex("general");
     std::string sub;
     if (!args.empty()) {
-        static const char* subs[] = {"about", "storage", "datetime", "login", "language", "sharing", "softwareupdate", "mirrors"};
+        static const char* subs[] = {"about", "storage", "datetime", "login", "defaultapps", "language", "sharing", "softwareupdate", "mirrors"};
         for (const char* s : subs)
             if (args[0] == s) sub = s;
         if (int i = paneIndex(args[0]); sub.empty() && i >= 0) p = i;
@@ -611,6 +613,7 @@ void SystemSettings::openSub(const std::string& sub) {
     else if (sub == "storage") push(N_("Storage"), [this] { return storage(); });
     else if (sub == "datetime") push(N_("Date & Time"), [this] { return dateTime(); });
     else if (sub == "login") push(N_("Login Items"), [this] { return loginItems(); });
+    else if (sub == "defaultapps") push(N_("Default Apps"), [this] { return defaultApps(); });
     else if (sub == "language") push(N_("Language & Region"), [this] { return language(); });
     else if (sub == "sharing") push(N_("Sharing"), [this] { return sharing(); });
     else if (sub == "disks") push(N_("Disks"), [this] { return disksPage(); });
@@ -1897,6 +1900,7 @@ Page SystemSettings::generalPage() {
     }
     a.rows.push_back(withIcon(link(tr("Storage"), [this] { push(N_("Storage"), [this] { return storage(); }); }), "internaldrive.fill", cGray));
     b.rows.push_back(withIcon(link(tr("Login Items"), [this] { push(N_("Login Items"), [this] { return loginItems(); }); }), "list.bullet", cGray));
+    b.rows.push_back(withIcon(link(tr("Default Apps"), [this] { push(N_("Default Apps"), [this] { return defaultApps(); }); }), "app", cBlue));
     b.rows.push_back(withIcon(link(tr("Language & Region"), [this] { push(N_("Language & Region"), [this] { return language(); }); }), "globe", cBlue));
     b.rows.push_back(withIcon(link(tr("Date & Time"), [this] { push(N_("Date & Time"), [this] { return dateTime(); }); }), "calendar.badge.clock", cBlue));
     c.rows.push_back(withIcon(link(tr("Sharing"), [this] { push(N_("Sharing"), [this] { return sharing(); }); }), "square.and.arrow.up.fill", cGray));
@@ -2439,6 +2443,127 @@ Page SystemSettings::loginItems() {
     }
     if (g.rows.empty()) g.rows.push_back(value(tr("No login items"), ""));
     p.groups.push_back(g);
+    return p;
+}
+
+// ---------------------------------------------------------- Default Apps
+// What opens links and each kind of file: the same choice Files' Open With and every other app follow
+// (GIO's defaults, kept in ~/.config/mimeapps.list).
+struct DefaultKind {
+    const char* name;                 // English (tr)
+    const char* sym;
+    Color tile;
+    std::vector<const char*> types;   // the first one decides what is listed and what is shown as chosen
+};
+static const std::vector<DefaultKind>& defaultKinds() {
+    static const std::vector<DefaultKind> k = {
+        {N_("Web Browser"), "globe", cBlue, {"x-scheme-handler/https", "x-scheme-handler/http", "text/html", "application/xhtml+xml"}},
+        {N_("Email"), "envelope", cTeal, {"x-scheme-handler/mailto"}},
+        {N_("Folders"), "folder.fill", cBlue, {"inode/directory"}},
+        {N_("Text"), "text.document", cGray, {"text/plain", "text/markdown", "text/x-log"}},
+        {N_("PDF Documents"), "document", cRed, {"application/pdf"}},
+        {N_("Pictures"), "photo", cOrange,
+         {"image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff", "image/avif", "image/heif", "image/svg+xml"}},
+        {N_("Music"), "music.note", cPink,
+         {"audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/x-vorbis+ogg", "audio/opus", "audio/x-wav", "audio/wav",
+          "audio/mp4", "audio/x-m4a", "audio/aac"}},
+        {N_("Videos"), "film", cPurple,
+         {"video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg", "video/ogg"}},
+    };
+    return k;
+}
+
+// an app's name as the rest of the system shows it (Launchpad's, in the user's language)
+static std::string appName(GAppInfo* a) {
+    std::string id = g_app_info_get_id(a) ? g_app_info_get_id(a) : "";
+    for (auto& app : sphere::apps::all()) {
+        bool ours = app.sphere && id == "org.velocityos." + app.sphereAppId + ".desktop";
+        if (app.id == id || ours) return app.displayName();
+    }
+    return g_app_info_get_display_name(a);
+}
+
+static bool supports(GAppInfo* a, const char* type) {
+    if (const char** t = g_app_info_get_supported_types(a))
+        for (; *t; t++)
+            if (g_content_type_equals(*t, type)) return true;
+    return false;
+}
+
+Page SystemSettings::defaultApps() {
+    Page p;
+    p.heroTitle = tr("Default Apps");
+    p.heroText = tr("Choose the app that opens links, email addresses and each kind of file when you open them.");
+    p.heroIcon = "app";
+    p.heroTile = cBlue;
+    Group g;
+    for (const auto& k : defaultKinds()) {
+        const char* main = k.types[0];
+        std::vector<std::string> ids, names;
+        int sel = -1;
+        GAppInfo* cur = g_app_info_get_default_for_type(main, FALSE);
+        std::string curId = cur && g_app_info_get_id(cur) ? g_app_info_get_id(cur) : "";
+        GList* all = g_app_info_get_all_for_type(main);
+        for (GList* l = all; l; l = l->next) {
+            GAppInfo* a = G_APP_INFO(l->data);
+            std::string id = g_app_info_get_id(a) ? g_app_info_get_id(a) : "";
+            if (id.empty() || std::find(ids.begin(), ids.end(), id) != ids.end()) continue;
+            if (!g_app_info_should_show(a) && id != curId) continue;   // helpers that are not apps
+            ids.push_back(id);
+            names.push_back(appName(a));
+        }
+        g_list_free_full(all, g_object_unref);
+        if (cur) g_object_unref(cur);
+        // by name, the same name twice told apart by its id
+        std::vector<size_t> order(ids.size());
+        for (size_t i = 0; i < order.size(); i++) order[i] = i;
+        std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return names[a] < names[b]; });
+        std::vector<std::string> sortedIds, opts;
+        for (size_t i : order) {
+            sortedIds.push_back(ids[i]);
+            int same = (int)std::count(names.begin(), names.end(), names[i]);
+            opts.push_back(same > 1 ? names[i] + " (" + ids[i].substr(0, ids[i].size() - 8) + ")" : names[i]);
+            if (ids[i] == curId) sel = (int)opts.size() - 1;
+        }
+        Row r;
+        if (opts.empty()) {
+            r = value(tr(k.name), tr("No app installed"));
+        } else {
+            std::vector<const char*> types = k.types;
+            r = popup(tr(k.name), opts, sel, [this, sortedIds, types](int i) {
+                if (i < 0 || i >= (int)sortedIds.size()) return;
+                GDesktopAppInfo* d = g_desktop_app_info_new(sortedIds[i].c_str());
+                if (!d) return;
+                GAppInfo* a = G_APP_INFO(d);
+                std::string err;
+                for (size_t t = 0; t < types.size(); t++) {
+                    // the first type always (it is what the user chose for); the rest only where the app opens them
+                    if (t > 0 && !supports(a, types[t])) continue;
+                    GError* e = nullptr;
+                    if (!g_app_info_set_as_default_for_type(a, types[t], &e) && e) {
+                        if (err.empty()) err = e->message;
+                        g_error_free(e);
+                    }
+                }
+                g_object_unref(d);
+                if (!err.empty()) alert(tr("The default app couldn't be changed."), err);
+                redraw();
+            });
+            if (sel < 0) r.detail = tr("Not chosen: apps ask which one to use");
+        }
+        g.rows.push_back(withIcon(r, k.sym, k.tile));
+    }
+    p.groups.push_back(g);
+    Group reset;
+    reset.rows.push_back(button(tr("Use the apps that came with the system"), tr("Reset…"), [this] {
+        confirm(tr("Use the apps that came with the system?"),
+                tr("The defaults chosen here go back to the ones your system was set up with."), tr("Reset"), [this] {
+                    for (const auto& k : defaultKinds())
+                        for (const char* t : k.types) g_app_info_reset_type_associations(t);
+                    redraw();
+                });
+    }));
+    p.groups.push_back(reset);
     return p;
 }
 

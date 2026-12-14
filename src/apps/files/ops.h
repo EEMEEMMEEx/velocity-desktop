@@ -103,6 +103,9 @@ std::shared_ptr<Transfer> compress(const std::vector<std::string>& paths, const 
 // ---- clipboard (a file in $XDG_RUNTIME_DIR, shared by all Files windows)
 void clipSet(const std::vector<std::string>& paths, bool cut);
 bool clipGet(std::vector<std::string>& paths, bool& cut);
+// when the clipboard last changed (0: it is empty), and an inotify fd that wakes on a change (-1: none)
+long long clipStamp();
+int clipWatch();
 void clipClear();
 
 } // namespace files

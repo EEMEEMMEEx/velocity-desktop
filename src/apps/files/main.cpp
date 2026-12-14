@@ -11,6 +11,7 @@
 #include "network.h"
 #include "drives.h"
 #include "ops.h"
+#include "inuse.h"
 #include "state.h"
 #include "undo.h"
 #include "sphere/app.h"
@@ -235,6 +236,9 @@ enum Act {
     ActOpenWith = 200,   // + index into openers_
 };
 
+// a name hidden unless Show Hidden Files is on: drawn faded when it shows
+static bool hiddenName(const FileEntry& e) { return !e.name.empty() && e.name[0] == '.' && e.app < 0; }
+
 class Files : public FilesApp {
 public:
     Files(int w, int h) : FilesApp(w, h) {}
@@ -261,6 +265,14 @@ protected:
 
     void started(const std::vector<std::string>& args) override {
         searchScope_ = filesPrefs().str("searchScope") == "home" ? 1 : 0;
+        // what is cut fades in every Files window: the clipboard is a file they share
+        refreshCut();
+        if (int fd = files::clipWatch(); fd >= 0)
+            watchFd(fd, [this, fd] {
+                char buf[4096];
+                while (read(fd, buf, sizeof buf) > 0) {}
+                if (refreshCut()) redraw();
+            });
         if (int fd = filesPrefs().watch(); fd >= 0)
             watchFd(fd, [this] {   // the settings changed (its window): the sidebar, the order, the search
                 if (!filesPrefs().changed()) return;
@@ -426,6 +438,8 @@ private:
     void getInfo();
     // buttons: English (N_), translated where they are drawn
     void alert(const std::string& title, const std::string& msg, std::vector<std::pair<std::string, int>> buttons = {{N_("OK"), 0}});
+    // true (and says which programs) if any of paths, or anything in them, is in use: then nothing is done to them
+    bool inUse(const std::vector<std::string>& paths);
     void contextMenu(int item, float x, float y);
     void setSort(int k);
 
@@ -613,6 +627,11 @@ private:
     float stateAt_ = -10;
     files::state::Window snapshot() const;
     GFileMonitor* monitor_ = nullptr;
+    // what was cut (in any Files window) and not pasted yet: drawn faded, as hidden files are
+    std::set<std::string> cut_;
+    long long clipStamp_ = -1;
+    bool refreshCut();   // true if it changed
+    bool faded(const FileEntry& e) const { return hiddenName(e) || (!e.path.empty() && cut_.count(e.path)); }
     bool dirty_ = false;
     float lastReload_ = 0;
 };
@@ -654,8 +673,6 @@ static std::vector<FileEntry> readDir(const std::string& dir, const std::string&
     return out;
 }
 
-// a name hidden unless Show Hidden Files is on: drawn faded when it shows
-static bool hiddenName(const FileEntry& e) { return !e.name.empty() && e.name[0] == '.' && e.app < 0; }
 // What tells entries apart (rows' animation keys, the selection kept over a reload): the path; an app's
 // desktop id (two apps may share a name: GNOME's Calculator and ours); else the name
 static std::string entryKey(const FileEntry& e) {
@@ -1227,10 +1244,15 @@ void Files::compressSelection() {
         if (i < (int)entries_.size() && entries_[i].app < 0 && !entries_[i].path.empty()) paths.push_back(entries_[i].path);
     if (paths.empty()) return;
     std::sort(paths.begin(), paths.end());
+    if (inUse(paths)) return;
     startArchive(files::compress(paths, files::parentOf(paths[0])));
 }
 
 void Files::expandSelection() {
+    std::vector<std::string> archives;
+    for (int i : sel_)
+        if (i < (int)entries_.size() && files::isArchive(entries_[i].name) && !entries_[i].dir) archives.push_back(entries_[i].path);
+    if (inUse(archives)) return;
     for (int i : sel_)
         if (i < (int)entries_.size() && files::isArchive(entries_[i].name) && !entries_[i].dir)
             startArchive(files::expand(entries_[i].path, files::parentOf(entries_[i].path)));
@@ -1392,6 +1414,15 @@ void Files::undoRedo(bool redo) {
     if (renaming_ >= 0) return;
     std::string err;
     std::vector<std::string> paths;
+    files::undo::Step step;
+    if (files::undo::peek(redo, step)) {   // what it would move, rename or trash: not while in use
+        std::vector<std::string> touched;
+        struct stat st;
+        for (auto& it : step.items)
+            for (auto* p : {&it.a, &it.b, &it.c})
+                if (!p->empty() && lstat(p->c_str(), &st) == 0) touched.push_back(*p);
+        if (inUse(touched)) return;
+    }
     if (!files::undo::perform(redo, err, paths)) return;
     reload();
     std::vector<std::string> here;
@@ -1594,6 +1625,7 @@ void Files::openEntry(int i) {
     }
     std::string path = e.path;
     if (files::isArchive(e.name) && files::archivesAvailable() && !isVirtual()) {   // an archive: expanded next to itself
+        if (inUse({path})) return;
         startArchive(files::expand(path, files::parentOf(path)));
         return;
     }
@@ -1658,6 +1690,7 @@ void Files::commitRename() {
     if (i < 0 || i >= (int)entries_.size()) return;
     std::string to = edit_.text;
     if (to == entries_[i].name) return;
+    if (inUse({entries_[i].path})) return;
     std::string newPath;
     std::string err = files::renameTo(entries_[i].path, to, &newPath);
     if (!err.empty()) {
@@ -1687,6 +1720,7 @@ void Files::trashSelection() {
     auto paths = selectedPaths();
     if (paths.empty() || notFolder()) return;
     if (isTrash()) return;
+    if (inUse(paths)) return;
     std::vector<std::pair<std::string, std::string>> where;
     std::string err = files::trash(paths, &where);
     files::undo::Step st{"trash", {}, {}};
@@ -1699,6 +1733,7 @@ void Files::trashSelection() {
 
 void Files::putBack() {
     std::string err;
+    if (inUse(selectedPaths())) return;
     files::undo::Step st{"putback", {}, {}};
     for (auto& p : selectedPaths()) {
         std::string to = files::trashOrigin(p);
@@ -1714,7 +1749,9 @@ void Files::putBack() {
 void Files::copySelection(bool cut) {
     auto paths = selectedPaths();
     if (paths.empty()) return;
+    if (inUse(paths)) return;
     files::clipSet(paths, cut);
+    refreshCut();   // cut: they fade at once (copied: what was cut before is whole again)
     redraw();
 }
 
@@ -1722,14 +1759,30 @@ void Files::paste() {
     std::vector<std::string> paths;
     bool cut = false;
     if (notFolder() || isTrash() || !files::clipGet(paths, cut)) return;
+    if (inUse(paths)) return;   // (opened since it was cut or copied: it stays on the clipboard)
     startTransfer(paths, cwd_, cut, cut ? "move" : "copy");
     if (cut) files::clipClear();   // moved: nothing left to paste
+    refreshCut();
     redraw();
+}
+
+bool Files::refreshCut() {
+    long long stamp = files::clipStamp();
+    if (stamp == clipStamp_) return false;
+    clipStamp_ = stamp;
+    std::vector<std::string> paths;
+    bool cut = false;
+    std::set<std::string> now;
+    if (files::clipGet(paths, cut) && cut) now.insert(paths.begin(), paths.end());
+    if (now == cut_) return false;
+    cut_ = std::move(now);
+    return true;
 }
 
 void Files::duplicate() {
     auto paths = selectedPaths();
     if (paths.empty() || notFolder() || isTrash()) return;
+    if (inUse(paths)) return;
     startTransfer(paths, cwd_, false, "duplicate");
 }
 
@@ -1833,6 +1886,38 @@ void Files::getInfo() {
     std::string msg;
     for (auto& l : lines) msg += (msg.empty() ? "" : "\n") + l;
     alert(name, msg);
+}
+
+bool Files::inUse(const std::vector<std::string>& paths) {
+    if (paths.empty()) return false;
+    std::vector<pid_t> except;
+    if (qlPid_ > 0) except.push_back(qlPid_);   // our own Quick Look
+    auto uses = files::whoUses(paths, except);
+    if (uses.empty()) return false;
+    std::set<std::string> items;
+    for (auto& u : uses) items.insert(u.item);
+    std::string title = items.size() == 1 ? trf("“%1” is in use.", files::baseName(*items.begin()))
+                      : paths.size() == items.size() ? trf("These %1 items are in use.", items.size())
+                                                      : trf("%1 of these items are in use.", items.size());
+    // a line for each: who, what (inside a folder: the way to it), and the process to find it by
+    std::string msg;
+    const size_t most = 6;
+    for (size_t i = 0; i < uses.size() && i < most; i++) {
+        const auto& u = uses[i];
+        std::string what = files::baseName(u.item) + u.file.substr(u.item.size());
+        std::string line;
+        switch (u.how) {
+        case files::Use::Open: line = trf("%1 has “%2” open (process %3).", u.program, what, u.pid); break;
+        case files::Use::WorkingIn: line = trf("%1 is working in “%2” (process %3).", u.program, what, u.pid); break;
+        case files::Use::Running: line = trf("%1 is running from “%2” (process %3).", u.program, what, u.pid); break;
+        case files::Use::Locked: line = trf("%1 has “%2” open.", u.program, what); break;
+        }
+        msg += "• " + line + "\n";
+    }
+    if (uses.size() > most) msg += trf("…and %1 more.", uses.size() - most) + "\n";
+    msg += "\n" + tr("Nothing was changed. Close it in the program that is using it (or quit the program), then try again.");
+    alert(title, msg);
+    return true;
 }
 
 void Files::alert(const std::string& title, const std::string& msg, std::vector<std::pair<std::string, int>> buttons) {
@@ -2169,6 +2254,7 @@ void Files::action(int id) {
         std::vector<std::string> paths;
         bool cut = false;
         if (isVirtual() || isTrash() || !files::clipGet(paths, cut)) break;
+        if (inUse(paths)) break;
         startTransfer(paths, cwd_, true, "move");
         files::clipClear();
         break;
@@ -2177,6 +2263,10 @@ void Files::action(int id) {
         if (isVirtual()) break;   // (This Computer's disks, Applications, the network: not files to delete)
         deleting_ = selectedPaths();
         if (deleting_.empty()) break;
+        if (inUse(deleting_)) {
+            deleting_.clear();
+            break;
+        }
         std::string what = deleting_.size() == 1 ? trf("Are you sure you want to delete “%1”?", files::baseName(deleting_[0]))
                                                  : trf("Are you sure you want to delete these %1 items?", deleting_.size());
         alert(what, deleting_.size() == 1 ? tr("This item will be deleted immediately. You can't undo this action.")
@@ -2185,6 +2275,10 @@ void Files::action(int id) {
         break;
     }
     case ActDeleteNowSure: {
+        if (inUse(deleting_)) {   // (opened while it asked)
+            deleting_.clear();
+            break;
+        }
         std::string err;
         for (auto& p : deleting_) {
             std::error_code ec;
@@ -2422,7 +2516,10 @@ bool Files::key(const platform::InputEvent& e) {
         return true;
     case XKB_KEY_Escape:
         if (qlPid_ > 0) quickLookClose();
-        else sel_.clear();
+        else if (!cut_.empty()) {   // the cut called off: nothing to move, nothing faded
+            files::clipClear();
+            refreshCut();
+        } else sel_.clear();
         redraw();
         return true;
     case XKB_KEY_space:
@@ -2930,6 +3027,7 @@ void Files::drop(float x, float y, uint32_t action, const std::string&, const st
         for (auto& p : paths)
             if (!files::inTrash(p)) go.push_back(p);
         if (go.empty()) return;
+        if (inUse(go)) return;
         std::vector<std::pair<std::string, std::string>> where;
         std::string e = files::trash(go, &where);
         files::undo::Step st{"trash", {}, {}};
@@ -2949,6 +3047,7 @@ void Files::drop(float x, float y, uint32_t action, const std::string&, const st
                        : trf("“%1” can't be copied into itself.", files::baseName(p)), "");
             return;
         }
+    if (inUse(paths)) return;
     startTransfer(paths, t.dest, move, move ? "move" : "copy");
     redraw();
 }
@@ -3199,7 +3298,7 @@ void Files::build(ui::Node& root, bool focused) {
             ui::Node& ic = L.box().size(64, 64);
             bool target = dropItem_ == (int)i;
             bool trash = isTrash();
-            bool hid = hiddenName(fe);
+            bool hid = faded(fe);
             const float copying = copyProgress(fe.path);
             ic.onPaint([this, &R, sel, target, fe, trash, hid, copying](const Rect& f) {   // a copy: it may slide out after it went
                 if (target) R.rectBorder(f.inset(-4), 10, Color{kAccent.r, kAccent.g, kAccent.b, 0.22f}, 2.f, kAccent);
@@ -3213,7 +3312,7 @@ void Files::build(ui::Node& root, bool focused) {
                     R.shadow(bar.offset(0, 1), 3, 3, Color::black(0.25f));
                     R.rect(bar, 3, isDark() ? Color{0.22f, 0.22f, 0.24f, 1} : Color{0.86f, 0.86f, 0.88f, 1});
                     R.rect({bar.x, bar.y, std::max(bar.h, bar.w * copying), bar.h}, 3, kAccent);
-                } else if (hid) {   // hidden (a dot file): faded
+                } else if (hid) {   // hidden (a dot file), or cut: faded
                     float op = r().opacity();
                     r().setOpacity(op * 0.45f);
                     drawIcon(fe, f, true, !trash);
@@ -3261,10 +3360,10 @@ void Files::build(ui::Node& root, bool focused) {
                 if (target) R.rectBorder(f, 6, Color{kAccent.r, kAccent.g, kAccent.b, sel ? 0.f : 0.18f}, 2.f, sel ? Color::white(0.9f) : kAccent);
             });
             ui::Node& ic = L.box().size(17, 17);
-            bool trash = isTrash(), hid = hiddenName(fe);
+            bool trash = isTrash(), hid = faded(fe);
             ic.onPaint([this, fe, trash](const Rect& f) { drawIcon(fe, f, false, !trash); });
             const float copying = copyProgress(fe.path);
-            if (hid || copying >= 0) ic.fade(0.45f);   // hidden, or still arriving: faded
+            if (hid || copying >= 0) ic.fade(0.45f);   // hidden, cut, or still arriving: faded
             row.add(ic);
             Color c2 = sel && on ? Color::white(0.85f) : kInk2;
             if ((int)i == renaming_) row.add(nameField((int)i, 13, 0, 0).grow().shrink(1));
@@ -3489,7 +3588,7 @@ ui::Node& Files::buildColumns(bool focused, const NameField& nameField, ui::Node
     auto plainRow = [&](const FileEntry& fe, bool open, const std::string& hid) -> ui::Node& {
         ui::Node& row = L.box().row().h(rowH).pad(8, 0).gap(6).align(YGAlignCenter).hit(hid);
         row.onPaint([&R, open](const Rect& f) { if (open) R.rect(f, 6, fg(0.12f)); });
-        bool hidden = hiddenName(fe);
+        bool hidden = faded(fe);
         ui::Node& ic = L.box().size(16, 16);
         ic.onPaint([this, fe, trash](const Rect& f) { drawIcon(fe, f, false, !trash); });
         if (hidden) ic.fade(0.45f);
@@ -3530,7 +3629,7 @@ ui::Node& Files::buildColumns(bool focused, const NameField& nameField, ui::Node
             if (sel) R.rect(f, 6, on ? kAccent : fg(0.16f));
             if (target) R.rectBorder(f, 6, Color{kAccent.r, kAccent.g, kAccent.b, sel ? 0.f : 0.18f}, 2.f, sel ? Color::white(0.9f) : kAccent);
         });
-        bool hidden = hiddenName(fe);
+        bool hidden = faded(fe);
         ui::Node& ic = L.box().size(16, 16);
         ic.onPaint([this, fe, trash](const Rect& f) { drawIcon(fe, f, false, !trash); });
         if (hidden) ic.fade(0.45f);
@@ -3588,7 +3687,7 @@ ui::Node& Files::buildGallery(bool focused, ui::Node*& scrollee) {
     if (cur >= 0) {
         const FileEntry fe = entries_[cur];
         ui::Node& pic = L.box().grow().shrink(1).alignSelf(YGAlignStretch).margin(YGEdgeBottom, 8);
-        bool hidden = hiddenName(fe);
+        bool hidden = faded(fe);
         pic.onPaint([this, fe, trash](const Rect& f) {
             float s = std::min({f.w, f.h, 520.f});
             drawIcon(fe, {std::round(f.cx() - s / 2), std::round(f.cy() - s / 2), s, s}, true, !trash);
@@ -3613,7 +3712,7 @@ ui::Node& Files::buildGallery(bool focused, ui::Node*& scrollee) {
         bool sel = sel_.count((int)i) > 0, on = focused, target = dropItem_ == (int)i;
         ui::Node& cell = L.box().size(72, 72).shrink(0).hit("item:" + std::to_string(i));
         cell.key(entryKey(fe));
-        bool hidden = hiddenName(fe);
+        bool hidden = faded(fe);
         cell.onPaint([this, &R, fe, sel, on, target, trash, hidden](const Rect& f) {
             if (sel) R.rectBorder(f, 10, Color{kAccent.r, kAccent.g, kAccent.b, on ? 0.18f : 0.f}, 2.5f, on ? kAccent : fg(0.3f));
             else if (target) R.rectBorder(f, 10, Color{kAccent.r, kAccent.g, kAccent.b, 0.18f}, 2.f, kAccent);

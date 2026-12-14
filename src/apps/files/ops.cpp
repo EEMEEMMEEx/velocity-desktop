@@ -13,6 +13,7 @@
 #include <set>
 #include <thread>
 #include <fcntl.h>
+#include <sys/inotify.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -665,5 +666,22 @@ bool clipGet(std::vector<std::string>& paths, bool& cut) {
 }
 
 void clipClear() { unlink(clipPath().c_str()); }
+
+long long clipStamp() {
+    struct stat st;
+    if (stat(clipPath().c_str(), &st) != 0) return 0;
+    return (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec + st.st_ino;   // (a new file each time)
+}
+
+int clipWatch() {
+    std::string dir = clipPath();
+    dir.resize(dir.rfind('/'));
+    int fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (fd >= 0 && inotify_add_watch(fd, dir.c_str(), IN_MOVED_TO | IN_DELETE) < 0) {
+        close(fd);
+        fd = -1;
+    }
+    return fd;
+}
 
 } // namespace files
