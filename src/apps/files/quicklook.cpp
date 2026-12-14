@@ -11,6 +11,7 @@
 #include "media.h"
 #include "ops.h"
 #include "syntax.h"
+#include "markdown.h"
 #include "sphere/appindex.h"
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
@@ -197,6 +198,16 @@ protected:
                 return true;
             }
         }
+        if (text_ && maxScroll_ > 0) {   // the text: a page, to the start, to the end
+            switch (e.keysym) {
+            case XKB_KEY_Page_Down: case XKB_KEY_KP_Page_Down: scrollTo(scroll_ + page()); return true;
+            case XKB_KEY_Page_Up: case XKB_KEY_KP_Page_Up: scrollTo(scroll_ - page()); return true;
+            case XKB_KEY_Home: case XKB_KEY_KP_Home: scrollTo(0); return true;
+            case XKB_KEY_End: case XKB_KEY_KP_End: scrollTo(maxScroll_); return true;
+            case XKB_KEY_Up: if (cmd) { scrollTo(0); return true; } break;
+            case XKB_KEY_Down: if (cmd) { scrollTo(maxScroll_); return true; } break;
+            }
+        }
         switch (e.keysym) {
         case XKB_KEY_space: case XKB_KEY_Escape: quit(); return true;
         case XKB_KEY_Up: step("up", -1); return true;
@@ -211,6 +222,17 @@ protected:
     }
 
     void click(const std::string& part, bool) override {
+        if (part == "vscroll") {   // the knob: dragged from where it was taken; the track: a page that way
+            float y = mouseY();
+            if (y >= barKnobY_ && y <= barKnobY_ + barKnobH_) {
+                barDrag_ = true;
+                barGrab_ = y - barKnobY_;
+            } else {
+                scrollTo(scroll_ + (y < barKnobY_ ? -1 : 1) * page());
+            }
+            barShownAt_ = now();
+            return;
+        }
         if (part == "open") openIt();
         else if (part == "media:play" || part == "media:video") togglePlay();
         else if (part == "media:bar" && player_ && player_->duration() > 0) {   // jump there; held: scrub
@@ -219,11 +241,21 @@ protected:
         }
     }
 
-    void drag(float x, float) override {
+    void drag(float x, float y) override {
+        if (barDrag_) {
+            float room = barTrack_.h - barKnobH_;
+            if (room > 0) scrollTo((y - barGrab_ - barTrack_.y) / room * maxScroll_);
+            return;
+        }
         if (scrubbing_) scrubTo(x);
     }
 
     void release() override {
+        if (barDrag_) {
+            barDrag_ = false;
+            barShownAt_ = now();
+            animate();
+        }
         if (!scrubbing_) return;
         scrubbing_ = false;
         if (player_) {
@@ -234,8 +266,8 @@ protected:
     }
 
     void scroll(const std::string&, float dy) override {
-        scroll_ = std::clamp(scroll_ + dy * 2.5f, 0.f, maxScroll_);
-        redraw();
+        if (maxScroll_ <= 0) return;
+        scrollTo(scroll_ + dy * 2.5f);
     }
 
     void tick() override {
@@ -280,14 +312,42 @@ protected:
 
     void build(ui::Node& root, bool focused) override;
 
+    // Not the traffic lights: a preview only closes. One round button, black and white, apart from
+    // the window's colours: a dark lens over pictures and movies, a quiet grey over text.
+    void trafficLights(ui::Node& root, bool focused) override {
+        const float d = 22;
+        bool hot = hover() == "close";
+        bool overPicture = overPicture_;
+        ui::Node& b = layout().box().absolute(13, kTitleH / 2 + 3 - d / 2).size(d, d).hit("close");
+        b.onPaint([this, hot, focused, overPicture](const Rect& f) {
+            Color bg, ink;
+            if (overPicture) {
+                bg = Color::black(hot ? 0.62f : 0.42f);
+                ink = Color::white(hot ? 1.f : focused ? 0.9f : 0.6f);
+            } else if (isDark()) {
+                bg = Color::white(hot ? 0.22f : 0.1f);
+                ink = Color::white(hot ? 0.95f : focused ? 0.72f : 0.45f);
+            } else {
+                bg = Color::black(hot ? 0.16f : 0.065f);
+                ink = Color::black(hot ? 0.85f : focused ? 0.62f : 0.4f);
+            }
+            r().rect(f, f.h / 2, bg);
+            symbol(f.inset(7, 7), "xmark", ink, 0);
+        });
+        root.add(b);
+    }
+
 private:
+    bool overPicture_ = false;   // (build: the close button is a lens over a picture)
     void show(const std::string& path) {
         cur_ = entryFor(path);
         scroll_ = 0;
         lines_.clear();
         spans_.clear();
         rows_.clear();
+        shapes_.clear();
         rowsW_ = -1;
+        truncated_ = false;
         lang_ = nullptr;
         text_ = false;
         render_.reset();
@@ -300,7 +360,7 @@ private:
             text_ = true;
             loadText();
             lang_ = syntax::detect(cur_.path, lines_.empty() ? "" : lines_[0], cur_.type);
-            if (!syntax::prose(lang_)) spans_ = syntax::highlight(lang_, lines_);
+            if (!markdown()) spans_ = syntax::highlight(lang_, lines_);   // (plain text: one plain span a line)
         } else if (isPdf(cur_)) {
             render_ = renderAsync(cur_, true);
         } else if (isVideo(cur_) || isAudio(cur_)) {
@@ -327,7 +387,11 @@ private:
         std::ifstream in(cur_.path, std::ios::binary);
         std::string line;
         size_t bytes = 0;
-        while (std::getline(in, line) && lines_.size() < 5000 && bytes < 512 * 1024) {
+        while (std::getline(in, line)) {
+            if (lines_.size() >= 5000 || bytes >= 512 * 1024) {
+                truncated_ = true;
+                break;
+            }
             bytes += line.size() + 1;
             if (!line.empty() && line.back() == '\r') line.pop_back();
             std::string out;   // tabs to 4 spaces, control characters dropped
@@ -344,6 +408,9 @@ private:
                 g_free(fixed);
             }
     }
+
+    float page() const { return std::max(40.f, viewH_ - kTitleH - 60); }
+    bool markdown() const { return lang_ && syntax::prose(lang_); }
 
     void step(const char* dir, int delta) {
         if (follow_) {   // Files moves its selection and tells us what to show
@@ -407,11 +474,32 @@ private:
     bool text_ = false;
     const syntax::Lang* lang_ = nullptr;
     std::vector<std::vector<syntax::Span>> spans_;
-    // the text as laid out for a width: code by the monospaced grid (a line's bytes from..to), prose wrapped
-    struct Row { int line = 0, from = 0, to = 0; std::string text; text::Font font = Regular; float size = 13, lh = 20, y = 0; Color color{}; };
-    void layoutRows(float width, bool code, float cw);
+    // The text as laid out for a width: rows of runs (a piece of text in one font and colour, at x from
+    // the left of the text), and shapes under them (code blocks, quote bars, rules, table lines...).
+    enum { DecoCode = 1, DecoBadge = 2, DecoStrike = 4 };
+    struct Run { std::string text; text::Font font = Regular; float size = 13, x = 0, w = 0; Color color{}; int deco = 0; };
+    struct Row { float y = 0, lh = 20; int number = -1; std::vector<Run> runs; };   // number: the gutter's (code)
+    enum ShapeKind { ShapeFill, ShapeBorder, ShapeSymbol, ShapeCheck };
+    struct Shape { ShapeKind kind = ShapeFill; Rect r; float radius = 0; Color c{}; std::string sym; bool on = false; };
+    void layoutRows(float width, float cw);
+    void layoutCode(float width, float cw, bool plain);
+    void layoutMarkdown(float width, float cw);
+    std::vector<std::vector<Run>> wrapRuns(const md::Spans& spans, float width, text::Font font, float size, Color color);
     std::vector<Row> rows_;
-    float rowsW_ = -1;
+    std::vector<Shape> shapes_;
+    float rowsW_ = -1, docH_ = 0, column_ = 0;   // column_: the Markdown's width (centred)
+    bool truncated_ = false;                      // only the start of a big file is shown
+    // the overlay scroll bar (as Files'): shown while scrolling and when the pointer comes near, dragged
+    // by its knob, a click on its track pages
+    float barShownAt_ = -10, barGrab_ = 0, barKnobY_ = 0, barKnobH_ = 0, viewH_ = 0;
+    Rect barTrack_{};
+    bool barDrag_ = false;
+    void scrollTo(float y) {
+        scroll_ = std::clamp(y, 0.f, maxScroll_);
+        barShownAt_ = now();
+        animate();
+        redraw();
+    }
     std::shared_ptr<Probe> probe_;
     std::unique_ptr<media::Player> player_;
     bool playWanted_ = false, scrubbing_ = false;
@@ -431,14 +519,16 @@ void QuickLook::build(ui::Node& root, bool focused) {
     auto& L = layout();
     auto& R = r();
     const Rect W = window();
-    // no title bar. The content fills the window; the window lights, the name
+    // no title bar. The content fills the window; the close button, the name
     // and "Open with" float over it. Behind text and icons the window is glass (the compositor blurs
     // the desktop behind it), else a dark panel.
     bool see = seeThrough();
-    root.onPaint([&R, see](const Rect& f) {
+    bool reading = text_ && !lines_.empty();   // text: a more solid glass, so it reads over any wallpaper
+    root.onPaint([&R, see, reading](const Rect& f) {
         if (see) {
             R.erase(f, kWinR);
-            R.rect(f, kWinR, isDark() ? Color{0.105f, 0.105f, 0.115f, 0.62f} : Color{0.97f, 0.97f, 0.975f, 0.7f});
+            R.rect(f, kWinR, isDark() ? Color{0.105f, 0.105f, 0.115f, reading ? 0.88f : 0.62f}
+                                      : Color{0.97f, 0.97f, 0.975f, reading ? 0.92f : 0.7f});
         } else {
             R.rect(f, kWinR, isDark() ? Color::rgb(30, 30, 31) : Color::rgb(246, 246, 247));
         }
@@ -452,6 +542,7 @@ void QuickLook::build(ui::Node& root, bool focused) {
     bool music = probe_ && (isAudio(cur_) || (probe_->done && probe_->info.ok && !probe_->info.video));
     bool movie = !music && player_ && player_->info().video;
     bool overPicture = (!pic.empty() && !isPdf(cur_)) || movie;
+    overPicture_ = overPicture;
     // pictures, movies and the generic view move the window when dragged (there's no title bar to hold)
     ui::Node& area = L.box().grow().shrink(1).h(1).clip().hit(text_ ? "body" : "title");
     if (music) {
@@ -513,7 +604,7 @@ void QuickLook::build(ui::Node& root, bool focused) {
     }
 
     // ---- the controls, floating over the content
-    float sideW = 84;
+    float sideW = 48;   // the close button's room (the title stays centred)
     std::string openLabel = cur_.dir ? tr("Open in Files") : opener_.empty() ? "" : trf("Open with %1", opener_);
     float ow = openLabel.empty() ? 0 : ts().measure(Medium, 12, openLabel) + 26;
     float side = std::max(sideW, openLabel.empty() ? 0.f : ow + 12);
@@ -522,7 +613,7 @@ void QuickLook::build(ui::Node& root, bool focused) {
     bool scrolled = scroll_ > 0;
     top.onPaint([&R, overPicture, scrolled, see](const Rect& f) {
         if (overPicture) {
-            // a soft shade so the name and the lights read over any picture
+            // a soft shade so the name and the close button read over any picture
             R.rectGradient({f.x, f.y, f.w, f.h + 22}, kWinR, Color::black(0.42f), Color::black(0));
         } else if (scrolled) {
             // text scrolls away under the controls
@@ -530,7 +621,9 @@ void QuickLook::build(ui::Node& root, bool focused) {
                                : (see ? Color{0.97f, 0.97f, 0.975f, 0.92f} : Color::rgb(246, 246, 247));
             Color c0 = c;
             c0.a = 0;
-            R.rectGradient({f.x, f.y, f.w, f.h + 14}, kWinR, c, c0);
+            // solid behind the controls, then fading: no half-hidden text under the close button
+            R.rect({f.x, f.y, f.w, f.h - 6}, kWinR, c);
+            R.rectGradient({f.x, f.y + f.h - 6, f.w, 20}, 0, c, c0);
         }
         R.captureBackdrop();   // the glass button refracts what is under it
     });
@@ -585,156 +678,571 @@ void QuickLook::buildGeneric(ui::Node& area) {
     area.add(col);
 }
 
-// ---- text: source code on the monospaced grid with line numbers and colours; prose wrapped as text
-void QuickLook::layoutRows(float width, bool code, float cw) {
-    rows_.clear();
-    rowsW_ = width;
-    float y = 0;
-    if (code) {
-        int cols = std::max(10, (int)(width / std::max(1.f, cw)));
-        for (size_t li = 0; li < lines_.size(); li++) {
-            const std::string& s = lines_[li];
-            size_t i = 0;
-            do {   // as many cells as fit, a whole character at a time
-                size_t start = i;
-                int n = 0;
-                while (i < s.size()) {
-                    unsigned char c = (unsigned char)s[i];
-                    size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-                    int w = cells(s, i, i + len);
-                    if (n + w > cols && n > 0) break;
-                    n += w;
-                    i += len;
-                }
-                Row r;
-                r.line = (int)li;
-                r.from = (int)start;
-                r.to = (int)std::min(i, s.size());
-                r.lh = 17;
-                r.y = y;
-                y += r.lh;
-                rows_.push_back(r);
-            } while (i < s.size());
+// ---- text: source code on the monospaced grid (line numbers, colours), plain text on the grid too (its
+// columns line up), Markdown set as a document
+namespace {
+
+// the bytes [from, to) of a line on one row of the grid, and the cells it is pushed right by
+struct GridRow { size_t from, to; int hang; };
+
+// a line broken into rows of at most `cols` cells: at a space or after punctuation when one is near
+// the end, else between characters. Rows after the first start `hang` cells in (the line's indent, a
+// little more for code) so a wrapped line reads as one.
+std::vector<GridRow> gridRows(const std::string& s, int cols, bool code) {
+    std::vector<GridRow> out;
+    int indent = 0;
+    while (indent < (int)s.size() && s[indent] == ' ') indent++;
+    int hang = std::min(indent + (code ? 4 : 0), cols / 2);
+    size_t i = 0;
+    do {
+        int avail = out.empty() ? cols : cols - hang;
+        size_t start = i, lastBreak = 0;
+        int n = 0, nAtBreak = 0;
+        while (i < s.size()) {
+            unsigned char c = (unsigned char)s[i];
+            size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            int w = cells(s, i, i + len);
+            if (n + w > avail && n > 0) break;
+            n += w;
+            i += len;
+            if (c == ' ' || c == ',' || c == ';' || c == '(' || c == '[' || c == '{' || c == '/' || c == '-' || c == '.') {
+                lastBreak = i;
+                nAtBreak = n;
+            }
         }
-        return;
+        // a word cut: back to the last break, if that keeps most of the row
+        if (i < s.size() && lastBreak > start && nAtBreak * 10 >= avail * 6) i = lastBreak;
+        out.push_back({start, std::min(i, s.size()), out.empty() ? 0 : hang});
+        if (!out.empty() && out.size() > 1) {   // a continuation doesn't start with the spaces it broke at
+            GridRow& r = out.back();
+            while (r.from < r.to && s[r.from] == ' ') r.from++;
+        }
+    } while (i < s.size());
+    return out;
+}
+
+// Markdown code blocks are coloured by their fence's language ("```cpp")
+const syntax::Lang* fenceLang(std::string tag) {
+    for (char& c : tag) c = (char)std::tolower((unsigned char)c);
+    static const std::pair<const char*, const char*> alias[] = {
+        {"c++", "cpp"}, {"cxx", "cpp"}, {"shell", "sh"}, {"bash", "sh"}, {"zsh", "sh"}, {"console", "sh"},
+        {"python", "py"}, {"python3", "py"}, {"javascript", "js"}, {"typescript", "ts"}, {"rust", "rs"},
+        {"golang", "go"}, {"ruby", "rb"}, {"yml", "yaml"}, {"markdown", "md"}, {"kotlin", "kt"}, {"csharp", "cs"},
+        {"c#", "cs"}, {"objective-c", "m"}, {"perl", "pl"}, {"html", "html"}, {"diff", "diff"}, {"patch", "diff"}};
+    for (auto& a : alias)
+        if (tag == a.first) tag = a.second;
+    if (tag.empty()) return nullptr;
+    const syntax::Lang* l = syntax::detect("x." + tag, "", "");
+    if (!l) l = syntax::detect(tag, "", "");   // Makefile, Dockerfile, CMakeLists.txt
+    return l && !syntax::prose(l) ? l : nullptr;
+}
+
+const char* calloutSymbol(md::Callout c) {
+    switch (c) {
+    case md::Note: return "info.circle";
+    case md::Tip: return "bolt.fill";
+    case md::Important: return "exclamationmark.bubble.fill";
+    case md::Warning: return "exclamationmark.triangle.fill";
+    case md::Caution: return "exclamationmark.shield.fill";
+    default: return "";
     }
-    // prose; Markdown's headings, lists and code blocks set apart
-    bool md = lang_ != nullptr, fence = false;
+}
+
+Color calloutColor(md::Callout c) {
+    bool d = isDark();
+    switch (c) {
+    case md::Note: return d ? Color::rgb(88, 166, 255) : Color::rgb(9, 105, 218);
+    case md::Tip: return d ? Color::rgb(63, 185, 80) : Color::rgb(26, 127, 55);
+    case md::Important: return d ? Color::rgb(171, 125, 248) : Color::rgb(130, 80, 223);
+    case md::Warning: return d ? Color::rgb(210, 153, 34) : Color::rgb(154, 103, 0);
+    case md::Caution: return d ? Color::rgb(248, 81, 73) : Color::rgb(207, 34, 46);
+    default: return fg(0.2f);
+    }
+}
+
+std::string calloutTitle(md::Callout c) {
+    switch (c) {
+    case md::Note: return tr("Note");
+    case md::Tip: return tr("Tip");
+    case md::Important: return tr("Important");
+    case md::Warning: return tr("Warning");
+    case md::Caution: return tr("Caution");
+    default: return "";
+    }
+}
+
+} // namespace
+
+void QuickLook::layoutRows(float width, float cw) {
+    rows_.clear();
+    shapes_.clear();
+    rowsW_ = width;
+    if (markdown()) layoutMarkdown(width, cw);
+    else layoutCode(width, cw, lang_ == nullptr || syntax::monospaced(lang_));
+    docH_ = rows_.empty() ? 0 : rows_.back().y + rows_.back().lh;
+    for (const Shape& sh : shapes_) docH_ = std::max(docH_, sh.r.bottom());
+}
+
+void QuickLook::layoutCode(float width, float cw, bool plain) {
+    const float fs = 12, lh = 17;
+    int cols = std::max(10, (int)(width / std::max(1.f, cw)));
+    float y = 0;
     for (size_t li = 0; li < lines_.size(); li++) {
-        std::string s = lines_[li];
-        text::Font f = Regular;
-        float size = 13, lh = 20, before = 0;
-        Color c = fg(0.86f);
-        if (md) {
-            if (s.rfind("```", 0) == 0 || s.rfind("~~~", 0) == 0) {
-                fence = !fence;
-                y += 6;
-                continue;
-            }
-            if (fence) {
-                f = Mono;
-                size = 12;
-                lh = 17;
-                c = fg(0.75f);
-            } else if (s.rfind("# ", 0) == 0) {
-                s = s.substr(2), f = Semibold, size = 22, lh = 30, before = 8;
-            } else if (s.rfind("## ", 0) == 0) {
-                s = s.substr(3), f = Semibold, size = 18, lh = 26, before = 6;
-            } else if (s.rfind("### ", 0) == 0 || s.rfind("#### ", 0) == 0) {
-                s = s.substr(s.find(' ') + 1), f = Semibold, size = 15, lh = 22, before = 4;
-            } else {
-                size_t k = s.find_first_not_of(' ');
-                if (k != std::string::npos && k + 1 < s.size() && (s[k] == '-' || s[k] == '*' || s[k] == '+') && s[k + 1] == ' ')
-                    s = s.substr(0, k) + "•  " + s.substr(k + 2);   // a list item
-                else if (k != std::string::npos && s[k] == '>')
-                    c = fg(0.55f);   // a quote
-            }
-            if (!fence) {   // **bold**, `code`, [links](url) and the like: their marks left out
-                std::string o;
-                for (size_t i = 0; i < s.size(); i++) {
-                    if (s[i] == ']' && i + 1 < s.size() && s[i + 1] == '(') {   // [text](url): the text
-                        size_t e = s.find(')', i + 2);
-                        if (e != std::string::npos) {
-                            size_t open = o.rfind('[');
-                            if (open != std::string::npos) o.erase(open, 1);
-                            i = e;
-                            continue;
-                        }
-                    }
-                    if (s[i] == '`' || (s[i] == '*' && i + 1 < s.size() && s[i + 1] == '*')) {
-                        if (s[i] == '*') i++;
-                        continue;
-                    }
-                    o += s[i];
+        const std::string& s = lines_[li];
+        for (const GridRow& g : gridRows(s, cols, !plain)) {
+            Row row;
+            row.y = y;
+            row.lh = lh;
+            if (g.hang == 0 && g.from == 0) row.number = (int)li;
+            if (li < spans_.size())
+                for (const auto& sp : spans_[li]) {
+                    int a = std::max(sp.from, (int)g.from), b = std::min(sp.to, (int)g.to);
+                    if (b <= a) continue;
+                    Run r;
+                    r.text = s.substr(a, b - a);
+                    r.font = Mono;
+                    r.size = fs;
+                    r.x = (g.hang + cells(s, g.from, a)) * cw;
+                    r.w = (cells(s, a, b) + 1) * cw;
+                    r.color = plain ? fg(0.86f) : codeColor(sp.kind);
+                    row.runs.push_back(std::move(r));
                 }
-                s = o;
-            }
-        }
-        y += before;
-        std::vector<std::string> parts = f == Mono ? std::vector<std::string>{s} : wrapText(f, size, s, width);
-        if (parts.empty()) parts.push_back("");
-        for (auto& p : parts) {
-            Row r;
-            r.line = (int)li;
-            r.text = p;
-            r.font = f;
-            r.size = size;
-            r.lh = lh;
-            r.color = c;
-            r.y = y;
+            rows_.push_back(std::move(row));
             y += lh;
-            rows_.push_back(r);
         }
     }
 }
 
+// spans set in lines no wider than width: at spaces, else (Thai, long words) where wrapText would
+std::vector<std::vector<QuickLook::Run>> QuickLook::wrapRuns(const md::Spans& spans, float width, text::Font font, float size, Color color) {
+    std::vector<std::vector<Run>> lines(1);
+    float x = 0;
+    auto trimEnd = [&] {   // a line doesn't end in spaces
+        auto& l = lines.back();
+        while (!l.empty()) {
+            Run& r = l.back();
+            if (r.deco & (DecoCode | DecoBadge)) break;
+            size_t e = r.text.find_last_not_of(' ');
+            if (e == std::string::npos) {
+                x = r.x;
+                l.pop_back();
+                continue;
+            }
+            if (e + 1 < r.text.size()) {
+                r.text.erase(e + 1);
+                r.w = ts().measure(r.font, r.size, r.text);
+            }
+            break;
+        }
+    };
+    auto newLine = [&] {
+        trimEnd();
+        lines.emplace_back();
+        x = 0;
+    };
+    for (const md::Span& sp : spans) {
+        if (sp.text == "\n") {
+            newLine();
+            continue;
+        }
+        Run proto;
+        proto.font = font;
+        proto.size = size;
+        proto.color = color;
+        if (sp.style & md::Bold) proto.font = font == Regular ? Semibold : Bold;
+        if (sp.style & md::Code) {
+            proto.font = Mono;
+            proto.size = size - 1.5f;
+            proto.deco |= DecoCode;
+        }
+        if (sp.style & md::Badge) {
+            proto.font = Medium;
+            proto.size = size - 2;
+            proto.deco |= DecoBadge;
+        }
+        if (sp.style & md::Strike) proto.deco |= DecoStrike;
+        if (sp.style & md::Link) proto.color = isDark() ? Color{0.45f, 0.68f, 1.f, 1} : kAccent;
+        float pad = (proto.deco & DecoBadge) ? 14 : (proto.deco & DecoCode) ? 8 : 0;   // a capsule's room
+        // the pieces: words with the spaces after them; code and badges whole (unless too long)
+        std::vector<std::string> toks;
+        if (proto.deco & (DecoCode | DecoBadge) && ts().measure(proto.font, proto.size, sp.text) + pad <= width) {
+            toks.push_back(sp.text);
+        } else {
+            size_t p = 0;
+            while (p < sp.text.size()) {
+                size_t e = sp.text.find(' ', p);
+                e = e == std::string::npos ? sp.text.size() : sp.text.find_first_not_of(' ', e);
+                if (e == std::string::npos) e = sp.text.size();
+                toks.push_back(sp.text.substr(p, e - p));
+                p = e;
+            }
+        }
+        for (std::string tok : toks) {
+            while (!tok.empty()) {
+                if (x == 0 && !(proto.deco & DecoCode)) {   // no spaces at a line's start
+                    size_t k = tok.find_first_not_of(' ');
+                    if (k == std::string::npos) break;
+                    tok.erase(0, k);
+                }
+                std::string word = tok.substr(0, tok.find_last_not_of(' ') + 1);
+                float ww = ts().measure(proto.font, proto.size, word) + pad;
+                if (x + ww > width && x > 0 && ww <= width * 0.3f) {   // a short word: on the next line
+                    newLine();
+                    continue;
+                }
+                std::string piece = tok;
+                if (x + ww > width) {   // too long for what is left: as much as fits here, the rest after
+                    auto parts = wrapText(proto.font, proto.size, word, std::max(8.f, width - x - pad));
+                    if (parts.empty() || parts[0].empty() || (x > 0 && ts().measure(proto.font, proto.size, parts[0]) + pad > width - x)) {
+                        newLine();
+                        continue;
+                    }
+                    piece = parts[0];
+                    tok = tok.substr(std::min(tok.size(), piece.size()));
+                } else {
+                    tok.clear();
+                }
+                float pw = ts().measure(proto.font, proto.size, piece) + pad;
+                auto& l = lines.back();
+                if (!l.empty() && l.back().font == proto.font && l.back().size == proto.size && l.back().deco == proto.deco &&
+                    !(proto.deco & (DecoCode | DecoBadge)) && l.back().color.r == proto.color.r && l.back().color.b == proto.color.b) {
+                    l.back().text += piece;   // more of the same run
+                    l.back().w = ts().measure(proto.font, proto.size, l.back().text);
+                } else {
+                    Run r = proto;
+                    r.text = piece;
+                    r.x = x;
+                    r.w = pw;
+                    l.push_back(std::move(r));
+                }
+                x = l.back().x + l.back().w;
+                if (proto.deco & DecoBadge) x += 4;   // badges side by side: a little apart
+                if (!tok.empty()) newLine();
+            }
+        }
+    }
+    trimEnd();
+    if (lines.size() > 1 && lines.back().empty()) lines.pop_back();
+    return lines;
+}
+
+void QuickLook::layoutMarkdown(float width, float cw) {
+    std::vector<md::Block> blocks = md::parse(lines_);
+    const float W = std::min(width, 760.f);
+    column_ = W;
+    float y = 0;
+    const md::Block* prev = nullptr;
+    // the bars (and tints) of the quotes next to each other: drawn once the run's extent is known
+    struct QuoteRun { int id; float y0, y1; md::Callout c; };
+    std::vector<QuoteRun> quotes;
+    auto put = [&](const std::vector<std::vector<Run>>& lines, float x, float lh) {
+        for (const auto& l : lines) {
+            Row row;
+            row.y = y;
+            row.lh = lh;
+            for (Run r : l) {
+                r.x += x;
+                row.runs.push_back(std::move(r));
+            }
+            rows_.push_back(std::move(row));
+            y += lh;
+        }
+    };
+    const Color ink = fg(0.88f), dim = fg(0.6f);
+    for (const md::Block& b : blocks) {
+        // the space before it
+        float gap = prev == nullptr ? 0 : 12;
+        if (b.kind == md::Heading) gap = prev ? (b.level <= 2 ? 22 : 16) : 0;
+        else if (b.kind == md::Item && prev && prev->kind == md::Item) gap = b.tight ? 4 : 8;
+        else if (b.kind == md::Quote && prev && prev->kind == md::Quote && prev->quoteRun == b.quoteRun) gap = 8;
+        else if (prev && prev->kind == md::Heading) gap = 8;
+        // a quote (a callout's tint reaches 6 px out) apart from what is around it
+        if (prev && ((b.kind == md::Quote) != (prev->kind == md::Quote) || (b.kind == md::Quote && prev->quoteRun != b.quoteRun)))
+            gap = std::max(gap, (b.kind == md::Quote && b.callout) || (prev->kind == md::Quote && prev->callout) ? 22.f : 14.f);
+        y += gap;
+        switch (b.kind) {
+        case md::Para: put(wrapRuns(b.spans, W, Regular, 13.5f, ink), 0, 21); break;
+        case md::Heading: {
+            static const float size[] = {0, 24, 19, 16, 14, 13.5f, 13};
+            static const float lh[] = {0, 32, 27, 23, 21, 20, 20};
+            int lv = std::clamp(b.level, 1, 6);
+            put(wrapRuns(b.spans, W, lv == 1 ? Bold : Semibold, size[lv], lv == 6 ? dim : fg(0.95f)), 0, lh[lv]);
+            if (lv <= 2) {   // a hairline under the big ones
+                y += 6;
+                shapes_.push_back({ShapeFill, {0, y, W, 1}, 0, fg(0.12f)});
+                y += 1;
+            }
+            break;
+        }
+        case md::Item: {
+            float indent = b.level * 22.f;
+            float mw = b.marker == "•" ? 18 : std::max(22.f, ts().measure(Regular, 13.5f, b.marker) + 8);
+            if (b.task >= 0) mw = 24;
+            float top = y;
+            auto lines = wrapRuns(b.spans, std::max(60.f, W - indent - mw), Regular, 13.5f, b.task == 1 ? dim : ink);
+            put(lines, indent + mw, 21);
+            if (b.task >= 0) {
+                shapes_.push_back({ShapeCheck, {indent + 1, top + 4, 13, 13}, 3.5f, kAccent, "", b.task == 1});
+            } else {
+                static const char* bullets[] = {"•", "◦", "▪"};
+                Row& first = rows_[rows_.size() - lines.size()];
+                Run m;
+                m.text = b.marker == "•" ? bullets[b.level % 3] : b.marker;
+                m.font = Regular;
+                m.size = 13.5f;
+                m.color = fg(0.5f);
+                m.w = mw - 6;
+                m.x = indent + (b.marker == "•" ? 3 : 0);
+                first.runs.insert(first.runs.begin(), std::move(m));
+            }
+            break;
+        }
+        case md::Quote: {
+            float top = y;
+            if (b.title) {
+                Color c = calloutColor(b.callout);
+                shapes_.push_back({ShapeSymbol, {16, y + 3, 15, 15}, 0, c, calloutSymbol(b.callout)});
+                put({{Run{calloutTitle(b.callout), Semibold, 13.5f, 0, 0, c, 0}}}, 38, 21);
+            } else {
+                put(wrapRuns(b.spans, W - 32, Regular, 13.5f, b.callout ? ink : fg(0.68f)), b.callout ? 16 : 16, 21);
+            }
+            if (!quotes.empty() && quotes.back().id == b.quoteRun) quotes.back().y1 = y;
+            else quotes.push_back({b.quoteRun, top, y, b.callout});
+            break;
+        }
+        case md::CodeBlock: {
+            const syntax::Lang* l = fenceLang(b.lang);
+            auto spans = syntax::highlight(l, b.code);
+            const float padX = 14, padY = 10, lh = 18;
+            float top = y;
+            shapes_.push_back({ShapeFill, {0, top, W, 0}, 8, fg(isDark() ? 0.06f : 0.045f)});
+            size_t box = shapes_.size() - 1;
+            y += padY;
+            if (!b.lang.empty() && l) {   // the language, small, top right
+                std::string name = syntax::name(l);
+                Row tag;
+                tag.y = top + 6;
+                tag.lh = 14;
+                float tw = ts().measure(Medium, 10.5f, name);
+                tag.runs.push_back(Run{name, Medium, 10.5f, W - padX - tw, tw, fg(0.38f), 0});
+                rows_.push_back(std::move(tag));
+            }
+            int cols = std::max(10, (int)((W - 2 * padX) / std::max(1.f, cw)));
+            for (size_t li = 0; li < b.code.size(); li++) {
+                const std::string& s = b.code[li];
+                for (const GridRow& g : gridRows(s, cols, l != nullptr)) {
+                    Row row;
+                    row.y = y;
+                    row.lh = lh;
+                    for (const auto& sp : spans[li]) {
+                        int a = std::max(sp.from, (int)g.from), e = std::min(sp.to, (int)g.to);
+                        if (e <= a) continue;
+                        row.runs.push_back(Run{s.substr(a, e - a), Mono, 12, padX + (g.hang + cells(s, g.from, a)) * cw,
+                                               (cells(s, a, e) + 1) * cw, l ? codeColor(sp.kind) : fg(0.84f), 0});
+                    }
+                    rows_.push_back(std::move(row));
+                    y += lh;
+                }
+            }
+            if (b.code.empty()) y += lh;
+            y += padY;
+            shapes_[box].r.h = y - top;
+            break;
+        }
+        case md::Rule:
+            y += 8;
+            shapes_.push_back({ShapeFill, {0, y, W, 1}, 0, fg(0.14f)});
+            y += 9;
+            break;
+        case md::Table: {
+            size_t cols = b.align.size();
+            if (cols == 0 || b.rows.empty()) break;
+            const float cellPad = 10, lh = 20;
+            // each column as wide as its widest cell; squeezed (and wrapped) when they don't all fit
+            std::vector<float> want(cols, 40);
+            for (size_t ri = 0; ri < b.rows.size(); ri++)
+                for (size_t c = 0; c < cols; c++) {
+                    float w = 0;
+                    for (const auto& sp : b.rows[ri][c]) w += ts().measure((sp.style & md::Bold) || ri == 0 ? Semibold : Regular, 13, sp.text);
+                    want[c] = std::max(want[c], std::min(w, 420.f) + 2 * cellPad + 2);
+                }
+            float sum = 0;
+            for (float w : want) sum += w;
+            std::vector<float> colW = want;
+            if (sum > W) {   // the narrow ones keep their width; the wide ones share what is left
+                float fair = W / cols, fixed = 0, wide = 0;
+                for (float w : want) (w <= fair ? fixed : wide) += w;
+                for (size_t c = 0; c < cols; c++)
+                    if (want[c] > fair) colW[c] = std::max(48.f, want[c] / wide * (W - fixed));
+                sum = 0;
+                for (float w : colW) sum += w;
+            }
+            float tableW = std::min(sum, W), top = y;
+            for (size_t ri = 0; ri < b.rows.size(); ri++) {
+                std::vector<std::vector<std::vector<Run>>> cells;
+                size_t n = 1;
+                for (size_t c = 0; c < cols; c++) {
+                    cells.push_back(wrapRuns(b.rows[ri][c], colW[c] - 2 * cellPad, ri == 0 ? Semibold : Regular, 13, ri == 0 ? fg(0.95f) : ink));
+                    n = std::max(n, cells.back().size());
+                }
+                float rowTop = y, rowH = n * lh + 12;
+                if (ri == 0) shapes_.push_back({ShapeFill, {0, rowTop, tableW, rowH}, 0, fg(0.05f)});
+                else shapes_.push_back({ShapeFill, {0, rowTop, tableW, 1}, 0, fg(0.1f)});
+                for (size_t k = 0; k < n; k++) {
+                    Row row;
+                    row.y = rowTop + 6 + k * lh;
+                    row.lh = lh;
+                    float cx = 0;
+                    for (size_t c = 0; c < cols; c++) {
+                        if (k < cells[c].size()) {
+                            const auto& line = cells[c][k];
+                            float lw = line.empty() ? 0 : line.back().x + line.back().w;
+                            float room = colW[c] - 2 * cellPad;
+                            float off = b.align[c] == 1 ? (room - lw) / 2 : b.align[c] == 2 ? room - lw : 0;
+                            for (Run r : line) {
+                                r.x += cx + cellPad + std::max(0.f, off);
+                                row.runs.push_back(std::move(r));
+                            }
+                        }
+                        cx += colW[c];
+                    }
+                    rows_.push_back(std::move(row));
+                }
+                y = rowTop + rowH;
+            }
+            float cx = 0;
+            for (size_t c = 0; c + 1 < cols; c++) {   // the lines between the columns
+                cx += colW[c];
+                shapes_.push_back({ShapeFill, {cx, top, 1, y - top}, 0, fg(0.1f)});
+            }
+            shapes_.push_back({ShapeBorder, {0, top, tableW, y - top}, 6, fg(0.14f)});
+            break;
+        }
+        }
+        prev = &b;
+    }
+    for (const QuoteRun& q : quotes) {   // under the text: a callout's tint, the bar
+        if (q.c != md::NoCallout) {
+            Color t = calloutColor(q.c);
+            t.a = 0.08f;
+            shapes_.insert(shapes_.begin(), {ShapeFill, {0, q.y0 - 6, W, q.y1 - q.y0 + 12}, 6, t});
+        }
+        shapes_.push_back({ShapeFill, {0, q.y0 - (q.c ? 6 : 0), 3, q.y1 - q.y0 + (q.c ? 12 : 0)}, 1.5f, q.c ? calloutColor(q.c) : fg(0.2f)});
+    }
+}
+
 void QuickLook::buildText(ui::Node& area, const Rect& W) {
+    auto& L = layout();
     auto& R = r();
-    bool code = !syntax::prose(lang_);
-    bool numbers = code && !syntax::monospaced(lang_);
-    const float pad = 18, top = kTitleH + 8, fs = 12;
+    bool md = markdown();
+    bool numbers = !md && lang_ && !syntax::monospaced(lang_);
+    const float pad = md ? 28 : 18, top = kTitleH + (md ? 14 : 8), fs = 12, bottom = 44;
     float cw = ts().measure(Mono, fs, "M");
     int digits = (int)std::to_string(std::max<size_t>(1, lines_.size())).size();
     float gutter = numbers ? std::max(2, digits) * cw + 16 : 0;
-    float width = W.w - 2 * pad - gutter - 10;
-    if (rowsW_ != width) layoutRows(width, code, cw);
-    float total = rows_.empty() ? 0 : rows_.back().y + rows_.back().lh;
+    float width = W.w - 2 * pad - gutter - 8;
+    if (rowsW_ != width) layoutRows(width, cw);
+    viewH_ = W.h;
+    maxScroll_ = std::max(0.f, docH_ + top + bottom - W.h);
+    scroll_ = std::clamp(scroll_, 0.f, maxScroll_);
     if (lines_.empty()) {
-        area.add(layout().label(tr("(empty document)"), Regular, 13, fg(0.35f)).margin(YGEdgeTop, top).margin(YGEdgeLeft, pad));
+        area.center();
+        area.add(L.label(tr("(empty document)"), Regular, 13, fg(0.35f)));
         return;
     }
-    area.onPaint([this, &R, code, numbers, pad, top, fs, cw, gutter, total](const Rect& f) {
-        maxScroll_ = std::max(0.f, total + top + 18 - f.h);
-        scroll_ = std::clamp(scroll_, 0.f, maxScroll_);
+    area.onPaint([this, &R, md, numbers, pad, top, fs, gutter](const Rect& f) {
         float y0 = f.y + top - scroll_;
+        float x0 = md ? f.x + std::max(pad, (f.w - column_) / 2) : f.x + pad + gutter;
+        // (clip() holds in the children, not this node's own drawing.) Nothing under the window's
+        // controls: the text scrolls away below them
+        R.pushClip({f.x, f.y + kTitleH, f.w, f.h - kTitleH});
+        if (numbers) R.rect({x0 - 9, f.y + top - 6, 1, f.h - top}, 0, fg(0.08f));   // the gutter's rule
+        for (const Shape& sh : shapes_) {
+            Rect r{x0 + sh.r.x, y0 + sh.r.y, sh.r.w, sh.r.h};
+            if (r.bottom() < f.y || r.y > f.bottom()) continue;
+            switch (sh.kind) {
+            case ShapeFill: R.rect(r, sh.radius, sh.c); break;
+            case ShapeBorder: R.rectBorder(r, sh.radius, Color::black(0), 1.f, sh.c); break;
+            case ShapeSymbol: symbol(r, sh.sym, sh.c, 0); break;
+            case ShapeCheck:
+                if (sh.on) {
+                    R.rect(r, sh.radius, sh.c);
+                    symbol(r.inset(2.5f, 2.5f), "checkmark", Color::white(), 0);
+                } else {
+                    R.rectBorder(r, sh.radius, Color::black(0), 1.2f, fg(0.35f));
+                }
+                break;
+            }
+        }
         // the first row in view
         auto it = std::upper_bound(rows_.begin(), rows_.end(), f.y - y0, [](float v, const Row& r) { return v < r.y + r.lh; });
-        float x0 = f.x + pad + gutter;
-        R.pushClip(f);   // (clip() holds in the children, not this node's own drawing)
-        if (numbers)   // the gutter's rule
-            R.rect({x0 - 9, f.y + top - 6, 1, f.h - top}, 0, fg(0.08f));
+        if (md) it = rows_.begin();   // (a code block's language tag sits out of order: few rows anyway)
         for (; it != rows_.end(); ++it) {
             const Row& row = *it;
             float y = y0 + row.y;
-            if (y > f.bottom()) break;
-            if (!code) {
-                ts().drawIn(R, row.font, row.size, {f.x + pad, y, f.w - 2 * pad, row.lh}, row.text, row.color, 0);
-                continue;
+            if (y > f.bottom()) {
+                if (md) continue;
+                break;
             }
-            const std::string& s = lines_[row.line];
-            if (numbers && row.from == 0)
-                ts().drawIn(R, Mono, fs - 1, {f.x + pad, y, gutter - 18, row.lh}, std::to_string(row.line + 1), fg(0.3f), 2);
-            if (row.line >= (int)spans_.size()) continue;
-            for (const auto& sp : spans_[row.line]) {
-                int a = std::max(sp.from, row.from), b = std::min(sp.to, row.to);
-                if (b <= a) continue;
-                float x = x0 + cells(s, row.from, a) * cw;
-                ts().drawIn(R, Mono, fs, {x, y, (cells(s, a, b) + 1) * cw, row.lh}, std::string_view(s).substr(a, b - a),
-                            codeColor(sp.kind), 0);
+            if (y + row.lh < f.y) continue;
+            if (row.number >= 0)
+                ts().drawIn(R, Mono, fs - 1, {f.x + pad, y, gutter - 18, row.lh}, std::to_string(row.number + 1), fg(0.3f), 2);
+            for (const Run& run : row.runs) {
+                Rect b{x0 + run.x, y, run.w, row.lh};
+                if (run.deco & DecoCode) {
+                    R.rect({b.x, b.y + 2, b.w, b.h - 4}, 4, fg(isDark() ? 0.1f : 0.07f));
+                    b = b.inset(4, 0);
+                } else if (run.deco & DecoBadge) {
+                    R.rect({b.x, b.y + 2.5f, b.w, b.h - 5}, (b.h - 5) / 2, fg(isDark() ? 0.12f : 0.08f));
+                    b = b.inset(7, 0);
+                }
+                ts().drawIn(R, run.font, run.size, b, run.text, run.color, 0);
+                if (run.deco & DecoStrike) R.rect({b.x, b.cy(), b.w, 1}, 0, run.color);
             }
         }
+        // the text fades out under the label at the bottom
+        Color c = isDark() ? (seeThrough() ? Color{0.105f, 0.105f, 0.115f, 0.88f} : Color::rgb(30, 30, 31))
+                           : (seeThrough() ? Color{0.97f, 0.97f, 0.975f, 0.92f} : Color::rgb(246, 246, 247));
+        Color c0 = c;
+        c0.a = 0;
+        R.rectGradient({f.x, f.bottom() - 46, f.w, 46}, 0, c0, c);
         R.popClip();
     });
+
+    // the overlay scroll bar, over the right edge (only when there is something to scroll)
+    if (maxScroll_ > 0) {
+        ui::Node& bar = L.box().absolute(W.w - 16, top - 6).size(16, W.h - (top - 6) - 6).hit("vscroll");
+        bar.onPaint([this, &R](const Rect& f) {
+            barTrack_ = f.inset(0, 3);
+            float view = viewH_, total = view + maxScroll_;
+            barKnobH_ = std::max(28.f, barTrack_.h * view / std::max(1.f, total));
+            barKnobY_ = barTrack_.y + (barTrack_.h - barKnobH_) * (maxScroll_ > 0 ? scroll_ / maxScroll_ : 0);
+            bool hot = hover() == "vscroll" || barDrag_;
+            bool near = mouseX() >= f.x - 24 && mouseX() <= f.right() + 2 && mouseY() >= f.y && mouseY() <= f.bottom();
+            float since = now() - barShownAt_;
+            float a = hot || near ? 1.f : since < 0.9f ? 1.f : std::max(0.f, 1 - (since - 0.9f) / 0.3f);
+            if (a > 0 && !hot && !near) animate();   // fading out
+            if (a <= 0) return;
+            float w = hot ? 9 : 6;
+            if (hot) R.rect({f.x + 1, barTrack_.y, f.w - 2, barTrack_.h}, 7, fg(0.06f * a));   // the track
+            R.rect({f.right() - w - 3.5f, barKnobY_, w, barKnobH_}, w / 2, fg((hot ? 0.48f : 0.36f) * a));
+        });
+        area.add(bar);
+    }
+
+    // what it is, small, at the bottom: the language and how long; the end shown of a big file isn't the end
+    std::string info = std::string(md ? tr("Markdown") : lang_ ? syntax::name(lang_) : tr("Plain Text")) + "  ·  " +
+                       trn("%1 line", "%1 lines", (long long)lines_.size());
+    if (truncated_) info += "  ·  " + tr("only the start is shown");
+    float iw = ts().measure(Medium, 11, info) + 20;
+    ui::Node& foot = L.box().absolute((W.w - iw) / 2, W.h - 30).size(iw, 20).center();
+    bool atEnd = scroll_ >= maxScroll_ - 1;
+    foot.onPaint([&R, atEnd](const Rect& f) {
+        R.rect(f, f.h / 2, isDark() ? Color{0.17f, 0.17f, 0.18f, atEnd ? 0.96f : 0.9f} : Color{1, 1, 1, atEnd ? 0.97f : 0.92f});
+        R.rectBorder(f, f.h / 2, Color::black(0), 1.f, fg(0.08f));
+    });
+    foot.add(L.label(info, Medium, 11, fg(0.55f)));
+    area.add(foot);
 }
 
 // ---- music: the cover, the title, artist and album, and the player

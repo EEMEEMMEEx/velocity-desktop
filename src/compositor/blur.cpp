@@ -3,8 +3,8 @@
 // A client marks part of its surface as glass with set_blur_region. Every output frame, for
 // each such surface, the compositor:
 //   1. renders everything in the scene *below* the surface (wallpaper, windows, shadows, other
-//      glass) into a half-resolution buffer, cropped to the region plus the blur's reach;
-//   2. halves it again with Kawase down-samples and runs a separable Gaussian on the small copy;
+//      glass) into a buffer, cropped to the region plus the blur's reach;
+//   2. halves it with anti-aliased down-samples and runs a separable Gaussian on the small copy;
 //   3. writes the result, with vibrancy (saturation), into a buffer the size of the region and
 //      shows it in a scene node placed directly under the surface.
 // The client then draws only its tint, rim and content with partial alpha on top - glass you
@@ -157,18 +157,21 @@ varying vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
 )";
 
-// dual-Kawase down-sample: 5 taps, half the size
+// down-sample to half the size: 13 taps (each a bilinear 2x2 average) spread over 6x6 source texels,
+// weighted like a small Gaussian - it anti-aliases, so thin lines and fine stripes don't turn into
+// blocks or shimmer as the window moves. (A 2x2 average - the old 5 taps a half texel out, which all
+// land on texel centres - lets them through.) uTexel: one source texel; 0 copies.
 static const char* kDown = R"(
 uniform SAMPLER uTex;
-uniform vec2 uHalf;
+uniform vec2 uTexel;
 varying vec2 vUv;
+vec4 at(float x, float y) { return texture2D(uTex, vUv + uTexel * vec2(x, y)); }
 void main() {
-    vec4 s = texture2D(uTex, vUv) * 4.0;
-    s += texture2D(uTex, vUv - uHalf);
-    s += texture2D(uTex, vUv + uHalf);
-    s += texture2D(uTex, vUv + vec2(uHalf.x, -uHalf.y));
-    s += texture2D(uTex, vUv - vec2(uHalf.x, -uHalf.y));
-    gl_FragColor = s / 8.0;
+    vec4 s = at(0.0, 0.0) * 0.125;
+    s += (at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0)) * 0.125;
+    s += (at(0.0, -2.0) + at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, 2.0)) * 0.0625;
+    s += (at(-2.0, -2.0) + at(2.0, -2.0) + at(-2.0, 2.0) + at(2.0, 2.0)) * 0.03125;
+    gl_FragColor = s;
 }
 )";
 
@@ -194,9 +197,12 @@ void main() {
 }
 )";
 
-// region-sized output: vibrancy, the client's alpha as mask, a whisper of grain
+// region-sized output: vibrancy, the client's alpha as mask, dither. The small blurred copy is
+// read with a cubic B-spline (4 bilinear taps) rather than bilinear: magnified 4-16x, bilinear
+// shows its grid as diamonds and creases in smooth light; the B-spline is smooth to the 2nd derivative.
 static const char* kFinal = R"(
 uniform sampler2D uBlur;
+uniform vec2 uBlurSize;  // texels
 uniform SAMPLER uMask;
 uniform float uHasMask;
 uniform vec4 uMap;      // blur uv  = vUv * zw + xy
@@ -204,11 +210,32 @@ uniform vec4 uMaskMap;  // mask uv  = vUv * zw + xy
 uniform float uSat;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec4 bspline(float t) {
+    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - t;
+    vec4 s = n * n * n;
+    float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
+    return vec4(x, y, z, 6.0 - x - y - z) / 6.0;
+}
+vec3 smoothSample(vec2 uv) {
+    vec2 p = uv * uBlurSize - 0.5;
+    vec2 f = fract(p);
+    p -= f;
+    vec4 wx = bspline(f.x), wy = bspline(f.y);
+    vec4 c = p.xxyy + vec2(-0.5, 1.5).xyxy;
+    vec4 s = vec4(wx.xz + wx.yw, wy.xz + wy.yw);
+    vec4 o = (c + vec4(wx.yw, wy.yw) / s) / uBlurSize.xxyy;
+    vec3 a = texture2D(uBlur, o.xz).rgb, b = texture2D(uBlur, o.yz).rgb;
+    vec3 d = texture2D(uBlur, o.xw).rgb, e = texture2D(uBlur, o.yw).rgb;
+    float sx = s.x / (s.x + s.y), sy = s.z / (s.z + s.w);
+    return mix(mix(e, d, sx), mix(b, a, sx), sy);
+}
 void main() {
-    vec3 c = texture2D(uBlur, vUv * uMap.zw + uMap.xy).rgb;
+    vec3 c = smoothSample(vUv * uMap.zw + uMap.xy);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = clamp(mix(vec3(l), c, uSat), 0.0, 1.0);
-    c += (hash(floor(gl_FragCoord.xy)) - 0.5) / 255.0;   // no banding in smooth gradients
+    // triangular dither, one step either way: no bands in the slow gradients a blur makes
+    vec2 q = floor(gl_FragCoord.xy);
+    c += (hash(q) + hash(q + 17.31) - 1.0) / 255.0;
     float m = 1.0;
     if (uHasMask > 0.5) m = clamp(texture2D(uMask, vUv * uMaskMap.zw + uMaskMap.xy).a * 48.0, 0.0, 1.0);
     gl_FragColor = vec4(clamp(c, 0.0, 1.0) * m, m);
@@ -527,6 +554,123 @@ bool Server::initBlurGL() {
     return true;
 }
 
+// Down-sample src (w x h) with kDown until the blur left to do is 2.5-5 texels, then a separable
+// Gaussian; the blurred copy is a level of `levels` (returned; w, h: its size). sigmaPx is in src
+// texels. The down-samples and the B-spline the final pass reads with blur a little themselves:
+// the Gaussian does only the rest, so the strength is the same however many halvings it took.
+static const Level& blurLevels(BlurGL* g, std::vector<Level>& levels, GLenum srcTarget, GLuint srcTex, int& w, int& h,
+                               float sigmaPx) {
+    int downs = 0;
+    float sig = sigmaPx;
+    while (sig > 5.f && downs < 5 && w >> (downs + 1) >= 4 && h >> (downs + 1) >= 4) {
+        sig /= 2;
+        downs++;
+    }
+    if (levels.size() < (size_t)downs + 2) levels.resize(downs + 2);
+    for (int i = 0; i < downs; i++) {
+        int nw = std::max(1, (w + 1) / 2), nh = std::max(1, (h + 1) / 2);
+        Level& L = levels[i];
+        ensureLevel(L, nw, nh);
+        GLuint prog = g->down[srcTarget == GL_TEXTURE_EXTERNAL_OES ? 1 : 0];
+        if (!prog) {
+            downs = i;
+            break;
+        }
+        glUseProgram(prog);
+        sampling(srcTarget, srcTex);
+        glUniform1i(glGetUniformLocation(prog, "uTex"), 0);
+        glUniform2f(glGetUniformLocation(prog, "uTexel"), 1.f / w, 1.f / h);
+        glBindFramebuffer(GL_FRAMEBUFFER, L.fbo);
+        glViewport(0, 0, nw, nh);
+        quad();
+        srcTarget = GL_TEXTURE_2D;
+        srcTex = L.tex;
+        w = nw;
+        h = nh;
+    }
+    sig = sigmaPx / float(1 << downs);
+    if (srcTarget != GL_TEXTURE_2D) {
+        // no down-sample happened and the source is an external texture: copy it once
+        Level& L = levels[downs];
+        ensureLevel(L, w, h);
+        if (g->down[1]) {
+            glUseProgram(g->down[1]);
+            sampling(srcTarget, srcTex);
+            glUniform1i(glGetUniformLocation(g->down[1], "uTex"), 0);
+            glUniform2f(glGetUniformLocation(g->down[1], "uTexel"), 0.f, 0.f);
+            glBindFramebuffer(GL_FRAMEBUFFER, L.fbo);
+            glViewport(0, 0, w, h);
+            quad();
+        }
+        srcTarget = GL_TEXTURE_2D;
+        srcTex = L.tex;
+    }
+    // what is blurred already, in texels of this level: each kDown ~1.75 of its source texels^2
+    // (summed over the halvings, ~0.58 of these), the final B-spline 1/3
+    float have = (downs ? 1.75f / 3.f * (1.f - std::pow(0.25f, (float)downs)) : 0.f) + 1.f / 3.f;
+    float gs = std::sqrt(std::max(0.25f, sig * sig - have));
+    // separable Gaussian: src -> tmp (horizontal) -> a level of our own (vertical)
+    Level& tmp = levels[downs + 1];
+    Level& dst = levels[downs];
+    ensureLevel(tmp, w, h);
+    ensureLevel(dst, w, h);
+    glUseProgram(g->gauss);
+    glUniform1i(glGetUniformLocation(g->gauss, "uTex"), 0);
+    glUniform1f(glGetUniformLocation(g->gauss, "uSigma"), gs);
+    sampling(GL_TEXTURE_2D, srcTex);
+    glUniform2f(glGetUniformLocation(g->gauss, "uStep"), 1.f / w, 0.f);
+    glBindFramebuffer(GL_FRAMEBUFFER, tmp.fbo);
+    glViewport(0, 0, w, h);
+    quad();
+    sampling(GL_TEXTURE_2D, tmp.tex);
+    glUniform2f(glGetUniformLocation(g->gauss, "uStep"), 0.f, 1.f / h);
+    glBindFramebuffer(GL_FRAMEBUFFER, dst.fbo);
+    quad();
+    return dst;
+}
+
+wlr_buffer* Server::blurredCopy(wlr_buffer* src, int w, int h, float sigma, float saturation) {
+    if (!blurGL || lite || !src) return nullptr;
+    BlurGL* g = blurGL;
+    const wlr_drm_format* fmt = argbFormat(this);
+    wlr_buffer* out = fmt ? wlr_allocator_create_buffer(allocator, w, h, fmt) : nullptr;
+    wlr_texture* tex = out ? wlr_texture_from_buffer(renderer, src) : nullptr;
+    if (!tex) {
+        if (out) wlr_buffer_drop(out);
+        return nullptr;
+    }
+    wlr_gles2_texture_attribs a{};
+    wlr_gles2_texture_get_attribs(tex, &a);
+    std::vector<Level> levels;
+    g->begin();
+    GLuint outFbo = wlr_gles2_renderer_get_buffer_fbo(renderer, out);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glActiveTexture(GL_TEXTURE0);
+    int lw = w, lh = h;
+    const Level& dst = blurLevels(g, levels, a.target, a.tex, lw, lh, sigma);
+    GLuint fin = g->fin[0];
+    glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
+    glViewport(0, 0, w, h);
+    glUseProgram(fin);
+    sampling(GL_TEXTURE_2D, dst.tex);
+    glUniform1i(glGetUniformLocation(fin, "uBlur"), 0);
+    glUniform2f(glGetUniformLocation(fin, "uBlurSize"), (float)dst.w, (float)dst.h);
+    glUniform1i(glGetUniformLocation(fin, "uMask"), 1);
+    glUniform1f(glGetUniformLocation(fin, "uHasMask"), 0.f);
+    glUniform4f(glGetUniformLocation(fin, "uMap"), 0.f, 0.f, 1.f, 1.f);
+    glUniform4f(glGetUniformLocation(fin, "uMaskMap"), 0.f, 0.f, 1.f, 1.f);
+    glUniform1f(glGetUniformLocation(fin, "uSat"), saturation);
+    quad();
+    for (Level& l : levels) {
+        if (l.fbo) glDeleteFramebuffers(1, &l.fbo);
+        if (l.tex) glDeleteTextures(1, &l.tex);
+    }
+    g->end();
+    wlr_texture_destroy(tex);
+    return out;
+}
+
 // ---------------------------------------------------------------------------- per frame
 
 // Everything drawn before `stop`, bottom to top, with layout coordinates.
@@ -801,12 +945,14 @@ static bool updateOne(Server* s, BlurSurf* b) {
 
     int outW = std::max(1, (int)std::ceil(E.width * scale)), outH = std::max(1, (int)std::ceil(E.height * scale));
     if (!b->cap && !b->chain && b->levels.empty())
-        adoptBlurSpare(b, (int)std::ceil(C.width * scale / 2), (int)std::ceil(C.height * scale / 2), outW, outH);
+        adoptBlurSpare(b, (int)std::ceil(C.width * scale), (int)std::ceil(C.height * scale), outW, outH);
 
-    // 1. capture at about half resolution (filling the whole capture buffer, whose size changes
-    // only in steps: see bucket)
-    int capW = bucket((int)std::ceil(C.width * scale / 2), b->cap ? b->capW : 0);
-    int capH = bucket((int)std::ceil(C.height * scale / 2), b->cap ? b->capH : 0);
+    // 1. capture at full resolution, filling the whole capture buffer (whose size changes only in
+    // steps: see bucket) - so a little magnified, never shrunk. Shrinking here (wlroots' bilinear, at
+    // whatever ratio the bucket gives) skips pixels: fine stripes and text came out as bands that
+    // crawled as things moved. kDown does the shrinking, filtered.
+    int capW = bucket((int)std::ceil(C.width * scale), b->cap ? b->capW : 0);
+    int capH = bucket((int)std::ceil(C.height * scale), b->cap ? b->capH : 0);
     if (!b->cap || b->capW != capW || b->capH != capH) {
         if (b->capTex) wlr_texture_destroy(b->capTex);
         if (b->cap) wlr_buffer_drop(b->cap);
@@ -852,68 +998,10 @@ static bool updateOne(Server* s, BlurSurf* b) {
     glDisable(GL_SCISSOR_TEST);
     glActiveTexture(GL_TEXTURE0);
 
-    // 2. down-sample until sigma is ~3.5 texels, then Gaussian
+    // 2. down-sample, then a Gaussian on the small copy
     float sigmaPx = s->blurSigma * (kx + ky) / 2;   // in capture texels
-    int downs = 0;
-    while (sigmaPx > 3.5f && downs < 4 && capW >> (downs + 1) >= 4 && capH >> (downs + 1) >= 4) {
-        sigmaPx /= 2;
-        downs++;
-    }
-    if (b->levels.size() < (size_t)downs + 2) b->levels.resize(downs + 2);
-    GLenum srcTarget = capA.target;
-    GLuint srcTex = capA.tex;
     int w = capW, h = capH;
-    for (int i = 0; i < downs; i++) {
-        int nw = std::max(1, (w + 1) / 2), nh = std::max(1, (h + 1) / 2);
-        Level& L = b->levels[i];
-        ensureLevel(L, nw, nh);
-        GLuint prog = g->down[srcTarget == GL_TEXTURE_EXTERNAL_OES ? 1 : 0];
-        if (!prog) break;
-        glUseProgram(prog);
-        sampling(srcTarget, srcTex);
-        glUniform1i(glGetUniformLocation(prog, "uTex"), 0);
-        glUniform2f(glGetUniformLocation(prog, "uHalf"), 0.5f / w, 0.5f / h);
-        glBindFramebuffer(GL_FRAMEBUFFER, L.fbo);
-        glViewport(0, 0, nw, nh);
-        quad();
-        srcTarget = GL_TEXTURE_2D;
-        srcTex = L.tex;
-        w = nw;
-        h = nh;
-    }
-    if (srcTarget != GL_TEXTURE_2D) {
-        // no down-sample happened and the capture is an external texture: copy it once
-        Level& L = b->levels[downs];
-        ensureLevel(L, w, h);
-        if (g->down[1]) {
-            glUseProgram(g->down[1]);
-            sampling(srcTarget, srcTex);
-            glUniform1i(glGetUniformLocation(g->down[1], "uTex"), 0);
-            glUniform2f(glGetUniformLocation(g->down[1], "uHalf"), 0.f, 0.f);
-            glBindFramebuffer(GL_FRAMEBUFFER, L.fbo);
-            glViewport(0, 0, w, h);
-            quad();
-        }
-        srcTarget = GL_TEXTURE_2D;
-        srcTex = L.tex;
-    }
-    // separable Gaussian: src -> tmp (horizontal) -> a level of our own (vertical)
-    Level& tmp = b->levels[downs + 1 < (int)b->levels.size() ? downs + 1 : downs];
-    Level& dst = b->levels[downs];
-    ensureLevel(tmp, w, h);
-    ensureLevel(dst, w, h);
-    glUseProgram(g->gauss);
-    glUniform1i(glGetUniformLocation(g->gauss, "uTex"), 0);
-    glUniform1f(glGetUniformLocation(g->gauss, "uSigma"), std::max(0.5f, sigmaPx));
-    sampling(GL_TEXTURE_2D, srcTex);
-    glUniform2f(glGetUniformLocation(g->gauss, "uStep"), 1.f / w, 0.f);
-    glBindFramebuffer(GL_FRAMEBUFFER, tmp.fbo);
-    glViewport(0, 0, w, h);
-    quad();
-    sampling(GL_TEXTURE_2D, tmp.tex);
-    glUniform2f(glGetUniformLocation(g->gauss, "uStep"), 0.f, 1.f / h);
-    glBindFramebuffer(GL_FRAMEBUFFER, dst.fbo);
-    quad();
+    const Level& dst = blurLevels(g, b->levels, capA.target, capA.tex, w, h, sigmaPx);
 
     // 3. the region: vibrancy + mask, only inside the region's rectangles
     bool ext = maskTex && maskA.target == GL_TEXTURE_EXTERNAL_OES;
@@ -931,6 +1019,7 @@ static bool updateOne(Server* s, BlurSurf* b) {
     glActiveTexture(GL_TEXTURE0);
     sampling(GL_TEXTURE_2D, dst.tex);
     glUniform1i(glGetUniformLocation(fin, "uBlur"), 0);
+    glUniform2f(glGetUniformLocation(fin, "uBlurSize"), (float)dst.w, (float)dst.h);
     glActiveTexture(GL_TEXTURE1);
     if (maskTex) sampling(maskA.target, maskA.tex);
     glUniform1i(glGetUniformLocation(fin, "uMask"), 1);

@@ -1,5 +1,6 @@
 // velocity-terminal: a real terminal. Tabs in the title bar (shells and coding agents from the ⌄
 // menu), each a program on a PTY drawn by our own VT emulator (vt.h) on a card: selection and copy / paste, scrollback, mouse reporting, cursor shapes, the bell.
+#include "prefs.h"
 #include "pty.h"
 #include "sphere/app.h"
 #include "sphere/sysinfo.h"
@@ -27,7 +28,6 @@ constexpr float kTabH = 28, kTabMin = 80, kTabMax = 220, kTabR = 7;
 constexpr float kTabsX = 84;        // after the traffic lights
 constexpr float kInset = 4;         // the card inside the window
 constexpr float kPad = 10;          // the text inside the card
-constexpr float kFont = 13, kLine = 18;   // round(13 * 1.35)
 
 // ------------------------------------------------------------------ colours
 struct Pal {
@@ -212,6 +212,7 @@ struct Tab {
     std::string label;          // what was started: "zsh", "Claude Code"
     std::string proc;           // the foreground program now
     bool bell = false, dead = false;
+    bool ended = false;         // its program is gone and the tab stays (Settings ▸ Shell)
     int scroll = 0;             // lines back into the scrollback
     float scrollAcc = 0;
     int64_t lastTop = 0;
@@ -285,6 +286,13 @@ private:
     float cw_ = 8;
     Rect card_, grid_;
     Pal pal_ = palette(true);
+    float fontSize_ = 13, lineH_ = 18;   // Settings ▸ Text (applyPrefs)
+    bool glass_ = true, bellDot_ = true, keepEnded_ = false;
+    void applyPrefs();                   // the settings, to every tab
+    void openSettings() override {
+        withToken([](std::string token) { launch("terminal", {"--settings"}, token); });
+    }
+    std::string newTabShell() const;
     bool lastFocus_ = false;
     float blinkT0_ = 0;
     int blinkPhase_ = -1;
@@ -308,7 +316,40 @@ private:
 
 // ================================================================== tabs
 
+std::string TerminalApp::newTabShell() const {
+    std::string sh = terminalPrefs().str("shell");
+    if (!sh.empty() && access(sh.c_str(), X_OK) == 0) return sh;
+    return term::userShell();
+}
+
+// Settings (prefs.h): the font and spacing, colours, the cursor, the scrollback, to the tabs open
+void TerminalApp::applyPrefs() {
+    auto& P = terminalPrefs();
+    fontSize_ = std::clamp((float)P.num("fontSize"), 9.f, 28.f);
+    std::string sp = P.str("spacing");
+    lineH_ = std::round(fontSize_ * (sp == "compact" ? 1.2f : sp == "relaxed" ? 1.55f : 1.35f));
+    glass_ = P.flag("glass");
+    bellDot_ = P.flag("bellDot");
+    keepEnded_ = P.str("onExit") == "keep";
+    std::string c = P.str("cursor");
+    term::CursorShape shape = c == "underline" ? term::CursorShape::Underline : c == "bar" ? term::CursorShape::Beam
+                                                                                    : term::CursorShape::Block;
+    size_t lines = (size_t)std::clamp(P.num("scrollback"), 100, 1000000);
+    for (auto& t : tabs_) {
+        t->vt->setCursorDefault(shape, P.flag("cursorBlink"));
+        t->vt->setScrollback(lines);
+        t->scroll = std::min(t->scroll, (int)t->vt->historySize());
+        t->lastTop = t->vt->screenTop();
+    }
+    redraw();
+}
+
 void TerminalApp::started(const std::vector<std::string>& args) {
+    applyPrefs();
+    if (int fd = terminalPrefs().watch(); fd >= 0)
+        watchFd(fd, [this] {   // changed in the settings window: every window follows
+            if (terminalPrefs().changed()) applyPrefs();
+        });
     startCwd_ = sysinfo::homeDir();
     shells_ = term::installedShells();
     for (const Agent& a : kAgents)
@@ -324,7 +365,7 @@ void TerminalApp::started(const std::vector<std::string>& args) {
         std::string sh = term::userShell();
         newTab({sh, "-l", "-c", cmd}, "", baseName(args[i + 1]), startCwd_);
     } else {
-        newShellTab(term::userShell(), startCwd_);
+        newShellTab(newTabShell(), startCwd_);
     }
     if (tabs_.empty()) quit();
 }
@@ -332,7 +373,13 @@ void TerminalApp::started(const std::vector<std::string>& args) {
 bool TerminalApp::newTab(const std::vector<std::string>& argv, const std::string& argv0, const std::string& label, std::string cwd) {
     if (cwd.empty()) cwd = currentCwd();
     auto t = std::make_unique<Tab>();
-    t->vt = std::make_unique<term::Terminal>(cols_, rows_);
+    t->vt = std::make_unique<term::Terminal>(cols_, rows_, (size_t)std::clamp(terminalPrefs().num("scrollback"), 100, 1000000));
+    {
+        std::string c = terminalPrefs().str("cursor");
+        t->vt->setCursorDefault(c == "underline" ? term::CursorShape::Underline : c == "bar" ? term::CursorShape::Beam
+                                                                                     : term::CursorShape::Block,
+                                terminalPrefs().flag("cursorBlink"));
+    }
     t->label = label;
     std::string err;
     if (!t->pty.spawn(argv, argv0, cwd, cols_, rows_, &err)) {
@@ -401,6 +448,11 @@ void TerminalApp::readPty(Tab* t) {
         if (n < 0 && !t->dead) {   // the program is gone (and everything it started)
             t->dead = true;
             unwatchFd(t->pty.fd());
+            if (keepEnded_) {   // Settings ▸ Shell: the tab stays, saying so
+                t->ended = true;
+                std::string msg = "\r\n\x1b[2m[" + tr("Process completed") + "]\x1b[0m\r\n";
+                t->vt->feed(msg.data(), msg.size());
+            }
         }
         break;
     }
@@ -408,7 +460,7 @@ void TerminalApp::readPty(Tab* t) {
     int64_t top = t->vt->screenTop();
     if (t->scroll > 0) t->scroll = (int)std::min<int64_t>(t->scroll + (top - t->lastTop), (int64_t)t->vt->historySize());
     t->lastTop = top;
-    if (t->vt->takeBell() && t != active()) t->bell = true;
+    if (t->vt->takeBell() && t != active() && bellDot_) t->bell = true;
     if (t == active()) updateTitle();
     redraw();
 }
@@ -434,7 +486,7 @@ void TerminalApp::updateTitle() {
 void TerminalApp::tick() {
     // tabs whose program ended close (the window with its last one)
     for (int i = 0; i < (int)tabs_.size(); i++)
-        if (tabs_[i]->dead) {
+        if (tabs_[i]->dead && !tabs_[i]->ended) {
             closeTab(i);
             if (tabs_.empty()) return;
             i--;
@@ -560,7 +612,7 @@ bool TerminalApp::inCard(float x, float y) const {
 TerminalApp::CellPos TerminalApp::cellAt(float x, float y, bool clampIn) const {
     const Tab* t = tabs_.empty() || cur_ < 0 ? nullptr : tabs_[cur_].get();
     int col = (int)std::floor((x - grid_.x) / cw_);
-    int row = (int)std::floor((y - grid_.y) / kLine);
+    int row = (int)std::floor((y - grid_.y) / lineH_);
     if (clampIn) {
         col = std::clamp(col, 0, cols_ - 1);
         row = std::clamp(row, 0, rows_ - 1);
@@ -577,7 +629,7 @@ bool TerminalApp::pointer(const platform::InputEvent& e) {
     const term::Terminal& vt = *t->vt;
     auto cell = [&] {
         int col = std::clamp((int)std::floor((e.x - grid_.x) / cw_), 0, cols_ - 1);
-        int row = std::clamp((int)std::floor((e.y - grid_.y) / kLine), 0, rows_ - 1);
+        int row = std::clamp((int)std::floor((e.y - grid_.y) / lineH_), 0, rows_ - 1);
         return std::pair{col, row};
     };
     // the program asked for the mouse (Shift keeps it for selecting)
@@ -797,8 +849,12 @@ void TerminalApp::action(int id) {
     if (id >= ActAgent && id < ActAgent + (int)agents_.size()) newAgentTab(*agents_[id - ActAgent].first);
     else if (id >= ActShell && id < ActShell + (int)shells_.size()) newShellTab(shells_[id - ActShell]);
     switch (id) {
-    case ActNewTab: newShellTab(shells_.empty() ? term::userShell() : shells_[0]); break;
-    case ActNewWindow: openApp("terminal", currentCwd()); break;
+    case ActNewTab:   // Settings ▸ Shell: which shell, and in the same folder or Home
+        newShellTab(newTabShell(), terminalPrefs().str("newTabDir") == "home" ? sysinfo::homeDir() : "");
+        break;
+    case ActNewWindow:
+        openApp("terminal", terminalPrefs().str("newTabDir") == "home" ? sysinfo::homeDir() : currentCwd());
+        break;
     case ActCloseTab: closeTab(cur_); break;
     case ActCopy: copySelection(); break;
     case ActPaste: paste(); break;
@@ -881,22 +937,23 @@ void TerminalApp::build(ui::Node& root, bool focused) {
     auto& L = layout();
     auto& R = r();
     const Rect W = window();
-    const bool dark = isDark();
+    std::string look = terminalPrefs().str("appearance");   // Settings ▸ Appearance
+    const bool dark = look == "light" ? false : look == "dark" ? true : isDark();
     pal_ = palette(dark);
-    const bool see = seeThrough();
-    cw_ = ts().measure(Mono, kFont, "M");
+    const bool see = seeThrough() && glass_;
+    cw_ = ts().measure(Mono, fontSize_, "M");
 
     // the card and the grid in it; every tab follows the window's size
     card_ = {W.x + kInset, W.y + kBar, W.w - 2 * kInset, W.h - kBar - kInset};
     int cols = std::max(2, (int)((card_.w - 2 * kPad) / cw_));
-    int rows = std::max(1, (int)((card_.h - 2 * kPad) / kLine));
-    grid_ = {card_.x + kPad, card_.y + kPad, cols * cw_, rows * kLine};
+    int rows = std::max(1, (int)((card_.h - 2 * kPad) / lineH_));
+    grid_ = {card_.x + kPad, card_.y + kPad, cols * cw_, rows * lineH_};
     if (cols != cols_ || rows != rows_) {
         cols_ = cols;
         rows_ = rows;
         for (auto& t : tabs_) {
             t->vt->resize(cols, rows);
-            t->pty.resize(cols, rows, (int)(cols * cw_), (int)(rows * kLine));
+            t->pty.resize(cols, rows, (int)(cols * cw_), (int)(rows * lineH_));
             t->scroll = std::min(t->scroll, (int)t->vt->historySize());
             t->lastTop = t->vt->screenTop();
         }
@@ -1078,8 +1135,8 @@ void TerminalApp::drawGrid(const Rect& g, bool focused) {
     auto& R = r();
     const Pal& P = pal_;
     const term::Terminal& vt = *t->vt;
-    const float cw = cw_, lh = kLine;
-    const float yoff = std::round((lh - ts().lineHeight(Mono, kFont)) / 2);
+    const float cw = cw_, lh = lineH_;
+    const float yoff = std::round((lh - ts().lineHeight(Mono, fontSize_)) / 2);
     const bool rv = vt.reverseVideo();
     const Color defBg = P.card;
 
@@ -1166,7 +1223,7 @@ void TerminalApp::drawGrid(const Rect& g, bool focused) {
                     e++;
                 }
                 while (!run.empty() && run.back() == ' ') run.pop_back();
-                ts().draw(R, font, kFont, x, y + yoff, run, col);
+                ts().draw(R, font, fontSize_, x, y + yoff, run, col);
             } else {
                 e = c + 1;
                 if (cell.ch != ' ') {
@@ -1175,7 +1232,7 @@ void TerminalApp::drawGrid(const Rect& g, bool focused) {
                     } else {
                         std::string s;
                         for (char32_t ch : vt.cluster(cell.ch)) appendUtf8(s, ch);
-                        ts().draw(R, font, kFont, x, y + yoff, s, col);
+                        ts().draw(R, font, fontSize_, x, y + yoff, s, col);
                     }
                 }
                 if (cell.width == 2) e++;
@@ -1218,7 +1275,8 @@ void TerminalApp::drawGrid(const Rect& g, bool focused) {
 } // namespace
 
 int main(int argc, char** argv) {
-    bool useBuiltin = false;
+    if (argc > 1 && !strcmp(argv[1], "--settings")) return runTerminalSettings(argc, argv);
+    bool useBuiltin = !terminalPrefs().flag("useOther");   // Settings ▸ Shell: never another terminal
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--screenshot") || !strcmp(argv[i], "--help") || !strcmp(argv[i], "--script")) {
             useBuiltin = true;

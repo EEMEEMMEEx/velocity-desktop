@@ -507,13 +507,17 @@ void Renderer::captureBackdrop() {
         gauss_.set("uStep", 0.0f, 1.0f / tmp.h);
         fullscreen(gauss_);
     };
+    // What the down-sample (~1.75 source texels^2) and the glass's B-spline read (1/3 texel^2) blur
+    // already, in texels of the half / quarter copy: the Gaussians do the rest.
+    constexpr float kHave = 1.75f / 4 + 1.f / 3;
+    auto rest = [&](float sigmaTexels) { return std::sqrt(std::max(0.25f, sigmaTexels * sigmaTexels - kHave)); };
     // light: scene -> half -> gaussian(sigma L)
     down(scene_, halfA_);
-    blur(halfA_, halfB_, kLightSigma * scale_ / 2);
+    blur(halfA_, halfB_, rest(kLightSigma * scale_ / 2));
     // heavy: light -> quarter -> gaussian(sqrt(H^2 - L^2))
     float heavy = heavySigma();
     down(halfA_, quarterA_);
-    blur(quarterA_, quarterB_, std::sqrt(std::max(1.f, heavy * heavy - kLightSigma * kLightSigma)) * scale_ / 4);
+    blur(quarterA_, quarterB_, rest(std::sqrt(std::max(1.f, heavy * heavy - kLightSigma * kLightSigma)) * scale_ / 4));
     glEnable(GL_BLEND);
     bindScene();
 }

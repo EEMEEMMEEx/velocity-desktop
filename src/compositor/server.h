@@ -59,6 +59,8 @@ struct Gestures;
 struct Shot;
 struct FullBar;
 struct Spaces;
+struct ScreenChooser;
+struct Lineup;
 
 // scene nodes point back at what they belong to (node->data)
 enum class Kind { View, Layer, Deco, Unmanaged };
@@ -70,8 +72,14 @@ struct Output {
     wlr_scene_output* so = nullptr;
     wlr_box full{}, usable{};                // layout coordinates, as of the last arrangeLayers
     bool builtin = false;                    // a laptop panel (eDP / LVDS / DSI)
+    // Screen mode Mirror (screenmode.cpp): on but out of the layout (no wl_output for clients, no windows),
+    // its scene output over the main display's area, scaled to fit; the pointer drawn by mirrorCursor
+    bool mirroring = false;
+    wlr_output_cursor* mirrorCursor = nullptr;
+    std::string mirrorCursorKey;             // the image it has
     Hook frame, requestState, destroy, soDestroy;
     bool active() const;                     // enabled and in the layout
+    bool configure(bool enable);             // on (displays.conf's mode, scale, rotation) or off; not placed
     void place(bool hasPos, int x, int y);   // into the layout (and a scene output for it)
     Output(Server* s, wlr_output* o);
     ~Output();
@@ -171,6 +179,10 @@ struct View : Tagged {
     bool allSpaces = false;
     bool onSpace() const;                    // on the desktop shown now
     bool shown() const { return mapped && !minimized && onSpace(); }
+    // lineup.cpp: put aside in the line on the left (hidden; shown() still counts it: Mission Control,
+    // Alt-Tab and focusing reach it, and bring it out)
+    bool shelved = false;
+    unsigned commits = 0;                    // its surface's commits so far (Lineup's live pictures)
 
     wlr_surface* surface() const;
     std::string title() const;
@@ -188,6 +200,9 @@ struct View : Tagged {
     void close();
     void updateForeign();
     void updateOutput();
+    // the foreign-toplevel output it is shown on: its screen while on the desktop shown, none while on
+    // another (the shell's menu bars go by it: each screen's shows the app in front there)
+    void syncForeignOutput();
     void place();
     void sync();                             // content position + frame after a commit
     void onMap();
@@ -384,6 +399,50 @@ struct Server {
     void shotForget(View* v);
     void shotScreensChanged();
 
+    // screenmode.cpp: Super+P chooses how several screens are used: the main display only, mirrored,
+    // extended (each its own part of the desktop) or the other screens only. Mirror is kept in
+    // ~/.config/velocityos/screen-mode and applied again as screens come and go; the others are
+    // displays.conf's enabled= (velocity-displays applies them at login too).
+    enum class ScreenMode { MainOnly, Mirror, Extend, OthersOnly };
+    bool mirrorOn = false;
+    ScreenChooser* chooser = nullptr;
+    wl_event_source* screenModeIdle = nullptr;
+    void loadScreenMode();
+    void screenModeChooser();                // Super+P: show it (again: the next choice)
+    void setScreenMode(ScreenMode m);
+    ScreenMode screenMode();                 // what the screens are doing now
+    void screenModeSoon();                   // after this event: mirroring set up again (screens came / went)
+    void syncMirrors();                      // the mirrors follow the main display's size and place
+    void mirrorCursors();                    // the pointer on the mirrors
+    Output* homeOutput();                    // the main display even while it is off (OthersOnly)
+    bool chooserKey(uint32_t mods, xkb_keysym_t sym, bool pressed);   // true: the key is used up
+    bool chooserMotion();
+    bool chooserButton(bool press);
+    void chooserScreenGone(Output* o);
+    void screenModeLine(const char* line);   // the control fifo's "screen-mode [main|mirror|extend|others]"
+    // the pointer's picture, for the mirrors: an xcursor name, or a client's surface (null: hidden)
+    std::string cursorXName = "default";
+    wlr_surface* cursorSurf = nullptr;
+    int32_t cursorHotX = 0, cursorHotY = 0;
+    Hook cursorSurfGone;
+    void cursorImageSet(const char* shape, wlr_surface* surf, int32_t hx, int32_t hy);
+
+    // lineup.cpp: Lineup, one app in the middle of each screen and the others' windows as live cards in a
+    // line down the left edge, turned in perspective (a click brings that app forward, the cards fly).
+    // Kept in ~/.config/velocityos/lineup.
+    Lineup* lu = nullptr;
+    void loadLineup();
+    bool lineupOn() const;
+    void setLineup(int want);                // -1 toggle, 0 off, 1 on
+    void lineupSoon();                       // after this event: who is in front, who in the line
+    void lineupArrange();
+    void tickLineup();                       // each frame: the cards move, land and are drawn
+    bool lineupMotion();                     // true: the pointer is over a picture of the line
+    bool lineupButton(bool press);
+    void lineupForget(View* v);
+    void lineupScreenGone(Output* o);
+    void lineupLine(const char* arg);        // the control fifo's "lineup [on|off|toggle]"
+
     // main.cpp
     void spawn(const std::string& cmd);
     // graphics: "full" (GLES2 + blur) or "lite" (GLES2 over EGL, or whatever wlroots could start,
@@ -400,6 +459,9 @@ struct Server {
     void goLite(const std::string& why, bool measured = true);
     bool goFull();                           // blur on again (GLES2 renderer only), clients told
     bool initBlurGL();
+    // src (w x h, all of it) blurred with a Gaussian of sigma src pixels, into a new w x h buffer
+    // (the glass's shaders); nullptr without them
+    wlr_buffer* blurredCopy(wlr_buffer* src, int w, int h, float sigma, float saturation = 1.f);
     // "graphics auto|full|lite|measure" on the control fifo (System Settings > Displays): at once
     void setGraphics(const std::string& want);
     // $XDG_RUNTIME_DIR/velocity-compositor-<socket>.graphics, for System Settings: mode, choice, why,

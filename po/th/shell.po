@@ -617,3 +617,21 @@ msgstr "ย้ายหน้าต่างไปที่"
 
 msgid "All Desktops"
 msgstr "ทุกเดสก์ท็อป"
+
+msgid "Lineup"
+msgstr "เรียงหน้าต่าง"
+
+msgid "On · other apps wait on the left"
+msgstr "เปิด · แอปอื่นรออยู่ทางซ้าย"
+
+msgid "Select"
+msgstr "เลือก"
+
+msgid "Category"
+msgstr "หมวดหมู่"
+
+msgid "%1 result"
+msgstr "%1 รายการ"
+
+msgid "%1 results"
+msgstr "%1 รายการ"

@@ -181,6 +181,11 @@ void App::openApp(const std::string& id, const std::string& arg) {
     dpy_.activationToken(surf_, "org.velocityos." + id, [id, args](std::string token) { launch(id, args, token); });
 }
 
+void App::openSettings() { openApp("settings"); }
+void App::activateWith(const std::string& token) {
+    if (surf_ && !token.empty()) surf_->activate(token);
+}
+
 void App::withToken(std::function<void(std::string)> done) { dpy_.activationToken(surf_, "", std::move(done)); }
 void App::watchFd(int fd, std::function<void()> cb) { dpy_.watch(fd, std::move(cb)); }
 void App::unwatchFd(int fd) { dpy_.unwatch(fd); }
@@ -332,6 +337,7 @@ int App::run(int argc, char** argv) {
             }
         }
         tick();
+        dialogBlink();
         if (!shell_.connected() && now() - lastConnectTry_ > 3) connectShell();
     });
     return 0;
@@ -440,7 +446,7 @@ void App::resizeWindow(int w, int h, bool animated) {
 void App::baseAction(int id) {
     switch (id) {
     case ActAbout: openApp("settings", "about"); break;
-    case ActSettings: openApp("settings"); break;
+    case ActSettings: openSettings(); break;
     case ActHide:
     case ActMinimize: surf_->minimize(); break;
     case ActZoom: surf_->toggleMaximize(); break;
@@ -543,6 +549,7 @@ void App::render() {
     build(root, foc);
     double tf1 = frameDebug ? motion::now() : 0;
     if (!fs) trafficLights(root, foc);
+    if (Presence dp = presence("sphere:dialog", dlg_.open); dp.visible) buildDialog(root, dp);
     if (tm_.open && tm_.t) buildTextMenu(root);
     layout_.compute(root, win_.w, win_.h, win_.x, win_.y);
     double tf2 = frameDebug ? motion::now() : 0;
@@ -878,6 +885,14 @@ void App::input(const platform::InputEvent& e) {
         } else if (e.type == EventType::Scroll) {
             return;
         }
+    }
+    if (dialogInput(e)) {   // a dialog is up: it takes the keys and clicks
+        if (e.type == EventType::Button) {
+            mx_ = e.x;
+            my_ = e.y;
+            buttonDown_ = false;
+        }
+        return;
     }
     if ((e.type == EventType::Motion || e.type == EventType::Button || e.type == EventType::Scroll) && pointer(e)) {
         mx_ = e.x;

@@ -15,8 +15,8 @@ namespace platform {
 
 static void h_title(void* d, zwlr_foreign_toplevel_handle_v1* h, const char* t) { DPY(d)->ftTitle(h, t); }
 static void h_appid(void* d, zwlr_foreign_toplevel_handle_v1* h, const char* a) { DPY(d)->ftAppId(h, a); }
-static void h_out_enter(void*, zwlr_foreign_toplevel_handle_v1*, wl_output*) {}
-static void h_out_leave(void*, zwlr_foreign_toplevel_handle_v1*, wl_output*) {}
+static void h_out_enter(void* d, zwlr_foreign_toplevel_handle_v1* h, wl_output* o) { DPY(d)->ftOutput(h, o, true); }
+static void h_out_leave(void* d, zwlr_foreign_toplevel_handle_v1* h, wl_output* o) { DPY(d)->ftOutput(h, o, false); }
 static void h_state(void* d, zwlr_foreign_toplevel_handle_v1* h, wl_array* a) {
     DPY(d)->ftState(h, (const uint32_t*)a->data, a->size / sizeof(uint32_t));
 }
@@ -52,6 +52,13 @@ void Display::ftTitle(zwlr_foreign_toplevel_handle_v1* h, const char* t) {
 }
 void Display::ftAppId(zwlr_foreign_toplevel_handle_v1* h, const char* a) {
     if (auto* f = findHandle(ft_, h)) f->t.appId = a ? a : "";
+}
+void Display::ftOutput(zwlr_foreign_toplevel_handle_v1* h, wl_output* o, bool in) {
+    auto* f = findHandle(ft_, h);
+    if (!f || !o) return;
+    auto& v = f->t.outputs;
+    v.erase(std::remove(v.begin(), v.end(), o), v.end());
+    if (in) v.push_back(o);
 }
 void Display::ftState(zwlr_foreign_toplevel_handle_v1* h, const uint32_t* st, size_t n) {
     auto* f = findHandle(ft_, h);

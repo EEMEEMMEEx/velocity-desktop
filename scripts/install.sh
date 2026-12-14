@@ -187,6 +187,15 @@ if [ "$SESSION" = 1 ]; then
   sed "s|@PREFIX@|$PREFIX|g" "$ROOT/session/polkit/org.velocityos.firewall.policy" |
     run tee "$actions/org.velocityos.firewall.policy" >/dev/null
   run chmod 644 "$actions/org.velocityos.firewall.policy"
+  # the colour emoji font (SphereColorEmoji, in <prefix>/share/fonts/velocityos): fontconfig finds it and
+  # ranks it ahead of the other emoji fonts for every app through a rule in /etc/fonts/conf.d
+  fcconf="$DEST/etc/fonts/conf.d"
+  say "emoji font: $fcconf/71-velocityos-emoji.conf"
+  run mkdir -p "$fcconf"
+  sed "s|@PREFIX@|$PREFIX|g" "$ROOT/session/fontconfig/71-velocityos-emoji.conf" |
+    run tee "$fcconf/71-velocityos-emoji.conf" >/dev/null
+  run chmod 644 "$fcconf/71-velocityos-emoji.conf"
+  if [ -z "$DEST" ] && command -v fc-cache >/dev/null; then run fc-cache -f "$PREFIX/share/fonts/velocityos" >/dev/null 2>&1 || true; fi
   command -v ufw >/dev/null || say "note: the firewall needs ufw (sudo apt install ufw)"
   if [ ! -x /usr/libexec/xdg-desktop-portal-wlr ] && [ ! -x /usr/lib/xdg-desktop-portal-wlr ]; then
     say "note: screen sharing needs xdg-desktop-portal-wlr (sudo apt install xdg-desktop-portal-wlr)"

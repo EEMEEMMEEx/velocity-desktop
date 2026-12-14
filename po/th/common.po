@@ -255,3 +255,10 @@ msgstr "English"
 
 msgid "Thai"
 msgstr "ไทย"
+
+msgid "Stopping…"
+msgstr "กำลังหยุด…"
+
+# an app's own settings window (sphere/prefs.cpp): "Files Settings"
+msgid "%1 Settings"
+msgstr "การตั้งค่า %1"

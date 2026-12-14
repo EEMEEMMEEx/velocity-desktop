@@ -1109,3 +1109,83 @@ msgstr "ไฟล์บีบอัดเสียหาย"
 
 msgid "“%1” is empty."
 msgstr "“%1” ว่างเปล่า"
+
+# Quick Look: Markdown callouts and the label under text
+msgid "Note"
+msgstr "หมายเหตุ"
+
+msgid "Tip"
+msgstr "เคล็ดลับ"
+
+msgid "Important"
+msgstr "สำคัญ"
+
+msgid "Warning"
+msgstr "คำเตือน"
+
+msgid "Caution"
+msgstr "ข้อควรระวัง"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Plain Text"
+msgstr "ข้อความธรรมดา"
+
+msgid "only the start is shown"
+msgstr "แสดงเฉพาะช่วงต้น"
+
+msgid "%1 line"
+msgstr "%1 บรรทัด"
+
+msgid "%1 lines"
+msgstr "%1 บรรทัด"
+
+# Files ▸ Settings… (prefs.cpp)
+msgid "Sidebar"
+msgstr "แถบด้านข้าง"
+
+msgid "New windows open"
+msgstr "หน้าต่างใหม่เปิดที่"
+
+msgid "Reopen windows from last time"
+msgstr "เปิดหน้าต่างจากครั้งก่อนอีกครั้ง"
+
+msgid "When Files opens from the Dock, the windows open when it quit come back."
+msgstr "เมื่อเปิดตัวจัดการไฟล์จาก Dock หน้าต่างที่เปิดอยู่ตอนปิดแอปจะกลับมา"
+
+msgid "When searching, look in"
+msgstr "เมื่อค้นหา ให้ค้นใน"
+
+msgid "The Current Folder"
+msgstr "โฟลเดอร์ปัจจุบัน"
+
+msgid "Hidden places can still be opened from the Go menu."
+msgstr "ที่ที่ซ่อนไว้ยังเปิดได้จากเมนู ไปที่"
+
+msgid "System Disk"
+msgstr "ดิสก์ระบบ"
+
+msgid "Other Disks"
+msgstr "ดิสก์อื่นๆ"
+
+msgid "Servers"
+msgstr "เซิร์ฟเวอร์"
+
+msgid "Sorting"
+msgstr "การเรียงลำดับ"
+
+msgid "Keep folders on top"
+msgstr "แสดงโฟลเดอร์ไว้ด้านบน"
+
+msgid "When Sorting by Name"
+msgstr "เมื่อเรียงตามชื่อ"
+
+msgid "Always"
+msgstr "เสมอ"
+
+msgid "Ask before emptying the Trash"
+msgstr "ถามก่อนล้างถังขยะ"
+
+msgid "Emptying the Trash erases its items for good."
+msgstr "การล้างถังขยะจะลบรายการในนั้นอย่างถาวร"

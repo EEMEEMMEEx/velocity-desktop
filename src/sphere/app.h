@@ -90,6 +90,9 @@ protected:
     // Traffic lights: toolbar windows put them at (26, 26), title-bar-only
     // windows at (20, titleBarH / 2).
     virtual bool toolbarWindow() const { return true; }
+    // The window's buttons (hits "close", "min", "zoom"): the traffic lights. A window of its own kind
+    // (Quick Look: a close button alone) draws its own.
+    virtual void trafficLights(ui::Node& root, bool focused);
     virtual float titleBarH() const { return 38; }
     virtual void started(const std::vector<std::string>& args) {}
     virtual void click(const std::string& hit, bool dbl) {}
@@ -105,6 +108,9 @@ protected:
     virtual std::vector<Menu> menus() { return {}; }
     virtual void action(int id) {}
     virtual void settingsChanged() {}
+    // "Settings…" in the app menu (⌘,): System Settings, unless the app has settings of its own
+    // (sphere/prefs.h: it opens its settings window then)
+    virtual void openSettings();
     // the window is about to go: CloseWindow (its close button, ⌘W, closed from the shell), QuitApp (Quit in
     // its menu, ⌘Q) or QuitTold (the shell quits it: the Dock's Quit, logging out). Not called when the
     // process is killed or the compositor goes away.
@@ -155,6 +161,33 @@ protected:
     static ui::Node& pop(ui::Node& n, const Presence& p) { return n.fade(p.alpha).zoom(p.zoom).inert(!p.open); }
     // the spinning progress indicator in `f` (keeps the window animating)
     void spinner(const Rect& f, Color c);
+
+    // ---- dialogs (sphere/dialog.cpp): a card over the dimmed window, one at a time. While it is up it takes
+    // the keys and clicks (the window's own buttons still work); a new one takes the place of the one up.
+    //
+    // Progress: a task's title, what it is doing now (detail) and a bar: fraction 0..1, or < 0 while how far
+    // is unknown (a stripe goes back and forth). With onCancel there is a Cancel button (Escape too): it calls
+    // onCancel, says "Stopping…" and the dialog stays until closeProgress() (the task may need a moment).
+    void showProgress(const std::string& title, const std::string& detail = "", float fraction = -1,
+                      std::function<void()> onCancel = {});
+    void setProgress(float fraction);
+    void setProgressDetail(const std::string& detail);
+    void closeProgress();
+    bool progressShown() const;
+    // Text input: a title, a message and a one-line field (`initial`, selected), Cancel and `ok`.
+    // check(text): "" when it will do, else why not (shown under the field; OK waits; only spaces: OK waits
+    // and nothing is said, as for a password typed again that isn't finished yet). error: shown under the
+    // field to begin with (asked again after a wrong answer). done(text) on OK or Return (the dialog has
+    // closed: done may open another); cancelled() on Cancel or Escape. secure: a password (dots, no copying).
+    struct TextQuestion {
+        std::string title, message, initial, placeholder, ok, error;
+        bool secure = false;
+        std::function<std::string(const std::string&)> check;
+        std::function<void(const std::string&)> done;
+        std::function<void()> cancelled;
+    };
+    void askText(TextQuestion q);
+    bool dialogOpen() const { return dlg_.open; }
     void quit();
     // full screen (Setup Assistant) or not
     void setFullscreen(bool on) { if (surf_ && surf_->fullscreen() != on) surf_->toggleFullscreen(); }
@@ -163,6 +196,8 @@ protected:
     // a message to the shell (false: not connected)
     bool sendShell(const Msg& m);
     void openApp(const std::string& id, const std::string& arg = "");
+    // brings this window forward with an xdg-activation token (one the shell or another process gave)
+    void activateWith(const std::string& token);
     // an xdg-activation token for the latest input (so what it launches may take focus); "" if none
     void withToken(std::function<void(std::string)> done);
     // call `cb` (on the UI thread) whenever fd is readable
@@ -202,7 +237,6 @@ protected:
 private:
     void render();
     void input(const platform::InputEvent& e);
-    void trafficLights(ui::Node& root, bool focused);
     uint32_t edgeAt(float x, float y) const;
     void baseAction(int id);
     void connectShell();
@@ -211,6 +245,26 @@ private:
     void loadScript(const std::string& s);
     void buildTextMenu(ui::Node& root);
     void textMenuAction(int a);
+    // the dialog (showProgress, askText)
+    struct {
+        enum Kind { Progress, Text } kind = Progress;
+        bool open = false;
+        std::string title, detail;
+        float fraction = -1;
+        std::function<void()> onCancel;
+        bool stopping = false;
+        TextQuestion q;
+        TextEdit field;
+        float caretT0 = 0;
+        bool blink = true;
+    } dlg_;
+    Rect dlgField_;   // where the text field was drawn (a click puts the caret there)
+    void buildDialog(ui::Node& root, const Presence& p);
+    bool dialogInput(const platform::InputEvent& e);   // true: the dialog took it
+    void dialogOk();
+    void dialogCancel();
+    std::string dialogProblem() const;                 // the text dialog's: why OK waits ("" = it can go)
+    void dialogBlink();
     struct {
         bool open = false, secure = false;
         float x = 0, y = 0;

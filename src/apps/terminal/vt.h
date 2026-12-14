@@ -84,6 +84,11 @@ public:
     int cursorY() const { return cy_; }
     bool cursorVisible() const { return cursorVisible_; }
     CursorShape cursorShape() const { return cursorShape_; }
+    // the cursor when the program hasn't asked for one (DECSCUSR 0, a reset): the user's choice. A cursor
+    // the program chose stays until it resets it.
+    void setCursorDefault(CursorShape shape, bool blink);
+    // how many lines the scrollback keeps (the oldest go first)
+    void setScrollback(size_t lines);
     bool cursorBlinks() const { return cursorBlink_; }
 
     // ---- modes the front end acts on
@@ -174,7 +179,8 @@ private:
     bool autowrap_ = true, insert_ = false, newlineMode_ = false;
     bool appCursor_ = false, appKeypad_ = false, bracketedPaste_ = false, focusEvents_ = false;
     bool reverseVideo_ = false, cursorVisible_ = true, cursorBlink_ = true;
-    CursorShape cursorShape_ = CursorShape::Block;
+    CursorShape cursorShape_ = CursorShape::Block, defShape_ = CursorShape::Block;
+    bool defBlink_ = true, cursorChosen_ = false;   // (cursorChosen_: by the program, DECSCUSR 1-6)
     MouseMode mouseMode_ = MouseMode::Off;
     bool mouseSgr_ = false;
 

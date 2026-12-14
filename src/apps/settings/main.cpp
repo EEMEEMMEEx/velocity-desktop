@@ -388,29 +388,39 @@ private:
     Row* findRow(const std::string& id);
     void refreshArea();
 
-    // ---- sheets (text entry) and alerts
+    // ---- alerts (text entry: ask(), the toolkit's text input dialog)
     struct Sheet {
-        bool open = false, password = false, field = true;
+        bool open = false;
         std::string title, message, ok;
-        std::function<void(const std::string&)> done;
-        sphere::TextEdit text;   // the field
+        std::function<void()> done;
         bool risky = false;      // a warning: Cancel is the default button (Return), the other only a click
     };
     // a warning with Cancel and `ok`; done() only if the user clicks `ok`
     void confirm(std::string title, std::string msg, std::string ok, std::function<void()> done) {
-        sheet_ = Sheet{true, false, false, std::move(title), std::move(msg), std::move(ok),
-                       [done](const std::string&) { if (done) done(); }, {}};
+        sheet_ = Sheet{true, std::move(title), std::move(msg), std::move(ok), std::move(done)};
         sheet_.risky = true;
         redraw();
     }
     // volume above 100% (up to 200%): the switch in Sound, shared with the shell through settings.conf
     float maxVolume() { return settings().flag("sound.overamplify") ? 2.f : 1.f; }
     void setOveramplify(bool on);
+    // a password typed again: why it won't do (" ": not yet, and nothing to say while it may still become it)
+    static std::string sameAgain(const std::string& again, const std::string& first) {
+        if (again == first) return "";
+        return again.size() < first.size() && first.compare(0, again.size(), again) == 0 ? " " : tr("The passwords don't match.");
+    }
+    // one line of text (the current value starts selected); check: why the answer won't do yet ("" = it will)
     void ask(std::string title, std::string msg, std::string ok, bool password, std::function<void(const std::string&)> done,
-             std::string prefill = "") {
-        sheet_ = Sheet{true, password, true, std::move(title), std::move(msg), std::move(ok), std::move(done), {}};
-        sheet_.text.set(prefill, 0, prefill.size());   // the current value starts selected
-        redraw();
+             std::string prefill = "", std::function<std::string(const std::string&)> check = {}) {
+        TextQuestion q;
+        q.title = std::move(title);
+        q.message = std::move(msg);
+        q.ok = std::move(ok);
+        q.secure = password;
+        q.initial = std::move(prefill);
+        q.done = std::move(done);
+        q.check = std::move(check);
+        askText(std::move(q));
     }
     // the desktop's file chooser, else zenity (filter: its "--file-filter" value, "" = all files)
     bool openFile(const std::string& title, const std::vector<std::string>& mimes, const std::string& folder,
@@ -418,7 +428,7 @@ private:
     std::string pickResult_;   // zenity fallback: the file its answer lands in
     std::function<void(std::vector<std::string>)> pickTake_;
     void alert(std::string title, std::string msg) {
-        sheet_ = Sheet{true, false, false, std::move(title), std::move(msg), tr("OK"), nullptr, {}};
+        sheet_ = Sheet{true, std::move(title), std::move(msg), tr("OK"), nullptr};
         redraw();
     }
     void rename();
@@ -545,6 +555,7 @@ private:
     Popup popup_;
     Sheet sheet_;
     Presence sheetShown_;
+    bool mirApplying_ = false;   // the mirrors' Apply is running under a progress dialog
     bool caretPhase_ = false;
     float caretT0_ = 0;   // the sheet field's caret blinks from here (the last key)
     // the sidebar's Search: the panes (and General's pages) whose names or words have the text
@@ -1683,7 +1694,7 @@ void SystemSettings::addFirewallRule() {
                              tr("Couldn't add the rule"));
             });
             redraw();
-        });
+        }, "", [](const std::string& in) { return in.find_first_not_of(' ') == std::string::npos ? std::string(" ") : std::string(); });
 }
 
 Page SystemSettings::firewallPage() {
@@ -2000,8 +2011,8 @@ Page SystemSettings::softwareUpdate() {
     }
     if (st == State::Done && u.rebootRequired) {
         Row b = button(tr("Some updates need a restart"), tr("Restart Now"), [this] {
-            sheet_ = Sheet{true, false, false, tr("Restart now?"), tr("Open apps will be closed."), tr("Restart"),
-                           [](const std::string&) { S::sessionAction(S::SessionAction::Restart); }, {}};
+            sheet_ = Sheet{true, tr("Restart now?"), tr("Open apps will be closed."), tr("Restart"),
+                           [] { S::sessionAction(S::SessionAction::Restart); }};
             redraw();
         });
         b.primary = true;
@@ -2262,7 +2273,13 @@ Page SystemSettings::downloadServer() {
         Row rv = button(dirty ? tr("You have changes that aren't saved yet") : tr("No changes"), tr("Revert"), [] { mir::load(); });
         rv.enabled = dirty && !busy;
         s.rows.push_back(rv);
-        Row ap = button(tr("Save the changes and reload the package lists"), tr("Apply"), [] { mir::apply(); });
+        Row ap = button(tr("Save the changes and reload the package lists"), tr("Apply"), [this] {
+            mir::apply();
+            if (!mir::busy()) return;
+            mirApplying_ = true;
+            showProgress(tr("Saving and reloading the package lists…"),
+                         tr("The package manager downloads the lists from the new servers. This can take a minute."));
+        });
         ap.primary = true;
         ap.enabled = dirty && !busy;
         ap.detail = trf("You'll be asked for your password. A copy of each file is kept as %1.", ".velocity-bak");
@@ -4180,19 +4197,16 @@ Page SystemSettings::userDetail(const std::string& login) {
             ask(tr("Change Password"), tr("Enter your current password."), tr("Next"), true, [this](const std::string& cur) {
                 ask(tr("Change Password"), tr("Enter a new password."), tr("Next"), true, [this, cur](const std::string& fresh) {
                     ask(tr("Change Password"), tr("Enter the new password again."), tr("Change Password"), true,
-                        [this, cur, fresh](const std::string& again) {
-                            if (again != fresh) {
-                                alert(tr("The passwords don't match"), tr("Enter the same new password twice."));
-                                return;
-                            }
+                        [this, cur, fresh](const std::string&) {
                             usersBusy_ = true;
-                            redraw();
+                            showProgress(tr("Changing the password…"));
                             S::changeOwnPassword(cur, fresh, [this](bool ok, const std::string& e) {
                                 usersBusy_ = false;
+                                closeProgress();
                                 if (ok) alert(tr("Password changed"), tr("Use the new password the next time you log in or unlock."));
                                 else alert(tr("Couldn't change the password"), e);
                             });
-                        });
+                        }, "", [fresh](const std::string& again) { return sameAgain(again, fresh); });
                 });
             });
         });
@@ -4204,14 +4218,10 @@ Page SystemSettings::userDetail(const std::string& login) {
                 [this, u](const std::string& fresh) {
                     if (fresh.empty()) return;
                     ask(tr("Reset Password"), tr("Enter the new password again."), tr("Reset Password"), true,
-                        [this, u, fresh](const std::string& again) {
-                            if (again != fresh) {
-                                alert(tr("The passwords don't match"), tr("Enter the same new password twice."));
-                                return;
-                            }
+                        [this, u, fresh](const std::string&) {
                             usersBusy_ = true;
                             S::setUserPassword(u, fresh, [this](bool ok, const std::string& e) { userDone(ok, e, tr("Couldn't reset the password")); });
-                        });
+                        }, "", [fresh](const std::string& again) { return sameAgain(again, fresh); });
                 });
         });
         pw.enabled = can;
@@ -4300,7 +4310,7 @@ Page SystemSettings::addUserPage() {
             userDraft_.login = v;
             userDraft_.loginTyped = !v.empty();
             redraw();
-        }, userDraft_.login);
+        }, userDraft_.login, [](const std::string& v) { return v.empty() ? std::string() : S::checkLogin(v); });
     }, d.login.empty() ? tr("Required") : d.login);
     if (!why.empty()) ln.detail = why;
     g.rows.push_back(ln);
@@ -4311,14 +4321,10 @@ Page SystemSettings::addUserPage() {
                 redraw();
                 return;
             }
-            ask(tr("Password"), tr("Enter the password again."), tr("OK"), true, [this, v](const std::string& again) {
-                if (again != v) {
-                    alert(tr("The passwords don't match"), tr("Enter the same password twice."));
-                    return;
-                }
+            ask(tr("Password"), tr("Enter the password again."), tr("OK"), true, [this, v](const std::string&) {
                 userDraft_.password = v;
                 redraw();
-            });
+            }, "", [v](const std::string& again) { return sameAgain(again, v); });
         });
     }, d.password.empty() ? tr("Set at first login") : "••••••••"));
     g.rows.push_back(popup(tr("Account type"), {trc("account", "Standard"), tr("Administrator")}, d.admin ? 1 : 0,
@@ -4328,8 +4334,9 @@ Page SystemSettings::addUserPage() {
     bool ready = !d.name.empty() && !d.login.empty() && why.empty();
     Row create = button(ready ? tr("Ready to create") : tr("Fill in the required settings"), tr("Create User"), [this] {
         usersBusy_ = true;
-        redraw();
+        showProgress(tr("Creating the account…"), trf("Setting up a home folder for %1.", userDraft_.login));
         S::createUser(userDraft_.login, userDraft_.name, userDraft_.admin, userDraft_.password, [this](bool ok, const std::string& e) {
+            closeProgress();
             userDone(ok, e, tr("Couldn't create the user"));
             if (ok) {
                 userDraft_ = {};
@@ -4452,13 +4459,10 @@ void SystemSettings::click(const std::string& part, bool) {
     if (sheet_.open) {
         if (part == "sheet:ok") {
             auto done = sheet_.done;
-            std::string t = sheet_.text.text;
             sheet_.open = false;
-            if (done) done(t);
+            if (done) done();
         } else if (part == "sheet:cancel") {
             sheet_.open = false;
-        } else if (part == "rclick:sheet:field" && sheet_.field) {   // Cut, Copy, Paste...
-            textMenu(sheet_.text, mouseX(), mouseY(), {}, sheet_.password);
         }
         redraw();
         return;
@@ -4584,10 +4588,6 @@ bool SystemSettings::key(const platform::InputEvent& e) {
     if (sheet_.open) {
         if (e.keysym == XKB_KEY_Escape) sheet_.open = false;
         else if (e.keysym == XKB_KEY_Return || e.keysym == XKB_KEY_KP_Enter) click(sheet_.risky ? "sheet:cancel" : "sheet:ok", false);
-        else if (sheet_.field) {
-            textKey(sheet_.text, e, {}, sheet_.password);
-            caretT0_ = now();
-        }
         redraw();
         return true;
     }
@@ -4641,6 +4641,10 @@ void SystemSettings::tick() {
         upd::install();
     }
     if (mir::poll()) redraw();
+    if (mirApplying_ && !mir::busy()) {   // Apply finished: its outcome shows on the page
+        mirApplying_ = false;
+        closeProgress();
+    }
     if (upd::busy() || mir::busy()) animate();        // the spinner
     if (!pickResult_.empty() && access(pickResult_.c_str(), F_OK) == 0) {
         std::ifstream f(pickResult_);
@@ -4652,7 +4656,7 @@ void SystemSettings::tick() {
         if (take) take(line.empty() ? std::vector<std::string>{} : std::vector<std::string>{line});
     }
     float t = now();
-    if ((sheet_.open && sheet_.field) || searching_) {   // caret blink
+    if (searching_) {   // caret blink
         bool phase = std::fmod(t - caretT0_, 1.f) < 0.55f;
         if (phase != caretPhase_) { caretPhase_ = phase; redraw(); }
     }
@@ -5215,35 +5219,6 @@ void SystemSettings::buildSheet(ui::Node& root) {
     };
     lines(sheet_.title, Bold, 13, kInk);
     if (!sheet_.message.empty()) lines(sheet_.message, Regular, 11.5f, kInk2);
-    if (sheet_.field) {
-        // what is shown, and the selection and caret in it (a password: a dot per character)
-        const sphere::TextEdit& te = sheet_.text;
-        auto shownOf = [&](size_t bytes) {
-            if (!sheet_.password) return te.text.substr(0, bytes);
-            std::string d;
-            for (size_t i = 0; i < bytes && i < te.text.size(); i++)
-                if (((unsigned char)te.text[i] & 0xC0) != 0x80) d += "•";
-            return d;
-        };
-        std::string shown = shownOf(te.text.size());
-        float xa = ts().measure(Regular, 13, shownOf(te.a())), xb = ts().measure(Regular, 13, shownOf(te.b()));
-        float xc = ts().measure(Regular, 13, shownOf(te.caret));
-        ui::Node& fld = L.box().h(28).row().align(YGAlignCenter).pad(8, 0).margin(YGEdgeTop, 6).hit("sheet:field");
-        fld.onPaint([&R](const Rect& f) {
-            R.rect(f, 6, isDark() ? Color::black(0.25f) : Color::white());
-            R.rectBorder(f.inset(-2), 8, Color::black(0), 2.5f, kAccent.alpha(0.75f));
-        });
-        ui::Node& lbl = L.label(shown, Regular, 13, kInk);
-        fld.add(lbl);
-        bool blink = std::fmod(now() - caretT0_, 1.f) < 0.55f, sel = xb > xa;
-        lbl.onPaint([&R, sel, xa, xb](const Rect& f) {
-            if (sel) R.rect({f.x + xa - 1, f.y - 1, xb - xa + 2, f.h + 2}, 3, kAccent.alpha(0.55f));
-        });
-        fld.onPaintAfter([&R, &lbl, blink, sel, xc](const Rect& f) {
-            if (blink && !sel) R.rect({lbl.frame.x + xc + 0.5f, f.y + 6, 1.5f, f.h - 12}, 0, fg(0.9f));
-        });
-        sh.add(fld);
-    }
     ui::Node& btns = L.box().row().justify(YGJustifyFlexEnd).gap(10).margin(YGEdgeTop, 10);
     auto btn = [&](const std::string& label, const std::string& hid, bool primary) {
         float tw = ts().measure(Regular, 13, label);
@@ -5260,7 +5235,6 @@ void SystemSettings::buildSheet(ui::Node& root) {
         btn(sheet_.ok, "sheet:ok", false);
         btn(tr("Cancel"), "sheet:cancel", true);
     } else {
-        if (sheet_.field) btn(tr("Cancel"), "sheet:cancel", false);
         btn(sheet_.ok, "sheet:ok", true);
     }
     sh.add(btns);

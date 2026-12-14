@@ -16,3 +16,25 @@ msgstr "จับภาพ"
 #: src/compositor/spaces.cpp
 msgid "Desktop %1"
 msgstr "เดสก์ท็อป %1"
+
+msgid "Screen Mode"
+msgstr "โหมดหน้าจอ"
+
+msgid "Screen Mode: only one screen is connected"
+msgstr "โหมดหน้าจอ: ต่อจออยู่จอเดียว"
+
+msgid "Display Settings…"
+msgstr "การตั้งค่าจอภาพ…"
+
+msgid "Main Display Only"
+msgstr "เฉพาะจอหลัก"
+
+msgid "Extend"
+msgstr "ขยายเดสก์ท็อป"
+
+msgid "Other Screens Only"
+msgstr "เฉพาะจอที่สอง"
+
+msgctxt "screen mode"
+msgid "Mirror"
+msgstr "แสดงภาพเหมือนกัน"

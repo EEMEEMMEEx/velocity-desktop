@@ -1,4 +1,5 @@
 #include "shell/shell.h"
+#include "shell/appmenus.h"   // compositorCtl
 #include "sphere/fonts.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include "sphere/sysinfo.h"
@@ -528,7 +529,9 @@ void Shell::drawBarOf(uint32_t global, std::vector<Rect>& rects) {
         ccOpen_ = false;
         dockMenuFor_.clear();
     }
+    barScreen_ = global;
     drawMenuBar();
+    barScreen_ = kNoScreen;
     rects = menuBarRects_;
     menuOpen_ = menu;
     ccOpen_ = cc;
@@ -963,14 +966,74 @@ Client* Shell::activeClient() {
     return best;
 }
 
+bool isSphereToplevel(const platform::ForeignToplevel& t);   // (below)
+
 std::vector<Menu> Shell::menus() {
     if (menuOpen_ >= 0) return openMenus_;
-    if (Client* c = activeClient()) return c->menus;
-    if (const platform::ForeignToplevel* t = activeForeign()) {
+    BarOwner o = barOwner(barScreen_ != kNoScreen ? barScreen_ : activeScreen_);
+    if (o.c) return o.c->menus;
+    if (o.ft) {
         std::vector<std::function<void()>> fns;
-        return appMenus_.build(dpy_, *t, fns);
+        return appMenus_.build(dpy_, *o.ft, fns);
     }
     return desktopMenus();
+}
+
+uint32_t Shell::screenOfWindow(const platform::ForeignToplevel& t) const {
+    if (t.minimized || t.outputs.empty()) return kNoScreen;   // (on another desktop: no screen)
+    for (auto& w : screenWalls_)
+        if (w->output && std::find(t.outputs.begin(), t.outputs.end(), w->output) != t.outputs.end()) return w->global;
+    return 0;   // the main display
+}
+
+// the window focused most recently among those shown on the screen
+const platform::ForeignToplevel* Shell::frontWindow(uint32_t screen) const {
+    const platform::ForeignToplevel* best = nullptr;
+    uint64_t bestSeq = 0;
+    for (auto& t : dpy_.toplevels()) {
+        if (screenOfWindow(t) != screen) continue;
+        auto it = windowFocusSeq_.find(t.id);
+        uint64_t seq = it == windowFocusSeq_.end() ? 0 : it->second;
+        if (!best || seq > bestSeq) best = &t, bestSeq = seq;
+    }
+    return best;
+}
+
+uint32_t Shell::focusScreen() const {
+    const platform::ForeignToplevel* best = nullptr;
+    uint64_t bestSeq = 0;
+    for (auto& t : dpy_.toplevels()) {
+        auto it = windowFocusSeq_.find(t.id);
+        if (it == windowFocusSeq_.end() || screenOfWindow(t) == kNoScreen) continue;
+        if (!best || it->second > bestSeq) best = &t, bestSeq = it->second;
+    }
+    return best ? screenOfWindow(*best) : kNoScreen;
+}
+
+Shell::BarOwner Shell::barOwner(uint32_t screen) {
+    BarOwner o;
+    uint32_t fs = focusScreen();
+    if (fs == kNoScreen) return o;   // no window shown anywhere (all minimised, an empty desktop): the desktop's
+    if (screenWalls_.empty() || screen == fs) {   // the active app's
+        o.c = activeClient();
+        if (!o.c) o.ft = activeForeign();
+        return o;
+    }
+    const platform::ForeignToplevel* t = frontWindow(screen);
+    if (!t) return o;   // no window there: the desktop's
+    o.window = t->id;
+    if (!isSphereToplevel(*t)) {
+        o.ft = t;
+        return o;
+    }
+    // one of ours: its process (the window with that title, else the app's focused last)
+    auto cs = clientsOf(t->appId.substr(15));
+    for (Client* c : cs)
+        if (c->title == t->title && !c->menus.empty()) o.c = c;
+    if (!o.c)
+        for (Client* c : cs)
+            if (!c->menus.empty()) { o.c = c; break; }
+    return o;
 }
 
 // The compositor minimises a window into its Dock icon (genie): tell it where the icons are.
@@ -1076,6 +1139,16 @@ void Shell::syncMinimized() {
 
 void Shell::toplevelsChanged() {
     syncMinimized();
+    // the order windows were focused in (each screen's menu bar: the app in front there)
+    const auto& tls = dpy_.toplevels();
+    for (auto& t : tls)
+        if (t.activated && t.id != lastActivated_) {
+            lastActivated_ = t.id;
+            windowFocusSeq_[t.id] = ++windowSeq_;
+        }
+    for (auto it = windowFocusSeq_.begin(); it != windowFocusSeq_.end();)
+        it = std::any_of(tls.begin(), tls.end(), [&](auto& t) { return t.id == it->first; }) ? std::next(it)
+                                                                                           : windowFocusSeq_.erase(it);
     uint32_t act = 0;
     std::string app;
     bool sphereActive = false;
@@ -1180,9 +1253,14 @@ void Shell::drawMenuBar() {
     // own soft shadow, which keeps them legible over the sky.
     // Over a full-screen window (the compositor slides the bar down while the pointer is at the top
     // edge) there is no sky to read it against: a solid bar in the system's appearance.
+    // (each screen its own: the window in front there; one screen alone: the focused window)
     bool full = false;
-    for (auto& t : dpy_.toplevels())
-        if (t.activated && t.fullscreen) full = true;
+    if (screenWalls_.empty()) {
+        for (auto& t : dpy_.toplevels())
+            if (t.activated && t.fullscreen) full = true;
+    } else if (const platform::ForeignToplevel* t = frontWindow(barScreen_ != kNoScreen ? barScreen_ : activeScreen_)) {
+        full = t->fullscreen;
+    }
     const bool dark = full ? !isDark() : barDark_;
     const Color ink = dark ? Color::black(0.86f) : Color::white(0.97f);
     // an open menu's title / status item: a 24 px pill in the bar's ink
@@ -2522,7 +2600,9 @@ void Shell::drawControlCenter() {
 
     // everything in the grid's box is Control Center (gaps too: a click there keeps it open)
     const auto& vpnList = sys::vpns();
-    float rows = vpnList.empty() ? 6 : 7;
+    // Lineup (velocity-compositor only): a row of its own
+    const bool lineupRow = compositorCtlAvailable();
+    float rows = 6 + (lineupRow ? 1 : 0) + (vpnList.empty() ? 0 : 1);
     Rect all{x0, y0, CW, rows * u + (rows - 1) * gap};
     hits.push_back({"cc", all});
     fx.r = all.inset(-6);
@@ -2685,6 +2765,20 @@ void Shell::drawControlCenter() {
     }
     roundModule(3, 5, "cc:settings", "gearshape.fill", 8, false);
 
+    // ---- Lineup 4x1: one app in the middle, the others' windows waiting in a line on the left
+    if (lineupRow) {
+        bool on = lineupIsOn();
+        Rect f = cell(0, 6, 4, 1);
+        module(f, u / 2, "cc:lineup");
+        const float d = 46, p = (f.h - d) / 2;
+        Rect c{f.x + p, f.y + p, d, d};
+        circle(c, "rectangle.lineup", 112, on);
+        float tx = c.right() + 10, tw = f.right() - p - 4 - tx;
+        ts_.drawIn(r, Semibold, 13, {tx, f.cy() - 17, tw, 17}, ts_.ellipsize(Semibold, 13, tr("Lineup"), tw), ink, 0);
+        std::string state = on ? tr("On · other apps wait on the left") : tr("Off");
+        ts_.drawIn(r, Regular, 11.5f, {tx, f.cy() + 1, tw, 15}, ts_.ellipsize(Regular, 11.5f, state, tw), ink2, 0);
+    }
+
     // ---- VPN 4x1, once there is one: the one that is up (or was used last), its switch
     if (!vpnList.empty()) {
         const sys::Vpn* v = nullptr;
@@ -2694,7 +2788,7 @@ void Shell::drawControlCenter() {
             for (auto& x : vpnList)
                 if (x.path == settings_.str("vpn.last")) v = &x;
         if (!v) v = &vpnList.front();
-        Rect f = cell(0, 6, 4, 1);
+        Rect f = cell(0, lineupRow ? 7 : 6, 4, 1);
         module(f, u / 2, "cc:vpn");
         const float d = 46, p = (f.h - d) / 2;
         Rect c{f.x + p, f.y + p, d, d};
@@ -3690,9 +3784,12 @@ void Shell::onInput(const platform::InputEvent& e) {
             break;
         }
         if (h.rfind("menubar:", 0) == 0) {
-            // snapshot the menus (and their owner) for as long as the menu is open
-            Client* c = activeClient();
-            const platform::ForeignToplevel* ft = c ? nullptr : activeForeign();
+            // snapshot the menus (and their owner) for as long as the menu is open: the owner of the
+            // clicked screen's bar; its window in front there comes forward (when it isn't focused)
+            BarOwner o = barOwner(activeScreen_);
+            Client* c = o.c;
+            const platform::ForeignToplevel* ft = c ? nullptr : o.ft;
+            if (o.window) dpy_.toplevelActivate(o.window);
             if (c) openMenus_ = c->menus;
             else if (ft) openMenus_ = appMenus_.build(dpy_, *ft, foreignFns_);
             else openMenus_ = desktopMenus();
@@ -3907,6 +4004,11 @@ void Shell::ccToggle(const std::string& what) {
         return;
     } else if (what == "mirror" || what == "settings") {
         ccOpen_ = false;
+        // screen mirroring: velocity-compositor's screen-mode chooser (Super+P), else Settings > Displays
+        if (what == "mirror" && compositorCtl("screen-mode")) {
+            redrawAll();
+            return;
+        }
         startApp("settings", what == "mirror" ? "displays" : "");
         return;
     } else if (what == "shot") {   // once Control Center has gone
@@ -3916,6 +4018,12 @@ void Shell::ccToggle(const std::string& what) {
         std::string dir = n > 0 ? std::string(exe, n) : std::string();
         dir = dir.substr(0, dir.rfind('/'));
         spawnDetached({"sh", "-c", "sleep 0.4; exec \"$0\"", dir + "/velocity-screenshot"});
+        redrawAll();
+        return;
+    } else if (what == "lineup") {
+        compositorCtl(lineupIsOn() ? "lineup off" : "lineup on");
+        lineupWant_ = !lineupIsOn();   // the compositor writes its file in a moment: shown as asked till then
+        lineupWantAt_ = motion::now();
         redrawAll();
         return;
     } else if (what == "lowpower") {
@@ -4314,6 +4422,19 @@ void Shell::refreshDesktops() {
     desktopAll_ = pinned != 0;
     if (dockMenuFor_ == "status:desktops") openStatusMenu("status:desktops");   // open: kept up to date
     redrawAll();
+}
+
+// Lineup's state, as velocity-compositor keeps it (~/.config/velocityos/lineup); just after a click, as asked
+bool Shell::lineupIsOn() const {
+    if (lineupWantAt_ > 0 && motion::now() - lineupWantAt_ < 1.0) return lineupWant_;
+    const char* x = getenv("XDG_CONFIG_HOME");
+    std::string base = x && *x ? x : std::string(getenv("HOME") ? getenv("HOME") : "") + "/.config";
+    FILE* f = fopen((base + "/velocityos/lineup").c_str(), "r");
+    if (!f) return false;
+    char b[8] = {};
+    bool on = fgets(b, sizeof b, f) && !strncmp(b, "on", 2);
+    fclose(f);
+    return on;
 }
 
 bool compositorCtlAvailable() {

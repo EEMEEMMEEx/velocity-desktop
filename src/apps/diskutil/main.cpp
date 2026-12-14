@@ -282,6 +282,7 @@ private:
     void doActivate();
     void runSimple(const std::string& key, std::function<void(dk::Done)> fn, const std::string& failTitle);
     void alert(const std::string& title, const std::string& msg);
+    void askUnlock(const std::string& id, const std::string& name, const std::string& error);
     // text over lines of at most maxW: at spaces, and inside a word too long for a line (Thai has no spaces)
     void wrap(ui::Node& into, const std::string& text, Font f, float size, Color c, float maxW);
 
@@ -2168,36 +2169,33 @@ void DiskUtility::doEject() {
 void DiskUtility::doUnlock() {
     Target t = target();
     if (t.kind != K::Volume || t.vol->fs != "crypto_LUKS") return;
-    Sheet s;
-    s.title = trf("Unlock “%1”", t.vol->name());
-    s.message = tr("Enter the passphrase to unlock this encrypted volume.");
-    Field p;
-    p.kind = Field::Secret;
-    p.label = tr("Passphrase");
-    s.fields.push_back(p);
-    s.ok = tr("Unlock");
-    std::string id = t.vol->id;
-    s.validate = [](Sheet& s) { return s.fields[0].text.text.empty() ? tr("Enter the passphrase.") : std::string(); };
-    s.done = [this, id](Sheet& s) {
-        s.busy = true;
-        s.status = tr("Unlocking…");
-        std::string pass = s.fields[0].text.text;
-        s.fields[0].text.clear();
-        dk::unlock(id, pass, [this, id](bool ok, const std::string& err) {
+    askUnlock(t.vol->id, t.vol->name(), "");
+}
+
+// the passphrase for an encrypted volume (error: the last one's, asked again)
+void DiskUtility::askUnlock(const std::string& id, const std::string& name, const std::string& error) {
+    TextQuestion q;
+    q.title = trf("Unlock “%1”", name);
+    q.message = tr("Enter the passphrase to unlock this encrypted volume.");
+    q.placeholder = tr("Passphrase");
+    q.ok = tr("Unlock");
+    q.secure = true;
+    q.error = error;
+    q.check = [](const std::string& p) { return p.empty() ? std::string(" ") : std::string(); };
+    q.done = [this, id, name](const std::string& pass) {
+        showProgress(trf("Unlocking “%1”…", name));
+        dk::unlock(id, pass, [this, id, name](bool ok, const std::string& err) {
+            closeProgress();
             if (!ok) {
-                sheet_.busy = false;
-                sheet_.error = err.empty() ? tr("The passphrase is wrong.") : err;
-                redraw();
+                askUnlock(id, name, err.empty() ? tr("The passphrase is wrong.") : err);
                 return;
             }
             dk::refresh();
-            sheet_.busy = false;
-            sheet_.open = false;
             // and mount what is inside
             runSimple("v:" + id, [id](dk::Done d) { dk::mount(id, d); }, tr("The volume couldn't be mounted."));
         });
     };
-    openSheet(std::move(s));
+    askText(std::move(q));
 }
 
 void DiskUtility::doRename() {
@@ -2206,20 +2204,24 @@ void DiskUtility::doRename() {
     if (t.kind == K::Volume) id = t.vol->id, cur = t.vol->clearId.empty() ? t.vol->label : t.vol->clearLabel;
     else if (t.kind == K::LV) id = t.lv->blockId, cur = t.lv->label;
     else return;
-    Sheet s;
-    s.title = tr("Rename Volume");
-    s.message = tr("The name shows in Files and in this list.");
-    Field f;
-    f.label = tr("Name");
-    f.text.set(cur, 0, cur.size());
-    s.fields.push_back(f);
-    s.ok = tr("Rename");
-    s.done = [this, id](Sheet& s) {
-        s.busy = true;
-        s.steps = {{1, tr("Renaming the volume")}};
-        dk::setLabel(id, s.fields[0].text.text, [this](bool ok, const std::string& err) { finish(sheet_, ok, err, tr("Renamed.")); });
+    TextQuestion q;
+    q.title = tr("Rename Volume");
+    q.message = tr("The name shows in Files and in this list.");
+    q.placeholder = tr("Name");
+    q.initial = cur;
+    q.ok = tr("Rename");
+    q.check = [cur](const std::string& n) { return n == cur ? std::string(" ") : std::string(); };
+    q.done = [this, id](const std::string& name) {
+        showProgress(tr("Renaming the volume…"));
+        dk::setLabel(id, name, [this](bool ok, const std::string& err) {
+            closeProgress();
+            dk::refresh();
+            rebuildItems();
+            if (!ok) alert(tr("The volume couldn't be renamed."), err);
+            redraw();
+        });
     };
-    openSheet(std::move(s));
+    askText(std::move(q));
 }
 
 void DiskUtility::doErase() {

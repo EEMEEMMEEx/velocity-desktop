@@ -36,7 +36,8 @@ namespace mo = sphere::motion;
 using gfx::GlassStyle;
 
 namespace {
-constexpr float kBarW = 620, kBarH = 54, kDrop = 54, kDropGap = 12, kRowH = 42, kHeadH = 28, kPanelGap = 14;
+constexpr float kBarW = 620, kBarH = 54, kDrop = 54, kDropGap = 12, kRowH = 46, kHeadH = 30, kPanelGap = 14;
+constexpr float kFootH = 36;   // the key hints along the panel's foot
 constexpr float kNeck = 26;   // how far the drops reach for each other (smooth-union width)
 constexpr int kMaxRows = 9;
 
@@ -75,6 +76,7 @@ constexpr Pane kPanes[] = {
 struct Action { const char* name; const char* id; const char* sym; };
 constexpr Action kActions[] = {
     {N_("Mission Control"), "mission-control", "rectangle.3.group"},
+    {N_("Lineup"), "lineup", "rectangle.lineup"},
     {N_("Apps (Launchpad)"), "launchpad", "square.grid.3x3.fill"},
     {N_("Notification Center"), "notifications", "bell.badge.fill"},
     {N_("Control Center"), "control-center", "switch.2"},
@@ -367,7 +369,8 @@ std::vector<Shell::SpResult> Shell::computeSpotlightResults() const {
     if (all || spMode_ == 2) {
         int n = 0;
         for (const auto& a : kActions)
-            if ((q.empty() || rankOfName(a.name, q) >= 0) && n++ < perKind)
+            if (!(std::string(a.id) == "lineup" && !compositorCtlAvailable()) &&   // velocity-compositor's
+                (q.empty() || rankOfName(a.name, q) >= 0) && n++ < perKind)
                 out.push_back({SpResult::Action, tr(a.name), tr("Action"), a.sym, a.id});
         n = 0;
         for (const auto& p : kPanes)
@@ -388,6 +391,15 @@ static const std::string& kindTitle(int k) {
     }
 }
 static int kindGroup(int k) { return k == Shell::SpResult::Folder ? Shell::SpResult::File : k; }
+// the mode that shows all of a kind (-1: none)
+static int kindMode(int k) {
+    switch (k) {
+    case Shell::SpResult::App: return 0;
+    case Shell::SpResult::File: case Shell::SpResult::Folder: return 1;
+    case Shell::SpResult::Action: case Shell::SpResult::Setting: return 2;
+    default: return -1;
+    }
+}
 
 void Shell::spotlightOpen(const SpResult& r) {
     closeSpotlight();
@@ -408,6 +420,7 @@ void Shell::spotlightOpen(const SpResult& r) {
         break;
     case SpResult::Action:
         if (r.arg == "mission-control") openMissionControl();
+        else if (r.arg == "lineup") compositorCtl("lineup toggle");
         else if (r.arg == "launchpad") openLaunchpad();
         else if (r.arg == "notifications") ncOpen_ = true;
         else if (r.arg == "control-center") ccOpen_ = true;
@@ -440,6 +453,7 @@ void Shell::spotlightClick(const std::string& h) {
     if (h == "sp:bar") spAll_ = false;   // a click in the field puts the caret back at the end
     if (h == "sp:bg") closeSpotlight();
     else if (h.rfind("sp:mode:", 0) == 0) spotlightMode(std::stoi(h.substr(8)));
+    else if (h.rfind("sp:more:", 0) == 0) spotlightMode(std::stoi(h.substr(8)));   // a section's Show All
     else if (h.rfind("sp:row:", 0) == 0) {
         auto res = spotlightResults();
         int i = std::stoi(h.substr(7));
@@ -482,7 +496,15 @@ void Shell::spotlightKey(const platform::InputEvent& e) {
     case XKB_KEY_Return:
     case XKB_KEY_KP_Enter: {
         auto res = spotlightResults();
-        if (spSel_ >= 0 && spSel_ < (int)res.size()) spotlightOpen(res[spSel_]);
+        if (spSel_ < 0 || spSel_ >= (int)res.size()) return;
+        const SpResult& r = res[spSel_];
+        if ((e.super || e.ctrl) && (r.kind == SpResult::File || r.kind == SpResult::Folder)) {
+            closeSpotlight();   // ⌘↵: in Files (a file selected in its folder, a folder opened)
+            startApp("files", r.arg);
+            redrawAll();
+            return;
+        }
+        spotlightOpen(r);
         return;
     }
     case XKB_KEY_Up:
@@ -546,7 +568,8 @@ void Shell::drawSpotlight() {
     }
     // at most kMaxRows rows, and clear of the Dock
     float room = (dockRect_.w > 0 ? dockRect_.y : H_) - (std::round(H_ * 0.2f) + kBarH + kPanelGap) - 24;
-    float panelTarget = panel ? std::min({contentH, kMaxRows * kRowH + 2 * kHeadH, std::max(room - 16, 2 * kRowH)}) + 16 : 0;
+    float panelTarget =
+        panel ? std::min({contentH, kMaxRows * kRowH + 2 * kHeadH, std::max(room - 16 - kFootH, 2 * kRowH)}) + 16 + kFootH : 0;
     spPanelH_.go(panelTarget, mo::kMove, mo::kQuick);
     spPanelGap_.go(panel ? kPanelGap : -kBarH * 0.6f, mo::kMove, mo::kQuick);
 
@@ -647,7 +670,7 @@ void Shell::drawSpotlight() {
     }
     if (open && spCaretOn_ && !(spAll_ && !spQuery_.empty())) R().rect({tx + 1, B.cy() - 12, 2, 24}, 1, kAccent);
 
-    // ---- the drops: a symbol each, fading in as they come free
+    // ---- the drops: a symbol each, fading in as they come free; the one under the pointer says what it is
     for (int i = 0; i < 4; i++) {
         float o = std::clamp(spDrop_[i].value(), 0.f, 1.f);
         if (o < 0.05f) continue;
@@ -660,20 +683,38 @@ void Shell::drawSpotlight() {
         c.a *= std::clamp((o - 0.6f) / 0.3f, 0.f, 1.f);   // once it is out of the capsule
         symbol({d.cx() - s / 2, d.cy() - s / 2, s, s}, kModes[i].sym, c, 0);
         if (o > 0.8f) hits.push_back({"sp:mode:" + std::to_string(i), d});
+        float hot = hover_ == "sp:mode:" + std::to_string(i) ? spDropHot_[i].value() : 0.f;
+        if (hot > 0.02f && o > 0.8f && spQuery_.empty()) {   // a label under it: the name and its shortcut
+            const std::string& nm = kModes[i].ctx ? trc(kModes[i].ctx, kModes[i].name) : tr(kModes[i].name);
+            std::string key = "⌘" + std::to_string(i + 1);
+            float nw = ts_.measure(Medium, 12, nm), kw = ts_.measure(Medium, 11, key);
+            Rect pill{d.cx() - (nw + kw + 30) / 2, d.bottom() + 10 - 4 * (1 - hot), nw + kw + 30, 26};
+            R().setOpacity(alpha * hot);
+            R().shadow(pill.offset(0, 3), 13, 10, Color::black(0.25f));
+            R().rect(pill, 13, isDark() ? Color::rgb(40, 40, 44, 0.96f) : Color::rgb(252, 252, 253, 0.97f));
+            R().rectBorder(pill, 13, Color::black(0), 0.5f, fg(0.12f));
+            ts_.drawIn(R(), Medium, 12, {pill.x + 12, pill.y, nw + 2, pill.h}, nm, kInk, 0);
+            ts_.drawIn(R(), Medium, 11, {pill.right() - 12 - kw, pill.y, kw + 2, pill.h}, key, fg(0.45f), 0);
+            R().setOpacity(alpha);
+        }
     }
 
     // ---- results
     if (ph > 30 && P.h > 30) {
         float k = std::clamp((grow - 0.55f) / 0.45f, 0.f, 1.f);   // contents once it is nearly full size
         R().setOpacity(alpha * k);
-        Rect clip{P.x, P.y + 8, P.w, P.h - 16};
+        Rect clip{P.x, P.y + 8, P.w, P.h - 16 - kFootH};
         spClipH_ = clip.h;
         spMaxScroll_ = std::max(0.f, contentH - clip.h);
         spScroll_ = std::clamp(spScroll_, 0.f, spMaxScroll_);
+        // how many of each kind there are (a capped section offers Show All)
+        std::map<int, int> perGroup;
+        for (auto& r : rows) perGroup[kindGroup(r.kind)]++;
         R().pushClip(clip);
         if (rows.empty() && panel) {
             const std::string& msg = spMode_ == 3 ? tr("The clipboard is empty") : tr("No Results");
-            ts_.drawIn(R(), Medium, 14, {clip.x, clip.y + kHeadH, clip.w, kRowH}, msg, fg(0.45f), 1);
+            symbol({clip.cx() - 11, clip.y + kHeadH - 14, 22, 22}, spMode_ == 3 ? "list.clipboard" : "magnifyingglass", fg(0.3f), 0);
+            ts_.drawIn(R(), Medium, 14, {clip.x, clip.y + kHeadH + 8, clip.w, kRowH - 8}, msg, fg(0.45f), 1);
         }
         int lastGroup = -1;
         for (size_t i = 0; i < rows.size(); i++) {
@@ -682,41 +723,92 @@ void Shell::drawSpotlight() {
             int gk = kindGroup(r.kind);
             if (gk != lastGroup) {
                 lastGroup = gk;
-                ts_.drawIn(R(), Semibold, 11.5f, {clip.x + 22, top - kHeadH + 6, 300, kHeadH - 6}, kindTitle(r.kind), fg(0.45f), 0);
+                Rect head{clip.x + 22, top - kHeadH + 8, clip.w - 44, kHeadH - 8};
+                ts_.drawIn(R(), Semibold, 11.5f, head, kindTitle(r.kind), fg(0.45f), 0);
+                int m = kindMode(r.kind);
+                if (spMode_ < 0 && m >= 0 && perGroup[gk] >= 5) {   // capped: all of them in their own mode
+                    std::string more = tr("Show All"), key = "⌘" + std::to_string(m + 1);
+                    float mw = ts_.measure(Medium, 11.5f, more), kw2 = ts_.measure(Medium, 11, key);
+                    Rect mr{head.right() - mw - kw2 - 22, head.y - 1, mw + kw2 + 22, head.h + 2};
+                    std::string hid = "sp:more:" + std::to_string(m);
+                    bool hot = hover_ == hid;
+                    if (hot) R().rect(mr, mr.h / 2, fg(0.08f));
+                    ts_.drawIn(R(), Medium, 11.5f, {mr.x + 9, mr.y, mw + 2, mr.h}, more, hot ? kInk : kAccent, 0);
+                    ts_.drawIn(R(), Medium, 11, {mr.right() - 9 - kw2, mr.y, kw2 + 2, mr.h}, key, fg(0.4f), 0);
+                    if (panel) hits.push_back({hid, mr});
+                }
             }
             if (top > clip.bottom() || top + kRowH < clip.y) continue;
-            Rect row{clip.x + 8, top, clip.w - 16, kRowH};
+            Rect row{clip.x + 8, top + 1, clip.w - 16, kRowH - 2};
             bool sel = (int)i == spSel_;
-            if (sel) R().rect(row, 12, kMenuAccent);
+            if (sel) R().rectGradient(row, 12, kMenuAccent.mul(1.08f), kMenuAccent);
             else if (hover_ == "sp:row:" + std::to_string(i)) R().rect(row, 12, fg(0.07f));
             if (panel) hits.push_back({"sp:row:" + std::to_string(i), row});
-            Rect ic{row.x + 10, row.cy() - 14, 28, 28};
+            Rect ic{row.x + 10, row.cy() - 15, 30, 30};
             if (r.kind == SpResult::App) {
                 drawPadIcon(ic, apps::all()[r.app], true);
             } else if (r.kind == SpResult::Folder || r.kind == SpResult::File) {
-                gfx::Texture t;
-                if (r.kind == SpResult::Folder)
-                    if (std::string p = icons_.themeIconFile("folder default"); !p.empty())
-                        t = padPicture(p, (int)std::lround(32 * R().scale()) * 3 / 2, true);
-                if (t && t.w > 0) R().image(ic.inset(-2), t.id, 0);
-                else symbol(ic.inset(3), r.icon, r.kind == SpResult::Folder ? Color::rgb(100, 178, 255) : fg(0.75f), 105);
+                drawFileIcon(ic.inset(1), r.arg, r.kind == SpResult::Folder);
             } else {
                 // settings, actions, calculator, clipboard: a symbol on a tile
                 Color tile = r.kind == SpResult::Calc ? Color::rgb(255, 149, 0)
-                           : r.kind == SpResult::Setting ? Color::rgb(142, 142, 147) : Color::rgb(10, 122, 255);
-                R().rectGradient(ic, 7, Color{std::min(1.f, tile.r * 1.15f + 0.04f), std::min(1.f, tile.g * 1.15f + 0.04f),
-                                              std::min(1.f, tile.b * 1.15f + 0.04f), 1}, tile);
-                symbol(ic.inset(6), r.icon, Color::white(), 0);
+                           : r.kind == SpResult::Setting ? Color::rgb(142, 142, 147)
+                           : r.kind == SpResult::Clip ? Color::rgb(52, 199, 89) : Color::rgb(10, 122, 255);
+                Rect t = ic.inset(1);
+                R().rectGradient(t, 7, Color{std::min(1.f, tile.r * 1.15f + 0.04f), std::min(1.f, tile.g * 1.15f + 0.04f),
+                                             std::min(1.f, tile.b * 1.15f + 0.04f), 1}, tile);
+                R().rim(t, 7, 0.6f, Color::white(0.25f), 1.f, 0.3f);
+                symbol(t.inset(6), r.icon, Color::white(), 0);
             }
-            Color t1 = sel ? Color::white() : kInk, t2 = sel ? Color::white(0.75f) : fg(0.5f);
-            float subW = std::min(260.f, ts_.measure(Regular, 12.5f, r.sub));
-            float nameW = row.w - 60 - subW - 26;
-            ts_.drawIn(R(), r.kind == SpResult::Calc ? Semibold : Regular, r.kind == SpResult::Calc ? 17 : 14.5f,
-                       {ic.right() + 12, row.y, nameW, row.h}, ts_.ellipsize(Regular, 14.5f, r.title, nameW), t1, 0);
-            ts_.drawIn(R(), Regular, 12.5f, {row.right() - subW - 14, row.y, subW, row.h},
-                       ts_.ellipsize(Regular, 12.5f, r.sub, 260), t2, 0);
+            Color t1 = sel ? Color::white() : kInk, t2 = sel ? Color::white(0.78f) : fg(0.5f);
+            // what Return does, on the chosen row
+            std::string verb = r.kind == SpResult::Calc || r.kind == SpResult::Clip ? tr("Copy") : tr("Open");
+            float vw = sel ? ts_.measure(Medium, 11.5f, verb) + 34 : 0;
+            float tx = ic.right() + 12, tw = row.right() - tx - 12 - (sel ? vw + 8 : 0);
+            // a second line: where a file is, what a clipboard item is
+            bool two = (r.kind == SpResult::File || r.kind == SpResult::Folder || r.kind == SpResult::Clip) && !r.sub.empty();
+            Font f1 = r.kind == SpResult::Calc ? Semibold : Regular;
+            float s1 = r.kind == SpResult::Calc ? 17 : 14.5f;
+            if (two) {
+                ts_.drawIn(R(), f1, s1, {tx, row.y + 4, tw, 21}, ts_.ellipsize(f1, s1, r.title, tw), t1, 0);
+                ts_.drawIn(R(), Regular, 11.5f, {tx, row.y + 24, tw, 15}, ts_.ellipsize(Regular, 11.5f, r.sub, tw), t2, 0);
+            } else {
+                ts_.drawIn(R(), f1, s1, {tx, row.y, tw, row.h}, ts_.ellipsize(f1, s1, r.title, tw), t1, 0);
+            }
+            if (sel) {   // [↵ Open]
+                Rect pill{row.right() - 10 - vw, row.cy() - 11, vw, 22};
+                R().rect(pill, 7, Color::white(0.2f));
+                ts_.drawIn(R(), Medium, 12, {pill.x + 7, pill.y, 14, pill.h}, "↵", Color::white(0.9f), 1);
+                ts_.drawIn(R(), Medium, 11.5f, {pill.x + 25, pill.y, vw - 30, pill.h}, verb, Color::white(), 0);
+            }
         }
         R().popClip();
+
+        // ---- the foot: how many, and the keys
+        Rect foot{P.x, P.bottom() - kFootH - 4, P.w, kFootH};
+        R().rect({foot.x + 16, foot.y, foot.w - 32, 0.5f}, 0, fg(0.1f));
+        if (!rows.empty())
+            ts_.drawIn(R(), Medium, 11.5f, {foot.x + 22, foot.y, 200, foot.h},
+                       trn("%1 result", "%1 results", (long long)rows.size()), fg(0.45f), 0);
+        // keycaps from the right: the last hint first
+        std::vector<std::pair<std::string, std::string>> hints;   // key, what it does
+        hints.push_back({"↑↓", tr("Select")});
+        bool selFile = spSel_ >= 0 && spSel_ < (int)rows.size() &&
+                       (rows[spSel_].kind == SpResult::File || rows[spSel_].kind == SpResult::Folder);
+        if (selFile) hints.push_back({"⌘↵", tr("Show in Files")});
+        hints.push_back({"⇥", tr("Category")});
+        float hx = foot.right() - 20;
+        for (auto it = hints.rbegin(); it != hints.rend(); ++it) {
+            float lw = ts_.measure(Regular, 11.5f, it->second), kw2 = std::max(18.f, ts_.measure(Medium, 11, it->first) + 10);
+            hx -= lw;
+            ts_.drawIn(R(), Regular, 11.5f, {hx, foot.y, lw + 2, foot.h}, it->second, fg(0.5f), 0);
+            hx -= kw2 + 6;
+            Rect cap{hx, foot.cy() - 9, kw2, 18};
+            R().rect(cap, 5, fg(0.09f));
+            R().rectBorder(cap, 5, Color::black(0), 0.5f, fg(0.12f));
+            ts_.drawIn(R(), Medium, 11, cap, it->first, fg(0.7f), 1);
+            hx -= 16;
+        }
     }
     // blur in as it appears, out as it goes; the panel also blurs while it drips
     R().blurBlobs(blobs, kNeck * scale, (1 - a) * 0.9f);

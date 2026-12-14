@@ -3219,3 +3219,15 @@ msgstr "กลับไปใช้ฟอนต์มาตรฐาน"
 msgid "%1 fonts on this computer"
 msgstr "มี %1 ฟอนต์ในเครื่องนี้"
 
+
+msgid "Changing the password…"
+msgstr "กำลังเปลี่ยนรหัสผ่าน…"
+
+msgid "Creating the account…"
+msgstr "กำลังสร้างบัญชี…"
+
+msgid "Setting up a home folder for %1."
+msgstr "กำลังเตรียมโฟลเดอร์บ้านให้ %1"
+
+msgid "The package manager downloads the lists from the new servers. This can take a minute."
+msgstr "ตัวจัดการแพ็กเกจกำลังดาวน์โหลดรายการจากเซิร์ฟเวอร์ใหม่ อาจใช้เวลาประมาณหนึ่งนาที"

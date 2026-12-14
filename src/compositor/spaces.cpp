@@ -208,11 +208,13 @@ void Server::setupSpaces() {
 void Server::showSpace() {
     for (View* v : views) {
         if (!v->mapped || v->pendingOpen) continue;
-        bool on = !v->minimized && v->onSpace() && !(sp && sp->active && !v->allSpaces);
+        bool on = !v->minimized && v->onSpace() && !(sp && sp->active && !v->allSpaces) && !v->shelved;
         if (!on && animating(v)) endAnims(v, false);
         wlr_scene_node_set_enabled(&v->tree->node, on);
+        v->syncForeignOutput();
     }
     pointerRefocusSoon();
+    lineupSoon();   // (another desktop: its own app in front)
 }
 
 // ================================================================== the capsule

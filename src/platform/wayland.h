@@ -117,6 +117,8 @@ struct ForeignToplevel {
     uint32_t id = 0;                 // ours, stable while the window lives
     std::string title, appId;
     bool activated = false, minimized = false, maximized = false, fullscreen = false;
+    // the screens it is shown on (none while minimised or on another desktop, with velocity-compositor)
+    std::vector<wl_output*> outputs;
 };
 
 class Surface {
@@ -302,6 +304,7 @@ public:
     void ftNew(zwlr_foreign_toplevel_handle_v1* h);
     void ftTitle(zwlr_foreign_toplevel_handle_v1* h, const char* t);
     void ftAppId(zwlr_foreign_toplevel_handle_v1* h, const char* a);
+    void ftOutput(zwlr_foreign_toplevel_handle_v1* h, wl_output* o, bool in);
     void ftState(zwlr_foreign_toplevel_handle_v1* h, const uint32_t* st, size_t n);
     void ftDone(zwlr_foreign_toplevel_handle_v1* h);
     void ftClosed(zwlr_foreign_toplevel_handle_v1* h);

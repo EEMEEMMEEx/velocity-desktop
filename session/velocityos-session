@@ -209,6 +209,8 @@ W-S-Right display-right
 W-S-Up display-up
 W-S-Down display-down
 C-W-S-Right display-next
+W-p screen-mode
+C-W-l lineup
 W-f fullscreen
 C-W-f fullscreen
 Super_L release exec $send launchpad

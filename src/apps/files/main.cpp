@@ -53,8 +53,11 @@ struct Place {
     std::string label() const { return raw ? name : tr(name); }
 };
 
-std::vector<Place> places() {
+// what the sidebar shows (all: every place, as Files' settings may hide some)
+std::vector<Place> places(bool all = false) {
     std::string home = sysinfo::homeDir();
+    auto& pf = filesPrefs();
+    auto shown = [&](const char* key) { return all || pf.flag(std::string("sidebar.") + key); };
     std::vector<Place> p = {
         {N_("Favorites"), "", "", 0, true},
         {N_("Applications"), kAppsPlace, "list.bullet", 115},
@@ -100,7 +103,31 @@ std::vector<Place> places() {
     for (auto& s : shares) p.push_back({s.name, s.path, "server.rack", 116, false, true, true});
     p.push_back({N_("Network"), kNetPlace, "network", 116});
     p.push_back({N_("Trash"), files::trashFiles(), "trash", 117});
-    return p;
+    if (all) return p;
+    // the places hidden in Settings ▸ Sidebar, and a heading with nothing left under it
+    auto keyOf = [&](const Place& pl) -> const char* {
+        if (pl.path == kAppsPlace) return "applications";
+        if (pl.path == home + "/Desktop") return "desktop";
+        if (pl.path == home + "/Documents") return "documents";
+        if (pl.path == home + "/Downloads") return "downloads";
+        if (pl.path == home + "/Pictures") return "pictures";
+        if (pl.path == home + "/Music") return "music";
+        if (pl.path == home + "/Videos") return "videos";
+        if (pl.path == home) return "home";
+        if (pl.path == kComputerPlace) return "computer";
+        if (pl.path == "/") return "system";
+        if (pl.path == kNetPlace) return "network";
+        if (pl.path == files::trashFiles()) return "trash";
+        if (pl.sym && !strcmp(pl.sym, "server.rack")) return "servers";
+        return "disks";
+    };
+    std::vector<Place> out;
+    for (auto& pl : p)
+        if (pl.header || shown(keyOf(pl))) out.push_back(pl);
+    std::vector<Place> tidy;
+    for (size_t i = 0; i < out.size(); i++)
+        if (!out[i].header || (i + 1 < out.size() && !out[i + 1].header)) tidy.push_back(out[i]);
+    return tidy;
 }
 
 // This Computer: the system disk, the other disks (mounted, or not yet: "drive:<id>", mounted when opened),
@@ -227,7 +254,20 @@ public:
     }
 
 protected:
+    // Files ▸ Settings… (⌘,): Files' own settings window
+    void openSettings() override {
+        withToken([](std::string token) { launch("files", {"--settings"}, token); });
+    }
+
     void started(const std::vector<std::string>& args) override {
+        searchScope_ = filesPrefs().str("searchScope") == "home" ? 1 : 0;
+        if (int fd = filesPrefs().watch(); fd >= 0)
+            watchFd(fd, [this] {   // the settings changed (its window): the sidebar, the order, the search
+                if (!filesPrefs().changed()) return;
+                if (query_.text.empty()) searchScope_ = filesPrefs().str("searchScope") == "home" ? 1 : 0;
+                reload();
+                redraw();
+            });
         // disks and shares come and go: the sidebar with them
         GVolumeMonitor* vm = g_volume_monitor_get();
         for (const char* sig : {"mount-added", "mount-removed", "mount-changed"})
@@ -238,7 +278,18 @@ protected:
                              }),
                              this);
         std::string home = sysinfo::homeDir();
-        std::string p = args.empty() ? home : args[0];
+        std::string p = home;
+        if (!args.empty()) p = args[0];
+        else {   // Settings ▸ General: where new windows open
+            std::string w = filesPrefs().str("newWindow");
+            if (w == "desktop") p = home + "/Desktop";
+            else if (w == "documents") p = home + "/Documents";
+            else if (w == "downloads") p = home + "/Downloads";
+            else if (w == "computer") p = "computer";
+            else if (w == "applications") p = "applications";
+            std::error_code ec;
+            if (p[0] == '/' && !fs::is_directory(p, ec)) p = home;
+        }
         if (gChooser.on) {
             std::error_code ec;
             p = !gChooser.folder.empty() && fs::is_directory(gChooser.folder, ec) ? gChooser.folder : home;
@@ -441,6 +492,7 @@ private:
     // ---- drawing
     void buildMenu(ui::Node& root);
     void buildAlert(ui::Node& root);
+    void showConnecting();
     Presence alertShown_, connectShown_, loginShown_;   // they fade and zoom in and out
 
     std::string cwd_;
@@ -604,6 +656,12 @@ static std::vector<FileEntry> readDir(const std::string& dir, const std::string&
 
 // a name hidden unless Show Hidden Files is on: drawn faded when it shows
 static bool hiddenName(const FileEntry& e) { return !e.name.empty() && e.name[0] == '.' && e.app < 0; }
+// What tells entries apart (rows' animation keys, the selection kept over a reload): the path; an app's
+// desktop id (two apps may share a name: GNOME's Calculator and ours); else the name
+static std::string entryKey(const FileEntry& e) {
+    if (e.app >= 0 && e.app < (int)apps::all().size()) return "app:" + apps::all()[e.app].id;
+    return e.path.empty() ? e.name : e.path;
+}
 
 
 void Files::navigate(const std::string& path, bool pushHistory) {
@@ -644,8 +702,8 @@ void Files::updateTitle() {
 void Files::reload() {
     std::set<std::string> keep;
     for (int i : sel_)
-        if (i < (int)entries_.size()) keep.insert(entries_[i].name);
-    std::string leadName = lead_ >= 0 && lead_ < (int)entries_.size() ? entries_[lead_].name : "";
+        if (i < (int)entries_.size()) keep.insert(entryKey(entries_[i]));
+    std::string leadKey = lead_ >= 0 && lead_ < (int)entries_.size() ? entryKey(entries_[lead_]) : "";
     entries_.clear();
     std::string q = lower(query_.text);
     if (isApps()) {
@@ -698,8 +756,8 @@ void Files::reload() {
     sel_.clear();
     lead_ = -1;
     for (size_t i = 0; i < entries_.size(); i++) {
-        if (keep.count(entries_[i].name)) sel_.insert((int)i);
-        if (entries_[i].name == leadName) lead_ = (int)i;
+        if (keep.count(entryKey(entries_[i]))) sel_.insert((int)i);
+        if (!leadKey.empty() && entryKey(entries_[i]) == leadKey) lead_ = (int)i;
     }
     if (renaming_ >= (int)entries_.size()) renaming_ = -1;
     lastReload_ = now();
@@ -713,8 +771,11 @@ void Files::sortEntries(std::vector<FileEntry>& v) const {
                                             [](char x, char y) { return tolower((unsigned char)x) < tolower((unsigned char)y); });
     };
     int key = sortKey_;
+    // Settings ▸ Advanced: folders on top when sorted by name (0), always (1), never (2)
+    std::string fot = filesPrefs().str("foldersOnTop");
+    int foldersOnTop = fot == "always" ? 1 : fot == "never" ? 2 : 0;
     auto less = [&](const FileEntry& a, const FileEntry& b) {
-        if (key == 0 && a.dir != b.dir) return a.dir;   // folders on top when sorted by name
+        if (a.dir != b.dir && (foldersOnTop == 1 || (foldersOnTop == 0 && key == 0))) return a.dir;   // folders on top
         switch (key) {
         case 1: if (a.mtime != b.mtime) return a.mtime > b.mtime; break;   // newest first
         case 2: if (a.size != b.size) return a.size > b.size; break;       // largest first
@@ -726,7 +787,11 @@ void Files::sortEntries(std::vector<FileEntry>& v) const {
         }
         return byName(a, b);
     };
-    if (sortDesc_) std::stable_sort(v.begin(), v.end(), [&](const FileEntry& a, const FileEntry& b) { return less(b, a); });
+    if (sortDesc_)   // (reversed, folders still first when they are kept on top)
+        std::stable_sort(v.begin(), v.end(), [&](const FileEntry& a, const FileEntry& b) {
+            if (a.dir != b.dir && (foldersOnTop == 1 || (foldersOnTop == 0 && key == 0))) return a.dir;
+            return less(b, a);
+        });
     else std::stable_sort(v.begin(), v.end(), less);
 }
 
@@ -797,7 +862,7 @@ std::vector<std::string> Files::columnChain() {
     if (colRoot_.empty() || (cwd_ != colRoot_ && !under(cwd_, colRoot_))) {
         // the nearest sidebar place above (Home, Documents, a disk), else /
         colRoot_ = "/";
-        for (auto& p : places())
+        for (auto& p : places(true))
             if (!p.header && !p.path.empty() && p.path[0] == '/' && (p.path == cwd_ || under(cwd_, p.path)) &&
                 p.path.size() > colRoot_.size())
                 colRoot_ = p.path;
@@ -1979,6 +2044,7 @@ void Files::action(int id) {
         auto q = std::move(question_);
         question_ = nullptr;
         if (q) q(id - ActQuestion);
+        showConnecting();
         return;
     }
     if (id >= ActFilter && id < ActFilter + (int)gChooser.filters.size()) {
@@ -2078,6 +2144,10 @@ void Files::action(int id) {
     case ActTrash: trashSelection(); break;
     case ActPutBack: putBack(); break;
     case ActEmptyTrash:
+        if (!filesPrefs().flag("warnEmptyTrash")) {   // Settings ▸ Advanced: without asking
+            if (files::trashCount()) action(ActEmptyTrashNow);
+            break;
+        }
         if (size_t n = files::trashCount())
             alert(trn("Are you sure you want to permanently erase the item in the Trash?",
                       "Are you sure you want to permanently erase the %1 items in the Trash?", (long long)n),
@@ -2161,6 +2231,7 @@ void Files::action(int id) {
     case ActSortSize: setSort(2); break;
     case ActSortKind: setSort(3); break;
     case ActFind:
+        if (query_.text.empty()) searchScope_ = filesPrefs().str("searchScope") == "home" ? 1 : 0;
         searching_ = true;
         query_.set(query_.text, 0, query_.text.size());
         caretT0_ = now();
@@ -2179,6 +2250,7 @@ bool Files::key(const platform::InputEvent& e) {
                 auto q = std::move(question_);
                 question_ = nullptr;
                 q(-1);
+                showConnecting();
             }
         }
         else if (e.keysym == XKB_KEY_Return || e.keysym == XKB_KEY_KP_Enter) {
@@ -3123,7 +3195,7 @@ void Files::build(ui::Node& root, bool focused) {
             const FileEntry fe = entries_[i];
             bool sel = sel_.count((int)i) > 0;
             ui::Node& cell = L.box().column().size(98, 100).align(YGAlignCenter).hit("item:" + std::to_string(i));
-            cell.key(fe.path.empty() ? fe.name : fe.path);   // new files fade in; sorting and deleting glide
+            cell.key(entryKey(fe));   // new files fade in; sorting and deleting glide
             ui::Node& ic = L.box().size(64, 64);
             bool target = dropItem_ == (int)i;
             bool trash = isTrash();
@@ -3179,7 +3251,7 @@ void Files::build(ui::Node& root, bool focused) {
             const FileEntry fe = entries_[i];
             bool sel = sel_.count((int)i) > 0;
             ui::Node& row = L.box().row().h(24).pad(10, 0).gap(8).align(YGAlignCenter).hit("item:" + std::to_string(i));
-            row.key(fe.path.empty() ? fe.name : fe.path);
+            row.key(entryKey(fe));
             bool odd = i % 2;
             bool on = focused;
             bool target = dropItem_ == (int)i;
@@ -3453,7 +3525,7 @@ ui::Node& Files::buildColumns(bool focused, const NameField& nameField, ui::Node
         const FileEntry fe = entries_[i];
         bool sel = sel_.count((int)i) > 0, on = focused, target = dropItem_ == (int)i;
         ui::Node& row = L.box().row().h(rowH).pad(8, 0).gap(6).align(YGAlignCenter).hit("item:" + std::to_string(i));
-        row.key(fe.path.empty() ? fe.name : fe.path);
+        row.key(entryKey(fe));
         row.onPaint([&R, sel, on, target](const Rect& f) {
             if (sel) R.rect(f, 6, on ? kAccent : fg(0.16f));
             if (target) R.rectBorder(f, 6, Color{kAccent.r, kAccent.g, kAccent.b, sel ? 0.f : 0.18f}, 2.f, sel ? Color::white(0.9f) : kAccent);
@@ -3540,7 +3612,7 @@ ui::Node& Files::buildGallery(bool focused, ui::Node*& scrollee) {
         const FileEntry fe = entries_[i];
         bool sel = sel_.count((int)i) > 0, on = focused, target = dropItem_ == (int)i;
         ui::Node& cell = L.box().size(72, 72).shrink(0).hit("item:" + std::to_string(i));
-        cell.key(fe.path.empty() ? fe.name : fe.path);
+        cell.key(entryKey(fe));
         bool hidden = hiddenName(fe);
         cell.onPaint([this, &R, fe, sel, on, target, trash, hidden](const Rect& f) {
             if (sel) R.rectBorder(f, 10, Color{kAccent.r, kAccent.g, kAccent.b, on ? 0.18f : 0.f}, 2.5f, on ? kAccent : fg(0.3f));
@@ -3636,6 +3708,7 @@ void Files::buildMenu(ui::Node& root) {
 net::Handlers Files::netHandlers() {
     net::Handlers h;
     h.login = [this](const net::Login& l, std::function<void(const net::LoginAnswer&)> reply) {
+        closeProgress();   // the server asks: the login card instead of "Connecting…" for now
         login_.open = true;
         login_.req = l;
         login_.reply = std::move(reply);
@@ -3650,6 +3723,7 @@ net::Handlers Files::netHandlers() {
         redraw();
     };
     h.question = [this](const std::string& msg, const std::vector<std::string>& choices, std::function<void(int)> reply) {
+        closeProgress();
         question_ = std::move(reply);
         std::vector<std::pair<std::string, int>> b;
         for (size_t i = 0; i < choices.size() && i < 20; i++) b.push_back({choices[i], ActQuestion + (int)i});
@@ -3680,7 +3754,14 @@ void Files::answerLogin(bool ok) {
     auto reply = std::move(login_.reply);
     login_.reply = nullptr;
     if (reply) reply(a);
+    showConnecting();
     redraw();
+}
+
+// "Connecting to …" over the window while a server is being mounted (not while it asks something)
+void Files::showConnecting() {
+    if (connecting_.empty() || login_.open || question_ || progressShown()) return;
+    showProgress(trf("Connecting to “%1”…", net::hostOf(connecting_)), connecting_);
 }
 
 void Files::connectTo(const std::string& uri) {
@@ -3690,9 +3771,10 @@ void Files::connectTo(const std::string& uri) {
         return;
     }
     connecting_ = uri;
-    redraw();
+    showConnecting();
     net::mount(uri, netHandlers(), [this, uri](bool ok, const std::string& r) {
         connecting_.clear();
+        closeProgress();
         login_.open = false;
         if (ok) {
             net::rememberServer(uri);
@@ -3980,6 +4062,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "--quicklook")) return finder::runQuickLook(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--info")) return finder::runInfo(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--portal")) return finder::runPortal(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--settings")) return finder::runSettings(argc, argv);
     std::vector<char*> rest = {argv[0]};
     if (argc > 2 && !strcmp(argv[1], "--choose")) {
         // velocity-files --choose open|save [--multiple] [--directory] [--save-files] [--title T] [--accept L] [--folder DIR]
@@ -4029,7 +4112,9 @@ int main(int argc, char** argv) {
             argv = rest.data();
             argc = (int)rest.size();
         } else if (!files::state::othersRunning()) {
-            if (argc == 1) {
+            if (argc == 1 && !finder::filesPrefs().flag("restoreWindows")) {
+                files::state::discard();   // Settings ▸ General: windows from last time don't come back
+            } else if (argc == 1) {
                 auto ids = files::state::restorable();
                 if (!ids.empty()) restore = files::state::take(ids[0], was);
                 for (size_t k = 1; k < ids.size(); k++) launch("files", {"--restore", ids[k]});

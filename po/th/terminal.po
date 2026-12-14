@@ -64,3 +64,103 @@ msgstr "เลื่อนย้อนขึ้นไป %1 บรรทัด"
 msgid "Scrolled back %1 lines"
 msgstr "เลื่อนย้อนขึ้นไป %1 บรรทัด"
 
+
+# Terminal ▸ Settings… (prefs.cpp)
+msgid "Text"
+msgstr "ข้อความ"
+
+msgid "%1 pt"
+msgstr "%1 พอยต์"
+
+msgid "Font"
+msgstr "ฟอนต์"
+
+msgid "Text is set in the system's monospaced font."
+msgstr "ข้อความใช้ฟอนต์ความกว้างคงที่ของระบบ"
+
+msgid "Line spacing"
+msgstr "ระยะห่างบรรทัด"
+
+msgid "Compact"
+msgstr "แน่น"
+
+msgid "Relaxed"
+msgstr "โปร่ง"
+
+msgid "Cursor"
+msgstr "เคอร์เซอร์"
+
+msgid "A program may ask for a cursor of its own while it runs."
+msgstr "โปรแกรมอาจขอใช้เคอร์เซอร์แบบของตัวเองขณะทำงาน"
+
+msgid "Shape"
+msgstr "รูปทรง"
+
+msgid "Underline"
+msgstr "ขีดเส้นใต้"
+
+msgid "Bar"
+msgstr "เส้นตั้ง"
+
+msgid "Blink"
+msgstr "กะพริบ"
+
+msgid "Colors"
+msgstr "สี"
+
+msgid "Follow the System"
+msgstr "ตามระบบ"
+
+msgid "Glass background"
+msgstr "พื้นหลังแบบกระจก"
+
+msgid "The desktop shows through behind the text, blurred."
+msgstr "เดสก์ท็อปจะมองเห็นแบบเบลออยู่หลังข้อความ"
+
+msgid "Tabs"
+msgstr "แท็บ"
+
+msgid "Mark tabs that ring the bell"
+msgstr "ทำเครื่องหมายแท็บที่ส่งเสียงกระดิ่ง"
+
+msgid "A dot on a tab in the background when its program rings the bell."
+msgstr "แสดงจุดบนแท็บเบื้องหลังเมื่อโปรแกรมในแท็บนั้นส่งเสียงกระดิ่ง"
+
+msgid "Login Shell (%1)"
+msgstr "เชลล์ล็อกอิน (%1)"
+
+msgid "New Tabs"
+msgstr "แท็บใหม่"
+
+msgid "Open in"
+msgstr "เปิดที่"
+
+msgid "The Same Folder"
+msgstr "โฟลเดอร์เดิม"
+
+msgid "Scrollback"
+msgstr "ประวัติการเลื่อน"
+
+msgid "Lines kept"
+msgstr "จำนวนบรรทัดที่เก็บ"
+
+msgid "When the Shell Exits"
+msgstr "เมื่อเชลล์จบการทำงาน"
+
+msgid "The tab"
+msgstr "แท็บ"
+
+msgid "Closes"
+msgstr "ปิด"
+
+msgid "Stays Open"
+msgstr "เปิดค้างไว้"
+
+msgid "Other Terminals"
+msgstr "เทอร์มินัลอื่น"
+
+msgid "Open kitty or Console instead, when installed"
+msgstr "เปิด kitty หรือ Console แทนเมื่อติดตั้งไว้"
+
+msgid "Off: Velocity's own terminal always opens."
+msgstr "ปิด: เปิดเทอร์มินัลของ Velocity เสมอ"

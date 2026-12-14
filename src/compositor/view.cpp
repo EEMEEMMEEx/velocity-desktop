@@ -55,6 +55,7 @@ void View::setContent(const wlr_box& b) {
 }
 
 void View::sync() {
+    commits++;
     if (!content) return;
     // (wlroots' xdg scene tree already puts the window geometry's corner at its origin)
     wlr_scene_node_set_position(&content->node, 0, titleH());
@@ -150,7 +151,14 @@ void View::updateOutput() {
     if (ftl && lastOutput) wlr_foreign_toplevel_handle_v1_output_leave(ftl, lastOutput->out);
     lastOutput = o;
     deco.update();   // dragged onto a screen of another scale: the frame is drawn for that one
-    if (ftl && o) wlr_foreign_toplevel_handle_v1_output_enter(ftl, o->out);
+    syncForeignOutput();
+}
+
+void View::syncForeignOutput() {
+    if (!ftl || !lastOutput) return;
+    // (wlroots sends each only when it changes something)
+    if (onSpace()) wlr_foreign_toplevel_handle_v1_output_enter(ftl, lastOutput->out);
+    else wlr_foreign_toplevel_handle_v1_output_leave(ftl, lastOutput->out);
 }
 
 // new windows: centred in the work area of the screen under the pointer, cascaded off earlier ones
@@ -193,7 +201,7 @@ void View::onMap() {
     s->captureMapped(this);
     updateForeign();
     updateOutput();
-    if (lastOutput) wlr_foreign_toplevel_handle_v1_output_enter(ftl, lastOutput->out);
+    syncForeignOutput();
     fActivate.on(&ftl->events.request_activate, [this](void*) {
         if (minimized) setMinimized(false);
         s->focusView(this);
@@ -238,6 +246,7 @@ void View::onUnmap() {
     s->fullBarForget(this);
     s->animClose(this);   // a snapshot before the tree goes
     s->captureUnmapped(this);
+    s->lineupForget(this);
     mapped = false;
     wlr_scene_node_set_enabled(&tree->node, false);
     if (s->grabView == this) {
@@ -303,6 +312,7 @@ void Server::focusView(View* v, bool raise) {
         return;
     layerFocus = nullptr;
     keyboardEnter(this, v->surface());
+    lineupSoon();   // Lineup: its app comes forward
 }
 
 void Server::focusTop() {

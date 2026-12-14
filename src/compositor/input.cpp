@@ -95,11 +95,29 @@ void Server::setCursor(const char* name) {
     if (cursorName == name) return;
     cursorName = name;
     wlr_cursor_set_xcursor(cursor, xcursor, name);
+    cursorImageSet(name, nullptr, 0, 0);
+}
+
+// what the pointer looks like now, for the mirrored screens (screenmode.cpp)
+void Server::cursorImageSet(const char* shape, wlr_surface* surf, int32_t hx, int32_t hy) {
+    cursorXName = shape ? shape : "";
+    cursorSurf = surf;
+    cursorHotX = hx;
+    cursorHotY = hy;
+    if (surf) cursorSurfGone.on(&surf->events.destroy, [this](void*) {
+        cursorSurfGone.off();
+        cursorSurf = nullptr;
+        cursorXName = "default";
+    });
+    else cursorSurfGone.off();
+    if (mirrorOn) mirrorCursors();
 }
 
 // ================================================================== pointer
 void Server::processMotion(uint32_t timeMs) {
     wlr_idle_notifier_v1_notify_activity(idle, seat);
+    if (mirrorOn) mirrorCursors();
+    if (chooserMotion()) return;
     if (dragIcon) wlr_scene_node_set_position(&dragIcon->node, (int)std::lround(cursor->x), (int)std::lround(cursor->y));
     if (mode == CursorMode::Move && grabView) {
         View* v = grabView;
@@ -124,6 +142,7 @@ void Server::processMotion(uint32_t timeMs) {
     }
     if (shotMotion()) return;
     if (overviewMotion()) return;
+    if (lineupMotion()) return;
     wlr_surface* surf;
     double sx, sy;
     Tagged* hit = tagAt(this, cursor->x, cursor->y, &surf, &sx, &sy, nullptr);
@@ -219,8 +238,10 @@ static void onButton(Server* s, wlr_pointer_button_event* ev) {
     s->superAlone = false;
     bool press = ev->state == WL_POINTER_BUTTON_STATE_PRESSED;
     if (s->shotButton(press)) return;
+    if (s->chooserButton(press)) return;
     if (s->mode == CursorMode::Passthrough && s->overviewButton(press)) return;
     if (s->mode == CursorMode::Passthrough && s->fullBarButton(press)) return;
+    if (s->mode == CursorMode::Passthrough && s->lineupButton(press)) return;
     if (!press) {
         if (s->mode == CursorMode::DecoButton && s->grabView) {
             View* v = s->grabView;
@@ -373,6 +394,7 @@ void Server::touchDown(int32_t id, double lx, double ly, uint32_t t) {
             cursorHidden = true;
             wlr_cursor_unset_image(cursor);
             cursorName = "(hidden)";
+            cursorImageSet("", nullptr, 0, 0);
         }
         wlr_seat_touch_notify_down(seat, p.surf, t, id, lx - p.ox, ly - p.oy);
     } else if (first) {   // the pointer, under the finger, pressed
@@ -491,7 +513,7 @@ void Server::loadBindings(const std::string& path) {
                               "Print screenshot screen", "W-S-3 screenshot screen", "C-W-S-3 screenshot screen",
                               "W-S-4 screenshot area", "C-W-S-4 screenshot area", "W-S-5 screenshot",
                               "W-S-Left display-left", "W-S-Right display-right", "W-S-Up display-up",
-                              "W-S-Down display-down", "C-W-S-Right display-next",
+                              "W-S-Down display-down", "C-W-S-Right display-next", "W-p screen-mode", "C-W-l lineup",
                               "C-A-Left space-prev", "C-A-Right space-next", "C-W-Left space-prev", "C-W-Right space-next",
                               "C-A-S-Left space-move-prev", "C-A-S-Right space-move-next",
                               "C-W-1 space 1", "C-W-2 space 2", "C-W-3 space 3", "C-W-4 space 4", "C-W-5 space 5",
@@ -549,6 +571,8 @@ void Server::runAction(const std::string& a, const std::string& arg) {
     else if (a == "switcher") switcher(false);
     else if (a == "switcher-back") switcher(true);
     else if (a == "mission-control") missionControl(-1);
+    else if (a == "screen-mode") screenModeChooser();
+    else if (a == "lineup") setLineup(-1);
     else if (a == "screenshot") screenshot(arg);
     else if (a == "next-window") cycle(false);
     else if (a == "prev-window") cycle(true);
@@ -634,12 +658,15 @@ static void onKey(Keyboard* k, wlr_keyboard_key_event* ev) {
         if (!superKey) s->superAlone = false;
         // picking what to screenshot: the keys are its own
         if (s->shot && n > 0 && s->shotKey(mods, syms[0], true)) return;
+        // the screen-mode chooser (Super+P) too
+        if (s->chooser && n > 0 && s->chooserKey(mods, nr > 0 ? raw[0] : syms[0], true)) return;
         // Mission Control / the switcher take the keys while they are up
         if (s->ov && (n > 0 || nr > 0) && s->overviewKey(mods, n > 0 ? syms[0] : raw[0], true)) return;
         for (int i = 0; i < n && !handled; i++) handled = s->runBinding(mods, syms[i], false);
         for (int i = 0; i < nr && !handled; i++) handled = s->runBinding(mods, raw[i], false);
         for (int i = 0; i < nb && !handled; i++) handled = s->runBinding(mods, base[i], false);
     } else {
+        if (s->chooser && n > 0) s->chooserKey(mods, syms[0], false);   // Super up: a choice made by repeating P
         if (s->ov && n > 0) s->overviewKey(mods, syms[0], false);   // Alt up: the switcher picks
         for (int i = 0; i < n; i++)
             if ((syms[i] == XKB_KEY_Super_L || syms[i] == XKB_KEY_Super_R) && s->superAlone) {
@@ -834,6 +861,7 @@ void Server::setupInput() {
         if (seat->pointer_state.focused_client == ev->seat_client) {
             wlr_cursor_set_surface(cursor, ev->surface, ev->hotspot_x, ev->hotspot_y);
             cursorName = "(client)";
+            cursorImageSet("", ev->surface, ev->hotspot_x, ev->hotspot_y);
         }
     });
     cursorShape = wlr_cursor_shape_manager_v1_create(dpy, 1);
@@ -843,6 +871,7 @@ void Server::setupInput() {
         if (seat->pointer_state.focused_client == ev->seat_client) {
             wlr_cursor_set_xcursor(cursor, xcursor, wlr_cursor_shape_v1_name(ev->shape));
             cursorName = "(client)";
+            cursorImageSet(wlr_cursor_shape_v1_name(ev->shape), nullptr, 0, 0);
         }
     });
     reqSetSel.on(&seat->events.request_set_selection, [this](void* d) {
@@ -954,6 +983,8 @@ void Server::setupControl(const char* socket) {
             else if (!strcmp(line, "mission-control")) s->missionControl(-1);   // the shell's Mission Control
             else if (!strncmp(line, "space ", 6)) s->spaceLine(line + 6);       // desktops (spaces.cpp)
             else if (!strcmp(line, "switcher")) s->switcher(false);
+            else if (!strncmp(line, "screen-mode", 11)) s->screenModeLine(line + 11);   // Super+P, or a mode
+            else if (!strncmp(line, "lineup", 6)) s->lineupLine(line + 6);   // Lineup (Control Center)
             else if (!strcmp(line, "screenshot")) s->screenshot("");   // the shell: Spotlight, menus
             else if (!strncmp(line, "screenshot ", 11)) s->screenshot(line + 11);
         }

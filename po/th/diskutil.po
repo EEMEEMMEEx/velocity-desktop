@@ -1024,3 +1024,12 @@ msgstr "รีเฟรช"
 msgid "First Aid…"
 msgstr "ตรวจซ่อม…"
 
+
+msgid "Unlocking “%1”…"
+msgstr "กำลังปลดล็อก “%1”…"
+
+msgid "Renaming the volume…"
+msgstr "กำลังเปลี่ยนชื่อวอลุ่ม…"
+
+msgid "The volume couldn't be renamed."
+msgstr "เปลี่ยนชื่อวอลุ่มไม่ได้"

@@ -704,9 +704,10 @@ static void finishRename(Server* s, Overview* o, bool keep) {
 }
 
 // What is behind the windows on screen `out` (the wallpaper, the desktop's icons), heavily blurred:
-// drawn at half size, halved down to ~1/40 (each step a 2x2 average) and brought back up in doubling
-// steps (bilinear), which smooths it like a wide Gaussian. Made once as Mission Control opens - the
-// windows are hidden while it is open, so it doesn't change.
+// drawn at half size and blurred there with a Gaussian (the glass's shaders: Server::blurredCopy);
+// the scene stretches it to the screen. Without those shaders: halved down to ~1/40 (each step a
+// 2x2 average) and brought back up in doubling steps (bilinear) - blockier. Made once as Mission
+// Control opens - the windows are hidden while it is open, so it doesn't change.
 static wlr_buffer* blurredBackdrop(Server* s, Output* out) {
     float scale = outputScale(s, out);
     int W = out->full.width, H = out->full.height;
@@ -730,6 +731,12 @@ static wlr_buffer* blurredBackdrop(Server* s, Output* out) {
     sceneRender(s, pass, items, out->full.x, out->full.y, (float)w / W, (float)h / H);
     wlr_render_pass_submit(pass);
     dropTempTextures(s);
+    // a Gaussian with the glass's shaders: smooth, no blocks
+    if (wlr_buffer* soft = s->blurredCopy(cur, w, h, W / 56.f * scale / 2)) {
+        wlr_buffer_drop(cur);
+        return soft;
+    }
+    // without them: halved, then doubled back (bilinear)
     int target = std::max(16, W / 40);   // the blur's reach: about W / 40 logical px
     auto step = [&](int nw, int nh) {
         wlr_buffer* next = scaledBuffer(s, cur, {0, 0, (double)w, (double)h}, nw, nh);

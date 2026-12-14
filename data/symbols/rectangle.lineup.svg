@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.74 2.34 22.52 19.32" width="22.52" height="19.32">
+  <!-- Velocity OS Symbols: rectangle.lineup, Lineup (GPL-3.0-or-later): three small windows in a line on the left, the one in front on the right -->
+  <mask id="m" maskUnits="userSpaceOnUse" x="-1.26" y="0.34" width="26.52" height="23.32">
+    <rect x="2" y="3.6" width="5.2" height="4.4" rx="1.6" fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="2" y="9.8" width="5.2" height="4.4" rx="1.6" fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="2" y="16" width="5.2" height="4.4" rx="1.6" fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="9.8" y="4.4" width="12.2" height="15.2" rx="3.1" fill="none" stroke="white" stroke-width="2.02" stroke-linejoin="round"/>
+  </mask>
+  <rect x="-1.26" y="0.34" width="26.52" height="23.32" fill="currentColor" mask="url(#m)"/>
+</svg>

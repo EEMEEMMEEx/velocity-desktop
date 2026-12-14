@@ -274,6 +274,12 @@ private:
     void symbol(const Rect& box, const std::string& name, Color c, int fallback) { icons_.symbol(R(), box, name, c, fallback); }
     void symbolScaled(const Rect& box, const std::string& name, Color c, int fallback) { icons_.symbolScaled(R(), box, name, c, fallback); }
     void appIcon(const Rect& f, int procId, const std::string& file);
+    // a file's icon in f (dockpop.cpp): a picture's thumbnail, the icon set's document of its kind, the
+    // icon theme's, a folder; told by the name (nothing is read but a picture's pixels, on a thread)
+    void drawFileIcon(const Rect& f, const std::string& path, bool dir);
+    bool lineupIsOn() const;                 // velocity-compositor's Lineup (Control Center, Spotlight)
+    bool lineupWant_ = false;
+    double lineupWantAt_ = 0;
     // a picture's thumbnail in place of an icon (a screenshot's notification): fitted in f, rounded,
     // outlined; false while it is still being read (or isn't there)
     bool pictureThumb(const Rect& f, const std::string& path);
@@ -281,7 +287,25 @@ private:
 
     // menus
     Client* activeClient();
-    std::vector<Menu> menus();
+    std::vector<Menu> menus();   // the menu bar's: barScreen_'s while a bar is drawn, else activeScreen_'s
+    // Several screens: each menu bar shows the app in front on its screen. The screen with the focused
+    // window (or the one focused last) shows the active app's menus; another screen the app of its
+    // window in front (focused most recently there), else the desktop's. Clicking that screen's menu
+    // bar brings its window forward.
+    static constexpr uint32_t kNoScreen = UINT32_MAX;
+    struct BarOwner {
+        Client* c = nullptr;                              // a Velocity OS app's
+        const platform::ForeignToplevel* ft = nullptr;    // another app's
+        uint32_t window = 0;                              // the window in front there (not focused), 0 = none
+    };
+    BarOwner barOwner(uint32_t screen);
+    uint32_t screenOfWindow(const platform::ForeignToplevel& t) const;   // kNoScreen: not shown
+    const platform::ForeignToplevel* frontWindow(uint32_t screen) const;
+    uint32_t focusScreen() const;
+    std::map<uint32_t, uint64_t> windowFocusSeq_;   // when each window was focused last (toplevel id)
+    uint64_t windowSeq_ = 0;
+    uint32_t lastActivated_ = 0;
+    uint32_t barScreen_ = kNoScreen;   // the screen whose menu bar is being drawn
     void menuAction(int menu, const MenuEntry& e);
 
     // apps

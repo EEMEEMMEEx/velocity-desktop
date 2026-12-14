@@ -424,4 +424,51 @@ void Shell::drawDownloads() {
     r.setOpacity(1);
 }
 
+void Shell::drawFileIcon(const Rect& ib, const std::string& path, bool dir) {
+    auto& r = R();
+    struct Kind { bool image = false; std::string theme, icon; };
+    static std::map<std::string, Kind> kinds;   // by name: what the name says it is
+    if (!dir) {
+        std::string name = path.substr(path.rfind('/') + 1);
+        auto it = kinds.find(name);
+        if (it == kinds.end()) {
+            Kind k;
+            k.image = isPicture(name);
+            k.theme = fileIcon(guessType(name));
+            if (k.theme == "file") k.icon = typeIcon(name);
+            if (kinds.size() > 2000) kinds.clear();
+            it = kinds.emplace(name, k).first;
+        }
+        const Kind& k = it->second;
+        if (k.image) {
+            int px = (int)std::lround(ib.w * r.scale() * 1.5f);
+            if (r.takeDecoded()) animating_ = true;
+            gfx::Texture tx = r.loadImageAsync(path, px, px, true);
+            if (tx && tx.w > 0) {
+                float s = std::min(ib.w / tx.w, ib.h / tx.h);
+                Rect p{ib.cx() - tx.w * s / 2, ib.cy() - tx.h * s / 2, tx.w * s, tx.h * s};
+                r.shadow(p.offset(0, 1), 3, 3, Color::black(0.25f));
+                r.rect(p.inset(-1.5f), 3, Color::white(0.95f));
+                r.image(p, tx.id, 2);
+                return;
+            }
+            if (r.decoding()) animating_ = true;
+        }
+        if (gfx::Texture t; !k.theme.empty() && k.theme != "file" && (t = icons_.themeIcon(r, k.theme, ib.w))) {
+            r.image(ib.inset(-1), t.id, 0);
+        } else if (!k.icon.empty()) {
+            appIcon(ib.inset(-2), 8, k.icon);
+        } else if (gfx::Texture t = icons_.themeIcon(r, "file", ib.w)) {
+            r.image(ib.inset(-1), t.id, 0);
+        } else {
+            symbol(ib.inset(2), "document", fg(0.6f), 0);
+        }
+        return;
+    }
+    static const std::string folder = apps::findIcon("folder");
+    if (gfx::Texture t = icons_.themeIcon(r, "folder default", ib.w)) r.image(ib.inset(-1), t.id, 0);
+    else if (!folder.empty()) appIcon(ib.inset(-2), 8, folder);
+    else symbol(ib.inset(1), "folder.fill", Color::rgb(100, 178, 255), 105);
+}
+
 }  // namespace shell

@@ -90,24 +90,45 @@ float snell(float t) {
     return tan(th - tr) / 1.11549;
 }
 
+// the half- and quarter-size blurred copies read with a cubic B-spline (4 bilinear taps): magnified
+// 2-4x, plain bilinear shows its grid as creases and diamonds in smooth light
+vec4 bspline(float t) {
+    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - t;
+    vec4 c = n * n * n;
+    float x = c.x, y = c.y - 4.0 * c.x, z = c.z - 4.0 * c.y + 6.0 * c.x;
+    return vec4(x, y, z, 6.0 - x - y - z) / 6.0;
+}
+vec4 smoothTex(sampler2D t, vec2 uv) {
+    vec2 size = vec2(textureSize(t, 0));
+    vec2 p = uv * size - 0.5;
+    vec2 f = fract(p);
+    p -= f;
+    vec4 wx = bspline(f.x), wy = bspline(f.y);
+    vec4 c = p.xxyy + vec2(-0.5, 1.5).xyxy;
+    vec4 s = vec4(wx.xz + wx.yw, wy.xz + wy.yw);
+    vec4 o = (c + vec4(wx.yw, wy.yw) / s) / size.xxyy;
+    float sx = s.x / (s.x + s.y), sy = s.z / (s.z + s.w);
+    return mix(mix(texture(t, o.yw), texture(t, o.xw), sx), mix(texture(t, o.yz), texture(t, o.xz), sx), sy);
+}
+
 vec3 backdrop(vec2 fragPx, vec2 offLogical) {
     // logical offsets are y-down; the framebuffer is y-up
     vec2 uv = (fragPx + vec2(offLogical.x, -offLogical.y) * uScale) / uFbSize;
     uv = clamp(uv, vec2(0.5) / uFbSize, 1.0 - vec2(0.5) / uFbSize);
     float s = uSigma;
     if (s <= 0.01) return texture(uScene, uv).rgb;
-    if (s <= uLightSigma) return mix(texture(uScene, uv).rgb, texture(uLight, uv).rgb, s / uLightSigma);
+    if (s <= uLightSigma) return mix(texture(uScene, uv).rgb, smoothTex(uLight, uv).rgb, s / uLightSigma);
     float k = clamp((s - uLightSigma) / (uHeavySigma - uLightSigma), 0.0, 1.0);
-    return mix(texture(uLight, uv).rgb, texture(uHeavy, uv).rgb, k);
+    return mix(smoothTex(uLight, uv).rgb, smoothTex(uHeavy, uv).rgb, k);
 }
 
 vec4 backdrop4(vec2 fragPx) {
     vec2 uv = clamp(fragPx / uFbSize, vec2(0.5) / uFbSize, 1.0 - vec2(0.5) / uFbSize);
     float s = uSigma;
     if (s <= 0.01) return texture(uScene, uv);
-    if (s <= uLightSigma) return mix(texture(uScene, uv), texture(uLight, uv), s / uLightSigma);
+    if (s <= uLightSigma) return mix(texture(uScene, uv), smoothTex(uLight, uv), s / uLightSigma);
     float k = clamp((s - uLightSigma) / (uHeavySigma - uLightSigma), 0.0, 1.0);
-    return mix(texture(uLight, uv), texture(uHeavy, uv), k);
+    return mix(smoothTex(uLight, uv), smoothTex(uHeavy, uv), k);
 }
 
 void main() {

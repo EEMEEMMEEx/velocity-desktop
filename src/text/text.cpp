@@ -132,11 +132,28 @@ bool TextSystem::openFace(FaceInfo& fi, const std::string& path, int idx, int we
 // A cascade list: Velocity OS's own (Google Sans, Noto Sans Thai, Noto Sans CJK) first; else ask fontconfig
 // for the fonts it would use for this character (the user's fonts.conf rules apply) and take the first
 // that really has it.
+// Unicode's Emoji_Presentation=Yes below U+1F000 (emoji-data.txt, Unicode 15.1): shown as emoji by default
+static bool emojiPresentation(uint32_t cp) {
+    static const uint32_t ranges[][2] = {
+        {0x231A, 0x231B}, {0x23E9, 0x23EC}, {0x23F0, 0x23F0}, {0x23F3, 0x23F3}, {0x25FD, 0x25FE}, {0x2614, 0x2615},
+        {0x2648, 0x2653}, {0x267F, 0x267F}, {0x2693, 0x2693}, {0x26A1, 0x26A1}, {0x26AA, 0x26AB}, {0x26BD, 0x26BE},
+        {0x26C4, 0x26C5}, {0x26CE, 0x26CE}, {0x26D4, 0x26D4}, {0x26EA, 0x26EA}, {0x26F2, 0x26F3}, {0x26F5, 0x26F5},
+        {0x26FA, 0x26FA}, {0x26FD, 0x26FD}, {0x2705, 0x2705}, {0x270A, 0x270B}, {0x2728, 0x2728}, {0x274C, 0x274C},
+        {0x274E, 0x274E}, {0x2753, 0x2755}, {0x2757, 0x2757}, {0x2795, 0x2797}, {0x27B0, 0x27B0}, {0x27BF, 0x27BF},
+        {0x2B1B, 0x2B1C}, {0x2B50, 0x2B50}, {0x2B55, 0x2B55},
+    };
+    if (cp < 0x231A || cp > 0x2B55) return false;
+    for (const auto& r : ranges)
+        if (cp >= r[0] && cp <= r[1]) return true;
+    return false;
+}
+
 int TextSystem::emojiFace() {
     if (emojiFace_ != -3) return emojiFace_;
     emojiFace_ = -1;
     int idx = 0;
-    std::string path = findFont("Noto Color Emoji,Twemoji,Twitter Color Emoji,emoji", FC_WEIGHT_REGULAR, idx);
+    // Velocity OS's own (SphereColorEmoji, data/emoji) first
+    std::string path = findFont("SphereColorEmoji,Noto Color Emoji,Twemoji,Twitter Color Emoji,emoji", FC_WEIGHT_REGULAR, idx);
     if (!path.empty()) {
         int n = openCached(path.c_str(), idx, FC_WEIGHT_REGULAR, "emoji", 0x1F600);
         if (n >= 0 && faces_[n].color) emojiFace_ = n;
@@ -243,8 +260,19 @@ const std::string& appFontsDir() { return gAppFontsDir; }
 
 // Velocity OS's own fonts (Inter, Google Sans: scripts/get-fonts.sh) for this process:
 // $VELOCITY_FONTS, ./data/fonts, <exe>/../data/fonts or <exe>/../share/velocityos/fonts
+// and its emoji font (SphereColorEmoji): ./data/emoji or <exe>/../data/emoji in a checkout (installed, it
+// is in <prefix>/share/fonts/velocityos, which fontconfig knows through /etc/fonts/conf.d)
 static void addAppFonts() {
     std::error_code ec;
+    {
+        auto exeDir = std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
+        for (const auto& c : {std::filesystem::path("data/emoji"), exeDir / ".." / "data" / "emoji"})
+            if (std::filesystem::is_regular_file(c / "SphereColorEmoji.ttf", ec)) {
+                std::string d = std::filesystem::absolute(c, ec).lexically_normal().string();
+                FcConfigAppFontAddDir(nullptr, (const FcChar8*)d.c_str());
+                break;
+            }
+    }
     std::vector<std::filesystem::path> cands;
     if (const char* e = getenv("VELOCITY_FONTS"); e && *e) cands.push_back(e);
     auto exeDir = std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
@@ -394,7 +422,9 @@ const TextSystem::ColorGlyph* TextSystem::colorGlyph(int fi, int sizeQ, uint32_t
     FaceInfo& face = faces_[fi];
     const float want = sizeQ / 64.f;   // px per em
     float strike = want;
-    if (FT_HAS_FIXED_SIZES(face.face) && !FT_IS_SCALABLE(face.face)) {
+    // bitmap strikes (CBDT, sbix): chosen by size even in a font that also has (empty) outlines, as
+    // SphereColorEmoji has - a scalable size would load the outline, which draws nothing
+    if (FT_HAS_FIXED_SIZES(face.face) && (!FT_IS_SCALABLE(face.face) || FT_HAS_COLOR(face.face))) {
         // the smallest strike at least as big, else the biggest
         int best = 0;
         for (int i = 0; i < face.face->num_fixed_sizes; i++) {
@@ -526,8 +556,10 @@ const TextSystem::Shaped& TextSystem::shape(Font f, float size, std::string_view
             size_t peek = i;
             // emoji: the colour font first (fontconfig may rank a black-and-white symbol font higher for
             // 👍 or the flag letters); other characters only with emoji presentation asked for (❤️, 1️⃣)
-            bool emoji = cp >= 0x1F000 && cp <= 0x1FAFF;
-            if (emoji || (i < s.size() && nextCodepoint(s, peek) == 0xFE0F)) {
+            // (and the characters before U+1F000 that are emoji unless asked otherwise: ⭐ ☕ ⚡ ✅ ⌛, not with VS15)
+            uint32_t next = i < s.size() ? nextCodepoint(s, peek) : 0;
+            bool emoji = (cp >= 0x1F000 && cp <= 0x1FAFF) || (emojiPresentation(cp) && next != 0xFE0E);
+            if (emoji || next == 0xFE0F) {
                 int ef = emojiFace();
                 if (ef >= 0 && FT_Get_Char_Index(faces_[ef].face, cp)) fc = ef;
             }

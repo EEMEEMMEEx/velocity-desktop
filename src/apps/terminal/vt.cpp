@@ -109,11 +109,32 @@ void Terminal::reset() {
     for (int x = 8; x < cols_; x += 8) tabs_[x] = true;
     autowrap_ = true;
     insert_ = newlineMode_ = appCursor_ = appKeypad_ = bracketedPaste_ = focusEvents_ = reverseVideo_ = false;
-    cursorVisible_ = cursorBlink_ = true;
-    cursorShape_ = CursorShape::Block;
+    cursorVisible_ = true;
+    cursorBlink_ = defBlink_;
+    cursorShape_ = defShape_;
+    cursorChosen_ = false;
     mouseMode_ = MouseMode::Off;
     mouseSgr_ = false;
     state_ = State::Ground;
+    touch();
+}
+
+void Terminal::setCursorDefault(CursorShape shape, bool blink) {
+    defShape_ = shape;
+    defBlink_ = blink;
+    if (!cursorChosen_) {
+        cursorShape_ = shape;
+        cursorBlink_ = blink;
+    }
+    touch();
+}
+
+void Terminal::setScrollback(size_t lines) {
+    maxHistory_ = lines;
+    while (history_.size() > maxHistory_) {
+        history_.pop_front();
+        dropped_++;
+    }
     touch();
 }
 
@@ -608,8 +629,14 @@ void Terminal::csiDispatch(char f) {
     if (!inter.empty()) {
         if (inter == " " && f == 'q') {   // DECSCUSR
             int s = param(0, 0);
-            cursorShape_ = s <= 2 ? CursorShape::Block : s <= 4 ? CursorShape::Underline : CursorShape::Beam;
-            cursorBlink_ = s == 0 || s % 2 == 1;
+            cursorChosen_ = s != 0;
+            if (s == 0) {   // the default: the user's
+                cursorShape_ = defShape_;
+                cursorBlink_ = defBlink_;
+            } else {
+                cursorShape_ = s <= 2 ? CursorShape::Block : s <= 4 ? CursorShape::Underline : CursorShape::Beam;
+                cursorBlink_ = s % 2 == 1;
+            }
             touch();
         } else if (inter == "!" && f == 'p') {   // DECSTR: soft reset
             cursorVisible_ = true;

@@ -25,7 +25,10 @@ if [ -z "${REAL_CONFIG:-}" ]; then
   done
   export XDG_CONFIG_HOME="$T/config"
 fi
-dbus-update-activation-environment GTK_THEME DCONF_PROFILE XDG_DATA_DIRS ${XDG_CONFIG_HOME:+XDG_CONFIG_HOME} 2>/dev/null
+# apps' state (Files' window sizes and folders...) in the temp folder: a test never changes yours
+export XDG_STATE_HOME="${SHOT_STATE_HOME:-$T/state}"
+mkdir -p "$XDG_STATE_HOME"
+dbus-update-activation-environment GTK_THEME DCONF_PROFILE XDG_DATA_DIRS XDG_STATE_HOME ${XDG_CONFIG_HOME:+XDG_CONFIG_HOME} 2>/dev/null
 cat > "$T/keys" <<KEYS
 W-t exec echo W-t >> $T/keys.log
 Super_L release exec echo Super_L >> $T/keys.log
@@ -33,6 +36,8 @@ W-S-3 exec echo W-S-3 >> $T/keys.log
 A-Tab switcher
 A-S-Tab switcher-back
 W-Tab mission-control
+W-p screen-mode
+C-W-l lineup
 W-Left snap-left
 W-Up maximize
 W-S-4 screenshot area

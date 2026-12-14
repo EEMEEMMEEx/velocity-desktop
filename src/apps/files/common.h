@@ -1,6 +1,7 @@
 #pragma once
 // Shared by the windows of Files (velocity-files): the browser, Quick Look and Get Info.
 #include "sphere/app.h"
+#include "sphere/prefs.h"
 
 #include <cstdint>
 #include <string>
@@ -73,6 +74,10 @@ protected:
 
 int runQuickLook(int argc, char** argv);   // velocity-files --quicklook [--follow] PATH...
 int runInfo(int argc, char** argv);        // velocity-files --info PATH
+int runSettings(int argc, char** argv);    // velocity-files --settings [PANE]: Files' own settings (prefs.cpp)
+// Files' settings (sphere/prefs.h): newWindow, restoreWindows, searchScope, foldersOnTop, warnEmptyTrash,
+// sidebar.<place>; every Files window follows them as they change
+sphere::AppPrefs& filesPrefs();
 int runPortal(int argc, char** argv);      // velocity-files --portal: the xdg-desktop-portal FileChooser backend
 
 } // namespace finder

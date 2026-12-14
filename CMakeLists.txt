@@ -94,6 +94,8 @@ add_library(sphere STATIC
   src/text/text.cpp
   src/ui/layout.cpp
   src/sphere/app.cpp
+  src/sphere/dialog.cpp
+  src/sphere/prefs.cpp
   src/sphere/textedit.cpp
   src/sphere/keyboard.cpp
   src/sphere/ipc.cpp
@@ -128,10 +130,10 @@ endfunction()
 sphere_program(velocity-shell src/shell/main.cpp src/shell/shell.cpp src/shell/launchpad.cpp src/shell/spotlight.cpp src/shell/topbar.cpp src/shell/missioncontrol.cpp src/shell/notifyd.cpp src/shell/filemanager.cpp src/shell/appmenus.cpp src/shell/auth.cpp src/shell/screenshare.cpp src/shell/tray.cpp src/shell/access.cpp src/shell/dockpop.cpp src/shell/media.cpp src/shell/forcequit.cpp src/shell/cliphist.cpp src/shell/clipboard.cpp)
 sphere_program(velocity-files src/apps/files/main.cpp src/apps/files/ops.cpp src/apps/files/undo.cpp src/apps/files/state.cpp src/apps/files/common.cpp
                src/apps/files/quicklook.cpp src/apps/files/info.cpp src/apps/files/portal.cpp src/apps/files/network.cpp
-               src/apps/files/drives.cpp src/apps/files/media.cpp src/apps/files/syntax.cpp src/apps/files/archive.cpp)
+               src/apps/files/drives.cpp src/apps/files/media.cpp src/apps/files/syntax.cpp src/apps/files/markdown.cpp src/apps/files/archive.cpp src/apps/files/prefs.cpp)
 pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)   # Quick Look's sound (media.h)
 target_link_libraries(velocity-files PRIVATE PkgConfig::PULSE_SIMPLE ${CMAKE_DL_LIBS})   # dl: libarchive, opened when needed
-sphere_program(velocity-terminal src/apps/terminal/main.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp)
+sphere_program(velocity-terminal src/apps/terminal/main.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp src/apps/terminal/prefs.cpp)
 target_link_libraries(velocity-terminal PRIVATE util)   # forkpty
 sphere_program(velocity-settings src/apps/settings/main.cpp src/apps/settings/updates.cpp src/apps/settings/mirrors.cpp src/apps/settings/appaccess.cpp)
 sphere_program(velocity-activity src/apps/activity/main.cpp src/apps/activity/procs.cpp)
@@ -148,6 +150,7 @@ sphere_program(velocity-displays src/tools/displays.cpp)
 sphere_program(velocity-screenshot src/tools/screenshot.cpp)
 sphere_program(velocity-vinput tools/headless/vinput.cpp)
 sphere_program(velocity-audio-probe tools/headless/audio_probe.cpp)   # tests only, not installed
+sphere_program(velocity-dialog-demo tools/headless/dialog_demo.cpp)   # tests only, not installed
 add_executable(velocity-vt-test tools/headless/vt_test.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp)   # tests only
 target_link_libraries(velocity-vt-test PRIVATE util)
 target_compile_options(velocity-vt-test PRIVATE ${VELOCITY_WARNINGS})   # tests only: pointer / keyboard input for a headless compositor
@@ -203,7 +206,7 @@ if(WLROOTS_FOUND)
     DEPENDS ${KAM_XML} VERBATIM)
   list(APPEND SPROTO_HDRS ${SPROTO_DIR}/kde-appmenu-protocol.h ${SPROTO_DIR}/kde-appmenu-protocol.c)
   add_executable(velocity-compositor src/compositor/main.cpp src/compositor/output.cpp src/compositor/view.cpp
-                 src/compositor/input.cpp src/compositor/deco.cpp src/compositor/blur.cpp src/compositor/anim.cpp src/compositor/appmenu.cpp src/compositor/overview.cpp src/compositor/screenshot.cpp src/compositor/gesture.cpp src/compositor/capture.cpp src/compositor/spaces.cpp
+                 src/compositor/input.cpp src/compositor/deco.cpp src/compositor/blur.cpp src/compositor/anim.cpp src/compositor/appmenu.cpp src/compositor/overview.cpp src/compositor/screenshot.cpp src/compositor/gesture.cpp src/compositor/capture.cpp src/compositor/spaces.cpp src/compositor/screenmode.cpp src/compositor/lineup.cpp
                  src/sphere/i18n.cpp ${CATALOG_HDR} ${SPROTO_HDRS})
   target_include_directories(velocity-compositor PRIVATE ${SPROTO_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/generated)
   target_link_libraries(velocity-compositor PRIVATE PkgConfig::WLROOTS m)
@@ -252,6 +255,8 @@ install(CODE "
 install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)
 install(FILES session/greetd/config.toml session/greetd/greeter.conf DESTINATION share/velocityos/greetd)   # login screen examples  # velocity-compositor: lights over Electron apps' buttons
+install(FILES data/emoji/SphereColorEmoji.ttf DESTINATION share/fonts/velocityos)   # the colour emoji font (data/emoji/README.md)
+install(DIRECTORY data/emoji/licenses DESTINATION share/fonts/velocityos)
 install(DIRECTORY data/symbols DESTINATION share/velocityos)  # Velocity OS Symbols (tools/symbols/symbols.py)
 install(DIRECTORY data/appicons DESTINATION share/velocityos)  # Velocity Shell Desktop's own icons (the glass-desktop set, art/icons/DESIGN.md)
 install(DIRECTORY data/wallpapers DESTINATION share/velocityos)  # the default picture (data/wallpapers/CREDITS.md)

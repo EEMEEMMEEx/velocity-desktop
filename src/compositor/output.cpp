@@ -95,32 +95,7 @@ Output::Output(Server* srv, wlr_output* o) : s(srv), out(o) {
     bool others = false;
     for (Output* x : s->outputs) others |= x->active();
     bool enable = p.enabled || !others;
-
-    auto commit = [&](bool saved) {
-        wlr_output_state st;
-        wlr_output_state_init(&st);
-        wlr_output_state_set_enabled(&st, enable);
-        wlr_output_mode* mode = saved && p.w ? findMode(o, p) : nullptr;
-        int width = 0;
-        if (mode) wlr_output_state_set_mode(&st, mode), width = mode->width;
-        else if (saved && p.w && !wl_list_empty(&o->modes)) wlr_output_state_set_custom_mode(&st, p.w, p.h, p.hz * 1000), width = p.w;
-        else if (wlr_output_mode* m = wlr_output_preferred_mode(o)) wlr_output_state_set_mode(&st, m), width = m->width;
-        // headless tests: VELOCITY_HEADLESS_SIZE=1440x900 (outputs without modes take any size)
-        if (const char* hs = getenv("VELOCITY_HEADLESS_SIZE"); hs && wl_list_empty(&o->modes)) {
-            int w = 0, h = 0;
-            if (sscanf(hs, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) wlr_output_state_set_custom_mode(&st, w, h, 0);
-        }
-        float sc = saved && p.scale > 0 ? (float)p.scale : autoScale(o, width, builtin);
-        wlr_output_state_set_scale(&st, sc);
-        if (saved && p.transform >= 0) wlr_output_state_set_transform(&st, (wl_output_transform)p.transform);
-        bool ok = wlr_output_commit_state(o, &st);
-        wlr_output_state_finish(&st);
-        return ok;
-    };
-    if (!commit(true)) {
-        fprintf(stderr, "[compositor] %s: the saved setup failed, using the preferred mode\n", o->name);
-        commit(false);
-    }
+    configure(enable);
 
     frame.on(&o->events.frame, [this](void*) {
         if (!so) return;
@@ -131,6 +106,8 @@ Output::Output(Server* srv, wlr_output* o) : s(srv), out(o) {
         s->tickOverview();
         s->tickSpaces();
         s->tickFullBar();
+        s->tickLineup();
+        if (s->mirrorOn) s->mirrorCursors();
         auto t1 = std::chrono::steady_clock::now();
         s->updateBlur();
         auto t2 = std::chrono::steady_clock::now();
@@ -166,8 +143,43 @@ Output::Output(Server* srv, wlr_output* o) : s(srv), out(o) {
 
     s->outputs.push_back(this);
     if (enable) place(p.hasPos, p.x, p.y);
+    s->screenModeSoon();   // a screen came: the screen mode (mirroring) takes it in
     fprintf(stderr, "[compositor] output %s%s %dx%d @%.2f%s\n", o->name, builtin ? " (built-in)" : "", o->width,
             o->height, o->scale, enable ? "" : " (off: displays.conf)");
+}
+
+// On (with its mode, scale and rotation from displays.conf, else its preferred mode and a scale for its
+// density) or off. Not into the layout: place() does that.
+bool Output::configure(bool enable) {
+    DisplayPrefs p = s->displayPrefs.count(out->name) ? s->displayPrefs[out->name] : DisplayPrefs{};
+    wlr_output* o = out;
+    auto commit = [&](bool saved) {
+        wlr_output_state st;
+        wlr_output_state_init(&st);
+        wlr_output_state_set_enabled(&st, enable);
+        if (enable) {
+            wlr_output_mode* mode = saved && p.w ? findMode(o, p) : nullptr;
+            int width = 0;
+            if (mode) wlr_output_state_set_mode(&st, mode), width = mode->width;
+            else if (saved && p.w) wlr_output_state_set_custom_mode(&st, p.w, p.h, p.hz * 1000), width = p.w;
+            else if (wlr_output_mode* m = wlr_output_preferred_mode(o)) wlr_output_state_set_mode(&st, m), width = m->width;
+            // headless tests: VELOCITY_HEADLESS_SIZE=1440x900 (outputs without modes take any size; a size in
+            // displays.conf wins)
+            if (const char* hs = getenv("VELOCITY_HEADLESS_SIZE"); hs && wl_list_empty(&o->modes) && !(saved && p.w)) {
+                int w = 0, h = 0;
+                if (sscanf(hs, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) wlr_output_state_set_custom_mode(&st, w, h, 0), width = w;
+            }
+            float sc = saved && p.scale > 0 ? (float)p.scale : autoScale(o, width, builtin);
+            wlr_output_state_set_scale(&st, sc);
+            wlr_output_state_set_transform(&st, saved && p.transform >= 0 ? (wl_output_transform)p.transform : WL_OUTPUT_TRANSFORM_NORMAL);
+        }
+        bool ok = wlr_output_commit_state(o, &st);
+        wlr_output_state_finish(&st);
+        return ok;
+    };
+    if (commit(true)) return true;
+    fprintf(stderr, "[compositor] %s: the saved setup failed, using the preferred mode\n", o->name);
+    return commit(false);
 }
 
 // In the layout (at x, y, or right of the others), with a scene output tied to it. wlroots drops the
@@ -188,6 +200,10 @@ void Output::place(bool hasPos, int x, int y) {
 
 Output::~Output() {
     s->outputs.remove(this);
+    s->chooserScreenGone(this);
+    s->lineupScreenGone(this);
+    if (mirrorCursor) wlr_output_cursor_destroy(mirrorCursor);
+    mirrorCursor = nullptr;
     if (so) {
         soDestroy.off();
         so = nullptr;   // wlroots destroys it with the output
@@ -203,6 +219,7 @@ Output::~Output() {
         if (v->lastOutput == this) v->lastOutput = nullptr;   // outBox still says where it was
     for (wlr_layer_surface_v1* ls : close) wlr_layer_surface_v1_destroy(ls);
     s->outputsChanged();
+    s->screenModeSoon();   // the mirrored screen went: another one shows the desktop
 }
 
 // ---------------------------------------------------------------- which screen
@@ -379,6 +396,7 @@ void Server::outputsChanged() {
         wlr_cursor_warp(cursor, nullptr, m->full.x + m->full.width / 2.0, m->full.y + m->full.height / 2.0);
         pointerRefocus();
     }
+    syncMirrors();
     for (Output* o : outputs)
         if (o->out->enabled) wlr_output_schedule_frame(o->out);
 }
@@ -423,7 +441,10 @@ void Server::updateOutputConfig() {
         wlr_output_configuration_head_v1* h = wlr_output_configuration_head_v1_create(cfg, o->out);
         wlr_box b{};
         wlr_output_layout_get_box(layout, o->out, &b);
-        h->state.enabled = o->active();
+        if (o->mirroring) {   // on, over the screen it shows (as other tools report mirroring)
+            if (Output* m = mainOutput()) b = m->full;
+        }
+        h->state.enabled = o->active() || o->mirroring;
         h->state.x = b.x;
         h->state.y = b.y;
     }
@@ -459,6 +480,8 @@ static bool applyConfig(Server* s, wlr_output_configuration_v1* cfg, bool test) 
 
 void Server::setupOutputs() {
     loadDisplayPrefs();
+    loadScreenMode();
+    loadLineup();
     newOutput.on(&backend->events.new_output, [this](void* d) { new Output(this, static_cast<wlr_output*>(d)); });
     layoutChange.on(&layout->events.change, [this](void*) { outputsChanged(); });
 
@@ -471,6 +494,7 @@ void Server::setupOutputs() {
         wlr_output_configuration_v1_destroy(cfg);
         outputsChanged();
         for (View* v : views) v->deco.update();   // the frame's pixels follow the scale
+        screenModeSoon();   // mirroring: the screens it placed show the main display again
     });
     outTest.on(&outputMgr->events.test, [this](void* d) {
         auto* cfg = static_cast<wlr_output_configuration_v1*>(d);
