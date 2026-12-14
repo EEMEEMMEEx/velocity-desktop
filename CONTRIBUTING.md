@@ -99,6 +99,8 @@ Also use `GSETTINGS_BACKEND=memory` and a scratch `XDG_CONFIG_HOME` and `XDG_CAC
 ```bash
 dbus-run-session -- tools/headless/comp-shot.sh out.png "build/velocity-settings about" 4
 build/velocity-vt-test     # the terminal emulator's unit tests
+tools/headless/nearby-test.sh                  # Nearby: two "computers" on this machine, a file and a folder sent
+ANSWER=decline tools/headless/nearby-test.sh   # ... and declined
 ```
 
 - **Real disks:** never test Disk Utility or the Velocity OS installer on a real disk. Use the fake

@@ -1,0 +1,145 @@
+# Velocity OS: th (nearby, and Nearby in Files and System Settings). Glossary: docs/i18n.md
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Nearby"
+msgstr "ส่งใกล้ตัว"
+
+msgid "From %1"
+msgstr "จาก %1"
+
+msgid "“%1” is in Downloads."
+msgstr "“%1” อยู่ในโฟลเดอร์ดาวน์โหลดแล้ว"
+
+msgid "%1 are in Downloads."
+msgstr "%1 อยู่ในโฟลเดอร์ดาวน์โหลดแล้ว"
+
+msgid "Choose Files to Send"
+msgstr "เลือกไฟล์ที่จะส่ง"
+
+msgid "Waiting…"
+msgstr "กำลังรอ…"
+
+msgid "Sending… %1%"
+msgstr "กำลังส่ง… %1%"
+
+msgid "Sent"
+msgstr "ส่งแล้ว"
+
+msgid "Declined"
+msgstr "ถูกปฏิเสธ"
+
+msgid "Couldn't send"
+msgstr "ส่งไม่สำเร็จ"
+
+msgid "Choosing files…"
+msgstr "กำลังเลือกไฟล์…"
+
+msgid "Drop files here, or on someone, to send them."
+msgstr "ลากไฟล์มาวางที่นี่ หรือวางบนคนที่จะส่งให้"
+
+msgid "Drop files on someone to send them."
+msgstr "ลากไฟล์ไปวางบนคนที่จะส่งให้"
+
+msgid "Choose Files…"
+msgstr "เลือกไฟล์…"
+
+msgid "Looking for computers nearby…"
+msgstr "กำลังหาคอมพิวเตอร์ที่อยู่ใกล้ ๆ…"
+
+msgid "They show up here when they are on this network with Nearby on."
+msgstr "เครื่องที่อยู่ในเครือข่ายเดียวกันและเปิด “ส่งใกล้ตัว” ไว้จะแสดงที่นี่"
+
+msgid "Allow me to be discovered by:"
+msgstr "ให้คนอื่นเห็นเครื่องนี้ได้:"
+
+msgid "No One"
+msgstr "ไม่มีใคร"
+
+msgid "Everyone"
+msgstr "ทุกคน"
+
+msgid "The firewall keeps others from finding this computer."
+msgstr "ไฟร์วอลล์ทำให้คนอื่นหาเครื่องนี้ไม่เจอ"
+
+msgid "Allowing…"
+msgstr "กำลังอนุญาต…"
+
+msgid "Allow Nearby…"
+msgstr "อนุญาต “ส่งใกล้ตัว”…"
+
+msgid "Others see this computer as “%1” (%2)."
+msgstr "คนอื่นจะเห็นเครื่องนี้เป็น “%1” (%2)"
+
+msgid "Others can't see this computer. You can still send to them."
+msgstr "คนอื่นมองไม่เห็นเครื่องนี้ แต่คุณยังส่งไฟล์ให้คนอื่นได้"
+
+msgid "%1 stopped sharing."
+msgstr "%1 ยกเลิกการส่งแล้ว"
+
+msgid "Nothing was saved."
+msgstr "ไม่มีอะไรถูกบันทึก"
+
+msgid "%1 would like to share “%2”."
+msgstr "%1 ต้องการส่ง “%2” ให้คุณ"
+
+msgid "%1 would like to share %2."
+msgstr "%1 ต้องการส่ง %2 ให้คุณ"
+
+msgid "From %1 · %2"
+msgstr "จาก %1 · %2"
+
+msgid "Receiving from %1…"
+msgstr "กำลังรับจาก %1…"
+
+msgid "“%1” from %2 is in Downloads."
+msgstr "“%1” จาก %2 อยู่ในโฟลเดอร์ดาวน์โหลดแล้ว"
+
+msgid "%1 from %2 are in Downloads."
+msgstr "%1 จาก %2 อยู่ในโฟลเดอร์ดาวน์โหลดแล้ว"
+
+msgid "The transfer was cancelled."
+msgstr "การส่งถูกยกเลิก"
+
+msgid "The files couldn't be received."
+msgstr "รับไฟล์ไม่สำเร็จ"
+
+msgid "Decline"
+msgstr "ปฏิเสธ"
+
+msgid "Accept"
+msgstr "รับ"
+
+msgid "The other computer can't be reached."
+msgstr "ติดต่อเครื่องปลายทางไม่ได้"
+
+msgid "The other computer stopped answering."
+msgstr "เครื่องปลายทางไม่ตอบสนอง"
+
+msgid "The other computer stopped the transfer."
+msgstr "เครื่องปลายทางหยุดการส่ง"
+
+msgid "The other computer couldn't save the files."
+msgstr "เครื่องปลายทางบันทึกไฟล์ไม่ได้"
+
+msgid "The files couldn't be saved in Downloads."
+msgstr "บันทึกไฟล์ลงโฟลเดอร์ดาวน์โหลดไม่ได้"
+
+msgid "Cancelled"
+msgstr "ยกเลิกแล้ว"
+
+msgid "Share Nearby…"
+msgstr "ส่งใกล้ตัว…"
+
+msgid "file sharing remote login ssh screen sharing samba hostname nearby send files"
+msgstr "แชร์ไฟล์ แชร์ การเข้าสู่ระบบระยะไกล แชร์หน้าจอ ชื่อเครื่อง ส่งใกล้ตัว ส่งไฟล์"
+
+msgid "Computers on this network can find this one and offer it files. You are asked before anything is saved in Downloads."
+msgstr "คอมพิวเตอร์ในเครือข่ายนี้จะหาเครื่องนี้เจอและส่งไฟล์มาให้ได้ โดยจะถามคุณก่อนบันทึกอะไรลงโฟลเดอร์ดาวน์โหลด"
+
+msgid "Let others find this computer"
+msgstr "ให้คนอื่นหาเครื่องนี้เจอ"
+
+msgid "Send Files Nearby…"
+msgstr "ส่งไฟล์ใกล้ตัว…"

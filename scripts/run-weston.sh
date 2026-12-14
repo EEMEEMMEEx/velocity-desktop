@@ -55,7 +55,7 @@ weston --backend="$BACKEND" "${SIZE[@]}" --scale="$SCALE" --shell=desktop \
        --config="$TMP/weston.ini" --socket="$SOCK" --log="$TMP/weston.log" &
 WPID=$!
 cleanup() {
-  pkill -f "$ROOT/build/velocity-(files|terminal|settings)" 2>/dev/null || true
+  pkill -f "$ROOT/build/velocity-(files|terminal|settings|nearby)" 2>/dev/null || true
   kill "$WPID" 2>/dev/null || true
   wait "$WPID" 2>/dev/null || true
   rm -rf "$TMP"
@@ -65,6 +65,8 @@ for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/$SOCK" ] && break; sleep 0.05; do
 
 # let the shell come up (it owns the IPC socket the apps talk to)
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/velocity-shell-$SOCK.sock" ] && break; sleep 0.05; done
+# Nearby's service: files sent from other computers (and other Nearby windows) come in here
+[ -x "$ROOT/build/velocity-nearby" ] && WAYLAND_DISPLAY="$SOCK" "$ROOT/build/velocity-nearby" --serve &
 for a in $APPS; do
   WAYLAND_DISPLAY="$SOCK" "$ROOT/build/velocity-$a" &
   sleep 0.3

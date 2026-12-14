@@ -32,6 +32,7 @@ const std::vector<AppDesc>& knownApps() {
         {"installer", N_("Install Velocity OS"), 14, "Installer"},     // the live medium's (os/archiso); no icon of its own yet
         {"setup", N_("Setup Assistant"), 8, "Setup Assistant"},     // a new account's first login
         {"packages", N_("Package Installer"), 14, "file package"},   // opens .deb files: not in Launchpad
+        {"nearby", N_("Nearby"), 8, "Nearby"},   // files to computers close by (src/apps/nearby)
     };
     return apps;
 }

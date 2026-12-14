@@ -2712,9 +2712,6 @@ msgstr "ภาษา ไทย อังกฤษ ภูมิภาค รู�
 msgid "clock time zone 24-hour date"
 msgstr "นาฬิกา เวลา เขตเวลา 24 ชั่วโมง วันที่"
 
-msgid "file sharing remote login ssh screen sharing samba hostname"
-msgstr "แชร์ไฟล์ แชร์ การเข้าสู่ระบบระยะไกล แชร์หน้าจอ ชื่อเครื่อง"
-
 msgid "reduce motion transparency zoom contrast larger text vision"
 msgstr "ลดการเคลื่อนไหว ความโปร่งใส ซูม คอนทราสต์ ตัวอักษรใหญ่ การมองเห็น"
 

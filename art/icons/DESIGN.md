@@ -23,6 +23,7 @@ The app loads `-dark` in Dark Mode and `-small` when an icon is drawn at 32 px o
 | `system-monitor` | `Activity Monitor`  | Activity Monitor |
 | `camera`         | `Camera`            | Camera |
 | `calculator`     | `Calculator`        | Calculator |
+| `nearby`         | `Nearby`            | Nearby (`art/icons/nearby.py`: the camera's tile with a radar on it) |
 | `download`       | `Downloads`         | the Dock's Downloads stack |
 | `trash-empty`    | `trashempty@2x`     | the Dock's Trash |
 | `trash-full`     | `trashfull@2x`      | the Dock's Trash, full |

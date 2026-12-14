@@ -230,7 +230,7 @@ enum Act {
     ActColumns, ActGallery, ActCopyPath, ActDeleteNow, ActDeleteNowSure, ActMoveHere, ActLibrary, ActSearchHere,
     ActSearchHome, ActUndo, ActRedo, ActInvertSelection,
     ActClashStop, ActClashSkip, ActClashKeepBoth, ActClashReplace,
-    ActMakeAlias, ActShowOriginal, ActDeleteAlias, ActCompress, ActExpand,
+    ActMakeAlias, ActShowOriginal, ActDeleteAlias, ActCompress, ActExpand, ActShareNearby,
     ActQuestion = 120,   // + a server's question's choice
     ActFilter = 150,     // + index into the panel's filters
     ActOpenWith = 200,   // + index into openers_
@@ -613,6 +613,7 @@ private:
     void startTransfer(const std::vector<std::string>& paths, const std::string& dest, bool move, const char* kind);
     void startArchive(std::shared_ptr<files::Transfer> t);   // an expand / compress (archive.cpp), shown as a copy is
     void compressSelection();
+    void shareNearby();   // the selection, to a computer close by (velocity-nearby)
     void expandSelection();
     void transferEnded(const std::shared_ptr<files::Transfer>& t);
     void buildTransfers(ui::Node& content);
@@ -1261,6 +1262,15 @@ void Files::compressSelection() {
     std::sort(paths.begin(), paths.end());
     if (inUse(paths)) return;
     startArchive(files::compress(paths, files::parentOf(paths[0])));
+}
+
+void Files::shareNearby() {
+    if (isVirtual() || isTrash()) return;
+    std::vector<std::string> paths;
+    for (int i : sel_)
+        if (i < (int)entries_.size() && entries_[i].app < 0 && !entries_[i].path.empty()) paths.push_back(entries_[i].path);
+    if (paths.empty()) return;
+    withToken([paths](std::string token) { launch("nearby", paths, token); });
 }
 
 void Files::expandSelection() {
@@ -2022,6 +2032,10 @@ void Files::contextMenu(int item, float x, float y) {
                 sym("archivebox");
             }
             if (!isNet()) {
+                it.push_back({tr("Share Nearby…"), ActShareNearby});
+                sym("dot.radiowaves.left.and.right");
+            }
+            if (!isNet()) {
                 it.push_back({tr("Make Alias"), ActMakeAlias});
                 sym("link");
             }
@@ -2106,6 +2120,7 @@ std::vector<Menu> Files::menus() {
                   item(tr("Duplicate"), "⌘D", ActDuplicate, n == 0 || !canFile),
                   item(tr("Make Alias"), "⌘L", ActMakeAlias, n == 0 || !canFile || isVirtual()),
                   item(n > 1 ? trf("Compress %1 Items", n) : tr("Compress"), "", ActCompress, n == 0 || !canFile || isVirtual()),
+                  item(tr("Share Nearby…"), "", ActShareNearby, n == 0 || isVirtual() || isTrash()),
                   item(tr("Show Original"), "⌘R", ActShowOriginal, n != 1 || !entries_[*sel_.begin()].link), sep,
                   isTrash() ? item(tr("Put Back"), "", ActPutBack, n == 0) : item(tr("Move to Trash"), "⌘⌫", ActTrash, n == 0 || !canFile),
                   optionItem(item(tr("Delete Immediately…"), "⌥⌘⌫", ActDeleteNow, n == 0 || isVirtual())),
@@ -2232,6 +2247,7 @@ void Files::action(int id) {
     case ActDuplicate: duplicate(); break;
     case ActMakeAlias: makeAlias(); break;
     case ActCompress: compressSelection(); break;
+    case ActShareNearby: shareNearby(); break;
     case ActExpand: expandSelection(); break;
     case ActShowOriginal: showOriginal(); break;
     case ActDeleteAlias:   // the broken alias asked: to the Trash (Undo puts it back)

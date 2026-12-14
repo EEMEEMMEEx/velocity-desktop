@@ -292,7 +292,7 @@ const std::vector<Topic>& topics() {
         {"general", "defaultapps", N_("Default Apps"), N_("default browser web email mail open with file types pictures music videos pdf text editor")},
         {"general", "language", N_("Language & Region"), N_("language thai english region format input sources keyboard layout")},
         {"general", "datetime", N_("Date & Time"), N_("clock time zone 24-hour date")},
-        {"general", "sharing", N_("Sharing"), N_("file sharing remote login ssh screen sharing samba hostname")},
+        {"general", "sharing", N_("Sharing"), N_("file sharing remote login ssh screen sharing samba hostname nearby send files")},
         {"accessibility", "", nullptr, N_("reduce motion transparency zoom contrast larger text vision")},
         {"appearance", "", nullptr, N_("dark mode light mode accent color highlight theme glass transparency font fonts typeface")},
         {"controlcenter", "", nullptr, N_("menu bar status items modules")},
@@ -3806,6 +3806,16 @@ Page SystemSettings::sharing() {
     Group g;
     g.rows.push_back(withIcon(link(tr("Local hostname"), [this] { rename(); }, S::machine().hostname + ".local"), "desktopcomputer", cGray));
     p.groups.push_back(g);
+    {   // Nearby (src/apps/nearby): this computer found by others close by, and their files taken in after asking
+        Group n{tr("Nearby"), tr("Computers on this network can find this one and offer it files. You are asked before anything is saved in Downloads.")};
+        n.rows.push_back(withIcon(toggle(tr("Let others find this computer"), !settings().flag("nearby.off"), [this](bool on) {
+            settings().setFlag("nearby.off", !on);
+            saveSettings();
+            refreshArea();
+        }), "dot.radiowaves.left.and.right", cBlue));
+        n.rows.push_back(link(tr("Send Files Nearby…"), [this] { openApp("nearby"); }));
+        p.groups.push_back(n);
+    }
     // each service by its unit names (Arch first, then Debian / Ubuntu), its symbol and tile
     struct Svc { const char* label; std::vector<std::string> units; const char* sym; Color tile; };
     static const Svc svcs[] = {

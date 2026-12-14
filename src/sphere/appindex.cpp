@@ -278,6 +278,8 @@ void rescan() {
                          Own{"camera", "Camera", "Camera", "camera webcam photo booth selfie video", "กล้อง", "ถ่ายรูป"},
                          Own{"diskutil", "Disk Utility", "Disk Utility", "disk utility partition format erase mount drive ntfs lvm zfs gparted", "ยูทิลิตี้ดิสก์",
                              "ดิสก์ พาร์ทิชัน ฟอร์แมต ไดรฟ์"},
+                         Own{"nearby", "Nearby", "Nearby", "nearby send share files transfer wireless network", "ส่งใกล้ตัว",
+                             "ส่งไฟล์ แชร์"},
                          Own{"mission-control", "Mission Control", "", "mission control windows expose overview spaces", nullptr},
                          // the live medium's installer (os/archiso, os/debian), only there
                          Own{"installer", "Install Velocity OS", "Installer", "install installer setup disk arch", "ติดตั้ง Velocity OS",

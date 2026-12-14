@@ -174,6 +174,7 @@ Each app is its own process, drawn by libsphere's `App` class, and talks to the 
 | **Calculator** | `velocity-calculator` | Basic and Scientific modes, keyboard input, copy and paste |
 | **Camera** | `velocity-camera` | Webcam preview (V4L2), a shutter with a countdown, photos saved to Pictures |
 | **Disk Utility** | `velocity-diskutil` | Disks and volumes, First Aid, Erase, a partition editor that resizes, LUKS, LVM and ZFS. Everything goes through UDisks2 and polkit |
+| **Nearby** | `velocity-nearby` | Files straight to computers close by, on the same network. The computers around show on a radar, each as a circle with its person's initials; click one, or drop files on it, to send (Share Nearby… in Files sends the selection). The other computer asks first (Decline / Accept) and saves into Downloads; the sender sees Waiting…, the progress round the circle, then Sent or Declined. Allow me to be discovered by: No One / Everyone. See [Nearby](#nearby) |
 | **Force Quit** | `velocity-forcequit` | Alt+Super+Esc: every open app, Velocity's own and others' |
 | **Package Installer** | `velocity-packages` | Opens `.deb` files (from Files, the Dock's Downloads stack, a browser, or dropped on its window) on Debian-based systems: the app's own name and icon from inside the package, its version, description, size and maintainer, whether it (or another version) is installed, and what else apt would install with it (`apt-get -s`, run as you). Install, Upgrade, Reinstall, Downgrade and Remove run `apt-get` through pkexec, with its progress in a bar and its own words under Details if it fails; Open starts the app it installed. A package for another architecture, or one whose dependencies can't be met, says so before anything runs. `VELOCITY_FAKE_APT=1` (or `fail`, `installed`, `older`, `unmet`) for testing: nothing then runs as root |
 | **Login screen** | `velocity-greeter` | A greetd greeter: clock, accounts, password, power. It fades into the session |
@@ -211,6 +212,29 @@ switch changes the machine; nothing is simulated.
 `settings://` link: `settings://wifi`, `settings://privacy/camera`, `settings://general/about`, from a
 terminal (`xdg-open settings://sound`), a browser or another app. System Settings has one window: opened
 again while it is open, from anywhere, it shows the page in the window that is already there.
+
+### Nearby
+
+Nearby sends files between computers on one local network, with nothing to set up and no account.
+`velocity-nearby --serve` runs for the session (`velocityos-shell-loop` starts it; it ends with the
+session): while the computer is visible it says so every 2 s, and for every offer it opens a small window
+that asks. The Nearby window (Launchpad, Share Nearby… in Files, System Settings > General > Sharing)
+asks who is there and sends.
+
+- **Finding each other:** UDP multicast to `239.255.77.11`, port **47011**, on every network the computer
+  is on (one hop, never routed).
+- **Sending:** TCP to port **47012**. The sender lists every file and folder with its size, the receiver
+  answers Accept or Decline, then the bytes follow and the receiver says when all is saved. Names that
+  would leave Downloads (`..`, absolute paths) refuse the whole offer; a name already there gets a
+  number (`photo 2.jpg`); a transfer that stops part way leaves nothing behind.
+- **Who can find you:** System Settings > General > Sharing > Let others find this computer, or No One /
+  Everyone in the Nearby window (`nearby.off` in `settings.conf`). With No One you can still send. You
+  are shown by your full name and your computer's name (`hostnamectl --pretty`).
+- **The firewall:** ufw's default keeps both ports closed. The Nearby window says so and its
+  **Allow Nearby…** button adds `47011/udp` and `47012/tcp` (named Nearby) after an administrator's password.
+- **Trust:** nothing is encrypted and nobody signs in: anyone on the network can see a visible computer's
+  name and offer it files, and what is sent can be read on the way. Every offer is asked about, and an
+  unanswered one is declined after two minutes. Use it on networks you trust; choose No One elsewhere.
 
 ### Languages
 
@@ -448,6 +472,7 @@ backends instead:
 | `VELOCITY_FAKE_VPN=1`, `VELOCITY_FAKE_BATTERY=FILE`, `VELOCITY_FAKE_VOLUME=1.0` | VPNs, a battery (`PERCENT STATE [MINUTES]`, with a made-up week of history), a sound server |
 | `VELOCITY_UPDATE_FAKE=apt\|pacman\|fail` | Software Update |
 | `VELOCITY_CAMERA_TEST=1` | A synthetic webcam |
+| `VELOCITY_NEARBY_LOOPBACK=1`, `VELOCITY_NEARBY_ID`, `VELOCITY_NEARBY_NAME`, `VELOCITY_NEARBY_DEVICE`, `VELOCITY_NEARBY_AUTOACCEPT=1\|decline` | Nearby: several "computers" on one machine (the loopback only, so no firewall is in the way), each with its own id and names; offers answered by themselves after 2 s |
 | `VELOCITY_FAKE_TOUCH=1` | A touch screen |
 
 Also use `GSETTINGS_BACKEND=memory` and a scratch `XDG_CONFIG_HOME`.

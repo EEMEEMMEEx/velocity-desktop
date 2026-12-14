@@ -99,6 +99,7 @@ add_library(sphere STATIC
   src/sphere/textedit.cpp
   src/sphere/keyboard.cpp
   src/sphere/ipc.cpp
+  src/sphere/nearby.cpp
   src/sphere/settings.cpp
   src/sphere/docicons.cpp
   src/sphere/fonts.cpp
@@ -142,6 +143,7 @@ sphere_program(velocity-calculator src/apps/calculator/main.cpp src/apps/calcula
 sphere_program(velocity-camera src/apps/camera/main.cpp src/apps/camera/capture.cpp src/apps/camera/photos.cpp)
 sphere_program(velocity-forcequit src/apps/forcequit/main.cpp)
 sphere_program(velocity-packages src/apps/packages/main.cpp)
+sphere_program(velocity-nearby src/apps/nearby/main.cpp)   # Nearby: files to computers close by, and its service
 sphere_program(velocity-diskutil src/apps/diskutil/main.cpp src/apps/diskutil/disks.cpp src/apps/diskutil/fake.cpp)
 sphere_program(velocity-installer src/apps/installer/main.cpp src/apps/installer/common.cpp)   # Install Velocity OS (live medium)
 sphere_program(velocity-setup src/apps/setup/main.cpp src/apps/installer/common.cpp)   # Setup Assistant (first login)
@@ -231,7 +233,7 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 endif()
 install(TARGETS velocity-shell velocity-files velocity-terminal velocity-settings velocity-activity velocity-preview velocity-calculator
                 velocity-camera velocity-forcequit velocity-packages velocity-displays velocity-screenshot velocity-diskutil
-                velocity-installer velocity-setup velocity-greeter RUNTIME DESTINATION bin)
+                velocity-installer velocity-setup velocity-greeter velocity-nearby RUNTIME DESTINATION bin)
 install(PROGRAMS session/velocityos-session session/velocityos-shell-start session/velocityos-shell-loop
                  session/velocityos-askpass session/velocityos-greeter session/velocity-browser scripts/uninstall.sh
         DESTINATION bin)

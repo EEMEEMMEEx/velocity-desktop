@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nearby
+Name[th]=ส่งใกล้ตัว
+Comment=Send files to computers close by
+Comment[th]=ส่งไฟล์ไปยังคอมพิวเตอร์ที่อยู่ใกล้ ๆ
+Exec=@PREFIX@/bin/velocity-nearby %F
+Icon=@PREFIX@/share/velocityos/appicons/Nearby.png
+Categories=Network;FileTransfer;
+Keywords=send;share;files;transfer;wireless;
+StartupNotify=true
