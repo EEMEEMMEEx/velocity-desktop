@@ -506,7 +506,7 @@ void Server::setBlurScale(float k) {
 void Server::setupBlur() {
     if (const char* e = getenv("VELOCITY_BLUR_SIGMA")) blurSigma = std::max(0.f, (float)atof(e));
     if (const char* e = getenv("VELOCITY_BLUR_SATURATION")) blurSaturation = (float)atof(e);
-    if (blurSigma <= 0) {   // turned off by hand: no global, clients blur on their own as on labwc
+    if (blurSigma <= 0) {   // turned off by hand: no global, clients blur on their own as on other compositors
         fprintf(stderr, "[compositor] backdrop blur: off (VELOCITY_BLUR_SIGMA=0)\n");
         return;
     }

@@ -140,8 +140,8 @@ touched. See [Screenshots](#screenshots-1) under Development.
 
 ### The compositor
 
-`velocity-compositor` (wlroots 0.19) is the default for the session. labwc and Weston also work, with
-fewer effects.
+`velocity-compositor` (wlroots 0.19) is the session's compositor, Velocity OS's own; the session runs on
+nothing else.
 
 - **Real glass.** It implements `ext-background-effect-v1`. The Dock, menus, Control Center and app
   sidebars blur the live windows behind them.
@@ -196,7 +196,7 @@ switch changes the machine; nothing is simulated.
 | Wi-Fi, Network, VPN | NetworkManager: scan, join, hidden networks, WireGuard and VPN plugins |
 | Bluetooth | BlueZ: discover, pair, connect, battery level |
 | Battery | UPower (level, health, and its history for the usage charts: the last 24 hours and 7 days), power-profiles-daemon |
-| Displays | logind brightness. Modes, scale, rotation and arrangement through the compositor, labwc or Mutter. Night Light |
+| Displays | logind brightness. Modes, scale, rotation and arrangement through velocity-compositor or Mutter. Night Light |
 | Sound | PulseAudio / PipeWire. Outputs and inputs come from ALSA, named by jack, HDMI monitor or USB interface. The hardware mixer is set so headphones aren't left quiet |
 | Firewall | ufw, through two small helpers that `pkexec` runs (`libexec/velocityos/velocity-firewall{,-status}`): on and off, the default for incoming connections, rules, what is listening. Reading needs no password; changes ask for an administrator |
 | General | hostnamed, timedated, localed, login items, storage, Sharing (systemd services through polkit) |
@@ -311,13 +311,13 @@ The Firewall pane needs `ufw` (`sudo apt install ufw`). install.sh also puts the
 helpers in `/usr/share/polkit-1/actions`. Without the policy the rules can only be read after a password,
 and the shell doesn't ask about apps.
 
-- **Session.** `velocityos-session` starts velocity-compositor, or labwc or Weston when the compositor
-  isn't built or fails.
-  - Choose one with `VELOCITYOS_COMPOSITOR=labwc|weston|velocity` in `~/.config/velocityos/session.conf`.
+- **Session.** `velocityos-session` starts velocity-compositor. If it fails at start, it tries again with
+  lite graphics, then drawing on the CPU, before the login screen comes back. install.sh needs it built
+  (`libwlroots-0.19-dev` and the rest it names); `--no-session` installs the apps alone.
   - Keyboard layouts, key repeat, pointer options and the cursor theme come from your GNOME settings at
     every login.
 - **Other apps.** GTK 3 and GTK 4 apps get the Velocity OS GTK theme with window buttons on the left.
-  labwc and velocity-compositor draw matching frames for Qt and X11 apps. The file chooser portal opens
+  velocity-compositor draws matching frames for Qt and X11 apps. The file chooser portal opens
   Files panels.
 - **Keys.**
   - Super: Launchpad. Alt+Space: Spotlight. F3 or Ctrl+Up: Mission Control.
@@ -390,8 +390,6 @@ and the given apps, then saves a picture. `ACTIONS` can drive it:
 - `$VIN move X Y`, `click`, `key super+t`, `hold super` (velocity-vinput);
 - `velocity-shell --send launchpad|spotlight|clipboard|mission-control|…`.
 
-`lab-shot.sh` does the same on labwc.
-
 Never let a test touch the real machine. A scripted click on a switch really changes it. Use the fake
 backends instead:
 
@@ -463,7 +461,7 @@ src/tools/        velocity-displays, velocity-screenshot
 shaders/          GLSL ES 3.0, embedded at build time
 data/             symbols, app icons, wallpaper (fonts are fetched into data/fonts)
 art/              logo, icon and symbol sources
-themes/VelocityOS window style for other apps: labwc theme, GTK 3 / GTK 4 CSS
+themes/           window style for other apps: GTK 3 / GTK 4 CSS (VelocityOS, VelocityOS-dark)
 session/          velocityos-session, session entry, portals, greetd config
 po/               translations (po/th)
 tools/            headless test kit, symbol and wallpaper generators, i18n tools

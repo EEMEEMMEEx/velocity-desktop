@@ -8,7 +8,9 @@ window shadows/corners for non-Velocity OS apps, open/minimise animations.
 ## Status (December 2026)
 
 Milestones 1 and 2 work, plus part of 3: `src/compositor/` builds `velocity-compositor`, which runs the
-whole session (`VELOCITYOS_COMPOSITOR=velocity`), tested headless with `tools/headless/comp-shot.sh`.
+whole session, tested headless with `tools/headless/comp-shot.sh`. It is the only compositor the session
+runs: labwc and Weston are gone from it (and from the packages, the install script and the tests). A
+compositor that fails at start is tried again with lite graphics, then pixman, by `velocityos-session`.
 It uses **wlr_scene** for now rather than the custom `gfx::Renderer` path below: everything that is not
 rendering (windows, layer-shell, input, protocols, frames) stays when the renderer changes for blur,
 lens glass and squircle corners. Frames are cairo/pango buffers in the scene; shadows are a 9-slice of

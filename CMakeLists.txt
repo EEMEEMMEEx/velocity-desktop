@@ -155,7 +155,8 @@ add_executable(velocity-vt-test tools/headless/vt_test.cpp src/apps/terminal/vt.
 target_link_libraries(velocity-vt-test PRIVATE util)
 target_compile_options(velocity-vt-test PRIVATE ${VELOCITY_WARNINGS})   # tests only: pointer / keyboard input for a headless compositor
 
-# ---- velocity-compositor (wlroots 0.19; optional until it replaces labwc: docs/compositor-plan.md) ----
+# ---- velocity-compositor (wlroots 0.19): the session's compositor, docs/compositor-plan.md. Optional here only so
+#      the apps build on machines without wlroots (to run on another desktop); scripts/install.sh needs it ----
 pkg_check_modules(WLROOTS IMPORTED_TARGET wlroots-0.19 wayland-server libinput xcb pangocairo cairo pixman-1 libdrm xkbcommon egl glesv2 libpng)
 if(WLROOTS_FOUND)
   set(SPROTO_DIR ${CMAKE_BINARY_DIR}/protocols-server)
@@ -213,7 +214,8 @@ if(WLROOTS_FOUND)
   target_compile_options(velocity-compositor PRIVATE ${VELOCITY_WARNINGS})
   install(TARGETS velocity-compositor RUNTIME DESTINATION bin)
 else()
-  message(STATUS "wlroots-0.19 development files not found: velocity-compositor is not built")
+  message(WARNING "wlroots-0.19 / cairo / pango development files not found: velocity-compositor, which the "
+                  "Velocity OS session needs, is not built (the apps and the shell are)")
 endif()
 
 # ---- other apps' GTK 3 message dialogs as Velocity OS alerts (GTK_MODULES, set by velocityos-session) ----
@@ -255,7 +257,7 @@ install(CODE "
     file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/\${n}\" \"\${d}\")
     message(STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/\${n}\")
   endforeach()")
-install(DIRECTORY themes/VelocityOS DESTINATION share/themes)   # window style for other apps (labwc, GTK 3/4)
+install(DIRECTORY themes/VelocityOS themes/VelocityOS-dark DESTINATION share/themes)   # window style for other apps (GTK 3/4)
 install(FILES session/window-rules DESTINATION share/velocityos)
 install(FILES session/greetd/config.toml session/greetd/greeter.conf DESTINATION share/velocityos/greetd)   # login screen examples  # velocity-compositor: lights over Electron apps' buttons
 install(FILES data/emoji/SphereColorEmoji.ttf DESTINATION share/fonts/velocityos)   # the colour emoji font (data/emoji/README.md)

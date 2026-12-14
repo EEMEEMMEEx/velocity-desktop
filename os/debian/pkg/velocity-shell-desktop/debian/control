@@ -61,8 +61,7 @@ Recommends: greetd,
             ufw,
             accountsservice,
             pipewire-pulse,
-            wireplumber,
-            labwc
+            wireplumber
 Description: Velocity OS desktop: shell, compositor, apps and login screen
  The Velocity Shell Desktop: its own Wayland compositor (wlroots 0.19), the
  shell with its menu bar, Dock and Mission Control, the login screen (for

@@ -71,8 +71,7 @@ protected:
         for (auto& s : kbd::sources())
             if (s.first == "xkb") layouts_.push_back(s.second);
         if (layouts_.empty()) layouts_ = {"us"};
-        std::string scheme = sys::gsString(IFACE, "color-scheme", "default");
-        look_ = scheme == "prefer-light" ? 0 : scheme == "prefer-dark" ? 1 : 2;
+        look_ = appearance(settings());   // 0 light, 1 dark, 2 auto
         t0_ = now();
     }
     void languageChanged() override { setTitle(tr("Setup Assistant")); }
@@ -738,8 +737,9 @@ void Setup::click(const std::string& hit, bool dbl) {
         tzSearch_.clear();
     } else if (hit.rfind("look:", 0) == 0) {
         look_ = atoi(hit.c_str() + 5);
-        const char* v[3] = {"prefer-light", "prefer-dark", "default"};
-        sys::gsSetString(IFACE, "color-scheme", v[look_]);
+        setAppearance(settings(), look_);
+        saveSettings();
+        followAppearance();   // the assistant itself, fading
     } else if (hit == "f:search") {
         if (old != &search_) setFocus(&search_);
     } else if (hit == "f:tz") {

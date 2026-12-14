@@ -192,7 +192,7 @@ EOF
 # ---------------------------------------------------------------- packages
 packages() {
     PKGS=(base linux linux-firmware sof-firmware sudo nano man-db intel-ucode amd-ucode
-          velocity-shell-desktop wlroots0.19 greetd labwc xorg-xwayland plymouth
+          velocity-shell-desktop wlroots0.19 greetd xorg-xwayland plymouth
           mesa vulkan-intel vulkan-radeon vulkan-nouveau intel-media-driver
           pipewire pipewire-alsa pipewire-pulse wireplumber sound-theme-freedesktop
           networkmanager bluez bluez-utils upower power-profiles-daemon ufw accountsservice polkit pacman-contrib

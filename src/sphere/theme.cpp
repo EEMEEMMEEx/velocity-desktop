@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <algorithm>
 #include <filesystem>
 #include <unistd.h>
 
@@ -20,7 +22,38 @@ bool wantDark() {
         if (!strcmp(e, "light")) return false;
         if (!strcmp(e, "dark")) return true;
     }
-    return sys::gsString("org.gnome.desktop.interface", "color-scheme", "prefer-dark") == "prefer-dark";
+    std::string cs = sys::gsString("org.gnome.desktop.interface", "color-scheme", "prefer-dark");
+    if (cs == "prefer-dark") return true;
+    if (cs == "prefer-light") return false;
+    return autoDarkNow();   // "default": Auto, until the shell writes what it comes to
+}
+
+bool autoDarkNow() {
+    time_t t = time(nullptr);
+    tm lt{};
+    localtime_r(&t, &lt);
+    return lt.tm_hour < 7 || lt.tm_hour >= 19;
+}
+
+int appearance(const Settings& s) {
+    std::string a = s.str("appearance");
+    if (a == "light") return AppearLight;
+    if (a == "dark") return AppearDark;
+    if (a == "auto") return AppearAuto;
+    std::string cs = sys::gsString("org.gnome.desktop.interface", "color-scheme", "prefer-dark");
+    return cs == "prefer-dark" ? AppearDark : cs == "prefer-light" ? AppearLight : AppearAuto;
+}
+
+const char* colorSchemeFor(int a) {
+    bool dark = a == AppearDark || (a == AppearAuto && autoDarkNow());
+    return dark ? "prefer-dark" : "prefer-light";
+}
+
+void setAppearance(Settings& s, int a) {
+    static const char* names[] = {"light", "dark", "auto"};
+    a = std::clamp(a, 0, 2);
+    s.setStr("appearance", names[a]);
+    sys::gsSetString("org.gnome.desktop.interface", "color-scheme", colorSchemeFor(a));
 }
 
 Color fg(float a) { return gDark ? Color::white(a) : Color::black(a * 0.85f); }

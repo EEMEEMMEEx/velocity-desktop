@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# labwc / velocity-compositor session: keeps velocity-shell running. A crash restarts it; five quick
+# velocity-compositor session: keeps velocity-shell running. A crash restarts it; five quick
 # failures in a row end the session (back to the login screen) instead of
 # leaving you with an empty screen.
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -24,7 +24,7 @@ while :; do
   echo "[velocityos-shell-loop] velocity-shell exited ($rc)"
   if [ "$fails" -ge 5 ]; then
     echo "[velocityos-shell-loop] velocity-shell keeps failing; ending the session"
-    if [ -n "${VELOCITY_COMPOSITOR_PID:-}" ]; then kill "$VELOCITY_COMPOSITOR_PID" 2>/dev/null; else labwc --exit 2>/dev/null; fi
+    [ -n "${VELOCITY_COMPOSITOR_PID:-}" ] && kill "$VELOCITY_COMPOSITOR_PID" 2>/dev/null
     exit 1
   fi
   sleep 1

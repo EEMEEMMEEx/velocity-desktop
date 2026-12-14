@@ -3858,3 +3858,18 @@ msgstr "กำลังวางเคอร์เนล"
 
 msgid "Writing the new version"
 msgstr "กำลังเขียนเวอร์ชันใหม่"
+
+msgid "Auto: light by day, dark from 19:00 to 07:00."
+msgstr "อัตโนมัติ: สว่างตอนกลางวัน มืดตั้งแต่ 19:00 ถึง 07:00"
+
+msgid "The language of menus, dialogs and apps. Velocity OS's apps change at once; other apps after you log out and back in."
+msgstr "ภาษาของเมนู กล่องโต้ตอบ และแอป แอปของ Velocity OS เปลี่ยนทันที ส่วนแอปอื่นเปลี่ยนหลังออกจากระบบแล้วเข้าใหม่"
+
+msgid "%1 isn't installed for other apps"
+msgstr "ยังไม่ได้ติดตั้ง “%1” ให้แอปอื่น"
+
+msgid "Couldn't install the language"
+msgstr "ติดตั้งภาษาไม่ได้"
+
+msgid "Velocity OS's own apps use it already. Other apps need its locale (locale-gen)."
+msgstr "แอปของ Velocity OS ใช้ภาษานี้ได้แล้ว แต่แอปอื่นต้องมี locale ของภาษานี้ก่อน (locale-gen)"

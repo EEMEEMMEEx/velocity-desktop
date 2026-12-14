@@ -17,7 +17,7 @@
 # login screen (greetd) that ran its greeter is switched to Velocity OS's. Your settings move from
 # ~/.config/sphereos to ~/.config/velocityos at the first login (the old folder stays).
 #
-# Needs labwc (sudo apt install labwc; Weston works too, with less).
+# Builds velocity-compositor, the session's compositor: needs wlroots 0.19 (see the note below).
 # Afterwards: log out, pick "Velocity OS" with the gear button on the login
 # screen, log in. Remove with: sudo /opt/velocityos/bin/uninstall.sh
 set -euo pipefail
@@ -66,15 +66,16 @@ if [ "$BUILD" = 1 ]; then
     echo "  libfontconfig-dev libgdk-pixbuf-2.0-dev libpng-dev libglib2.0-dev libpulse-dev libdrm-dev" >&2
     exit 1
   fi
-  # velocity-compositor (window animations, blur) is built only when wlroots 0.19 is there
+  # velocity-compositor: the session runs on nothing else
   comp_missing=()
   for p in wlroots-0.19 wayland-server libinput xcb pangocairo cairo pixman-1; do
     pkg-config --exists "$p" || comp_missing+=("$p")
   done
-  if [ ${#comp_missing[@]} -gt 0 ]; then
-    echo "note: velocity-compositor can't be built (missing: ${comp_missing[*]}), so the session will use" >&2
-    echo "      labwc: no window animations and no blur behind glass. To build it:" >&2
-    echo "      sudo apt install libwlroots-0.19-dev libinput-dev libxcb1-dev libpango1.0-dev libcairo2-dev libpixman-1-dev" >&2
+  if [ ${#comp_missing[@]} -gt 0 ] && [ "$SESSION" = 1 ]; then
+    echo "velocity-compositor, the session's compositor, can't be built (missing: ${comp_missing[*]})." >&2
+    echo "  sudo apt install libwlroots-0.19-dev libinput-dev libxcb1-dev libpango1.0-dev libcairo2-dev libpixman-1-dev" >&2
+    echo "  (--no-session installs the apps alone, for another desktop)" >&2
+    exit 1
   fi
   gen=(); command -v ninja >/dev/null && gen=(-G Ninja)
   extra=()
@@ -100,25 +101,13 @@ if [ "$(id -u)" != 0 ] && { [ -z "$DEST" ] || [ ! -w "$DEST" ]; }; then
 fi
 run() { "${SUDO[@]}" "$@"; }
 
-# which compositor the session will run (velocityos-session: velocity-compositor > labwc > Weston)
-if [ -x "$BUILD_DIR/velocity-compositor" ]; then
-  say "compositor: velocity-compositor (window animations, blur); labwc if it fails to start"
-elif command -v labwc >/dev/null; then
-  say "compositor: labwc (velocity-compositor wasn't built: no window animations or blur)"
+if [ "$SESSION" = 1 ] && [ ! -x "$BUILD_DIR/velocity-compositor" ]; then
+  echo "velocity-compositor wasn't built: the Velocity OS session can't run without it" >&2
+  exit 1
 fi
 # an older install's velocity-compositor must not stay behind when this build has none
 if [ ! -x "$BUILD_DIR/velocity-compositor" ] && [ -e "$DEST$PREFIX/bin/velocity-compositor" ]; then
   say "removing the old velocity-compositor (this build has none)"
-fi
-
-if [ -z "$DEST" ] && [ ! -x "$BUILD_DIR/velocity-compositor" ] && ! command -v labwc >/dev/null; then
-  if command -v weston >/dev/null; then
-    echo "note: labwc isn't installed; the session will use Weston (no other apps' menus or windows in the" >&2
-    echo "      dock, fixed display settings). For the full session: sudo apt install labwc" >&2
-  else
-    echo "The Velocity OS session needs a compositor: sudo apt install labwc" >&2
-    exit 1
-  fi
 fi
 
 # a previous install's binaries go away first (assets are replaced below)

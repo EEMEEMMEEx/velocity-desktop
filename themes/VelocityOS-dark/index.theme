@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Velocity OS Dark
+Comment=Velocity OS windows, dark: the session sets it as gtk-theme while Dark is on
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=VelocityOS-dark

@@ -378,21 +378,7 @@ bool apply() {
     if (!rt || !*rt || !wd || !*wd || wd[0] == '/') return false;
     std::string path = std::string(rt) + "/velocity-compositor-" + wd + ".ctl";
     int fd = open(path.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) {
-        // labwc: the environment file velocityos-session wrote, then --reconfigure (which reads its XKB_DEFAULT_*)
-        std::string env = std::string(rt) + "/velocityos/labwc/environment";
-        if (!getenv("LABWC_PID") || access(env.c_str(), W_OK) != 0) return false;
-        std::istringstream in(readFile(env));
-        std::string line, out;
-        while (std::getline(in, line))
-            if (line.rfind("XKB_DEFAULT_", 0) != 0) out += line + "\n";
-        out += "XKB_DEFAULT_LAYOUT=" + layoutsCsv + "\n";
-        if (variantsCsv.find_first_not_of(',') != std::string::npos) out += "XKB_DEFAULT_VARIANT=" + variantsCsv + "\n";
-        if (!opts.empty()) out += "XKB_DEFAULT_OPTIONS=" + opts + "\n";
-        std::ofstream(env, std::ios::trunc) << out;
-        const char* argv[] = {"labwc", "--reconfigure", nullptr};
-        return g_spawn_async(nullptr, (gchar**)argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr);
-    }
+    if (fd < 0) return false;   // no velocity-compositor (another desktop): its own settings
     std::string cmd = "keymap " + layoutsCsv + "\t" + variantsCsv + "\t" + opts + "\n";
     bool ok = write(fd, cmd.data(), cmd.size()) == (ssize_t)cmd.size();
     close(fd);

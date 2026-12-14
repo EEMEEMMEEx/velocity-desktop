@@ -375,9 +375,10 @@ void Shell::openStatusMenu(const std::string& h) {
     auto info = [&](const std::string& label) {   // grey, not clickable
         add(label, nullptr);
     };
-    auto header = [&](const std::string& label, const std::string& right = "") {
+    auto header = [&](const std::string& label, const std::string& right = "", bool busy = false) {
         MenuEntry e{label, right};
         e.header = true;
+        e.busy = busy;   // a spinner at its end (looking for networks)
         dockMenu_.push_back(e);
         dockMenuFns_.push_back(nullptr);
     };
@@ -386,8 +387,9 @@ void Shell::openStatusMenu(const std::string& h) {
 
     if (h == "status:wifi") {
         sys::refreshNetwork();
-        sys::wifiScan();
+        if (dockMenuFor_ != h) sys::wifiScan();   // opened now (not shown again while it scans: tick)
         const sys::Wifi& w = sys::wifi();
+        const bool scanning = w.enabled && sys::wifiScanning();
         if (!w.present) {
             header("Wi-Fi");
             info(tr("No Wi-Fi hardware found"));
@@ -412,15 +414,18 @@ void Shell::openStatusMenu(const std::string& h) {
                 };
                 if (!known.empty()) {
                     sep();
-                    header(tr("Known Networks"));
+                    header(tr("Known Networks"), "", scanning && other.empty());
                     for (size_t i = 0; i < known.size() && i < 6; i++) net(known[i]);
                 }
                 if (!other.empty()) {
                     sep();
-                    header(tr("Other Networks"));
+                    header(tr("Other Networks"), "", scanning);
                     for (size_t i = 0; i < other.size() && i < 6; i++) net(other[i]);
                 }
-                if (known.empty() && other.empty()) info(tr("Looking for networks…"));
+                if (known.empty() && other.empty()) {
+                    sep();
+                    header(tr("Looking for networks…"), "", scanning);
+                }
                 if (!w.current.empty()) {
                     sep();
                     add(trf("Disconnect from %1", w.current), [] { sys::wifiDisconnect(); });

@@ -92,7 +92,7 @@ std::vector<int> processesNamed(const std::set<std::string>& names) {
         comm = lower(comm);
         // never the desktop itself
         for (const std::string& s : {argv0, exe, comm})
-            if (s.rfind("velocity", 0) == 0 || s == "labwc" || s == "xwayland") goto next;
+            if (s.rfind("velocity", 0) == 0 || s == "xwayland") goto next;
         for (const std::string& want : names)
             if (argv0 == want || exe == want || (comm == want.substr(0, 15) && !comm.empty())) {
                 out.push_back(pid);

@@ -79,6 +79,7 @@ struct Row {
 struct Group {
     std::string title, subtitle;
     std::vector<Row> rows;
+    bool busy = false;   // a spinner by the title (looking for networks, devices)
 };
 struct Page {
     std::vector<Group> groups;
@@ -838,6 +839,7 @@ Page SystemSettings::wifiPage() {
     if (!w.enabled) return p;
 
     Group known{tr("Known Networks")}, other{tr("Other Networks")};
+    other.busy = S::wifiScanning();   // looking for networks: a spinner by the list
     for (auto& n : w.nets) {
         if (n.active) continue;
         Row r = link(n.ssid, [this, n] { joinWifi(n); });
@@ -847,7 +849,7 @@ Page SystemSettings::wifiPage() {
         (n.known ? known : other).rows.push_back(r);
     }
     if (!known.rows.empty()) p.groups.push_back(known);
-    if (other.rows.empty()) other.rows.push_back(value(tr("No other networks found"), ""));
+    if (other.rows.empty()) other.rows.push_back(value(other.busy ? tr("Searching…") : tr("No other networks found"), ""));
     other.rows.push_back(button(tr("Join a hidden network"), tr("Other…"), [this] {
         ask(tr("Find and join a Wi-Fi network."), tr("Enter the name of the network you want to join."), tr("Next"), false,
             [this](const std::string& ssid) {
@@ -918,6 +920,7 @@ Page SystemSettings::bluetoothPage() {
     p.groups.push_back(g);
     if (!b.powered) return p;
     Group mine{tr("My Devices")}, near{tr("Nearby Devices")};
+    near.busy = b.discovering;   // looking for devices: a spinner by the list
     auto failed = [this](const char* what) {   // what: English
         return [this, what](bool ok, const std::string& e) {
             if (!ok) alert(tr(what), e);
@@ -954,7 +957,6 @@ Page SystemSettings::bluetoothPage() {
     if (!mine.rows.empty()) p.groups.push_back(mine);
     if (near.rows.empty()) {
         near.rows.push_back(value(b.discovering ? tr("Searching…") : tr("No devices found"), ""));
-        near.rows.back().busy = b.discovering;
     }
     p.groups.push_back(near);
     return p;
@@ -3465,6 +3467,26 @@ Page SystemSettings::language() {
     g.rows.push_back(lr);
     const char* lang = getenv("LANG");
     g.rows.push_back(value(tr("System language"), m.locale.empty() ? (lang ? lang : "C") : m.locale));
+    // apps from outside Velocity OS take the language at login (the session sets LANGUAGE, LC_MESSAGES)
+    if (!cur.empty()) {
+        std::string loc = cur == "th" ? "th_TH.UTF-8" : "en_US.UTF-8";
+        if (!kbd::localeInstalled(loc)) {
+            Row in = button(trf("%1 isn't installed for other apps", cur == "th" ? "ไทย" : "English"),
+                            installingLocale_ ? tr("Installing…") : tr("Install…"), [this, loc] {
+                installingLocale_ = true;
+                redraw();
+                kbd::installLocale(loc, [this](bool ok) {
+                    installingLocale_ = false;
+                    if (!ok) alert(tr("Couldn't install the language"), tr("Generating the locale needs an administrator's password."));
+                    redraw();
+                });
+            });
+            in.detail = tr("Velocity OS's own apps use it already. Other apps need its locale (locale-gen).");
+            in.enabled = !installingLocale_;
+            g.rows.push_back(withIcon(in, "exclamationmark.triangle.fill", cOrange));
+        }
+    }
+    g.subtitle = tr("The language of menus, dialogs and apps. Velocity OS's apps change at once; other apps after you log out and back in.");
     p.groups.push_back(g);
     Group r{tr("Region"), tr("The formats of dates, times, numbers and money, and the units apps use.")};
     std::string region = kbd::region();
@@ -3918,21 +3940,20 @@ Group SystemSettings::glassGroup() {
 Page SystemSettings::appearance() {
     Page p;
     Group g;
+    g.subtitle = tr("Auto: light by day, dark from 19:00 to 07:00.");
     Row themes;
     themes.kind = Kind::Custom;
     themes.height = 104;
-    std::string scheme = S::gsString(IFACE, "color-scheme", "default");
-    int cur = scheme == "prefer-light" ? 0 : scheme == "prefer-dark" ? 1 : 2;
+    int cur = sphere::appearance(settings());   // 0 light, 1 dark, 2 auto
     themes.custom = [this, cur](ui::Node& n) {
         auto& L = layout();
         auto& R = r();
         n.row().align(YGAlignCenter).pad(14, 0).gap(6);
         n.add(L.label(tr("Appearance"), Regular, 13, kInk).grow());
         const char* names[3] = {N_("Light"), N_("Dark"), N_("Auto")};
-        const char* vals[3] = {"prefer-light", "prefer-dark", "default"};
         for (int k = 0; k < 3; k++) {
             bool sel = k == cur;
-            ui::Node& opt = L.box().column().align(YGAlignCenter).gap(7).w(84).hit(std::string("scheme:") + vals[k]);
+            ui::Node& opt = L.box().column().align(YGAlignCenter).gap(7).w(84).hit("scheme:" + std::to_string(k));
             ui::Node& th = L.box().size(68, 46);
             th.onPaint([&R, k, sel](const Rect& f) {
                 Color light = Color::rgb(222, 226, 234), dark = Color::rgb(36, 38, 44);
@@ -4477,7 +4498,7 @@ Page SystemSettings::displays() {
 // Automatic measures what the blur costs on this graphics card and goes Lite when it can't keep up.
 void SystemSettings::graphicsGroup(Page& p) {
     S::GraphicsInfo g = S::graphicsInfo();
-    if (!g.known) return;   // labwc, Weston, GNOME: their own rendering
+    if (!g.known) return;   // other compositors, GNOME: their own rendering
     Group gr{tr("Graphics"), tr("Full: blurred glass. Lite: flat panels, for graphics cards that can't keep up.")};
     // "OpenGL ES 3.2 NVIDIA 580.196.07" / "OpenGL ES 3.2 Mesa 25.1.4": the driver
     std::string drv = g.driver;
@@ -5525,8 +5546,11 @@ void SystemSettings::click(const std::string& part, bool) {
         }
     } else if (part.rfind("batt:range:", 0) == 0) {
         battRange_ = part.back() == '1';
-    } else if (part.rfind("scheme:", 0) == 0) {
-        S::gsSetString(IFACE, "color-scheme", part.substr(7));
+    } else if (part.rfind("scheme:", 0) == 0) {   // Appearance: light, dark or auto
+        setAppearance(settings(), atoi(part.c_str() + 7));
+        saveSettings();       // the shell keeps Auto's hour and tells the compositor and GTK apps
+        followAppearance();   // this window now, fading
+        refreshArea();
     } else if (part.rfind("accent:", 0) == 0) {
         S::gsSetString(IFACE, "accent-color", part.substr(7));
         saveSettings();           // the shell and the other apps take the accent again
@@ -5668,7 +5692,8 @@ void SystemSettings::tick() {
     }
     if (graphicsAt_ > 0) animate();
     std::string k = panes()[pane_].key;
-    float every = k == "sound" ? 1.f : k == "wifi" || k == "bluetooth" ? 2.5f : 5.f;
+    // (while Wi-Fi looks for networks: often, so the list fills and the spinner stops when it is done)
+    float every = k == "sound" ? 1.f : k == "wifi" && S::wifiScanning() ? 0.7f : k == "wifi" || k == "bluetooth" ? 2.5f : 5.f;
     if (drag_.empty() && !popup_.open && t - lastRefresh_ > every) {
         refreshArea();
         redraw();
@@ -6096,7 +6121,14 @@ void SystemSettings::build(ui::Node& root, bool focused) {
         ui::Node& gn = L.box().column().gap(7).shrink(0);
         if (!grp.title.empty() || !grp.subtitle.empty()) {
             ui::Node& hd = L.box().column().pad(4, 0).gap(2);
-            if (!grp.title.empty()) hd.add(L.label(grp.title, Semibold, 13, kInk));
+            if (!grp.title.empty() && grp.busy) {   // the title, and a spinner after it
+                ui::Node& tl = L.box().row().align(YGAlignCenter).gap(7);
+                tl.add(L.label(grp.title, Semibold, 13, kInk));
+                ui::Node& sp = L.box().size(14, 14).shrink(0);
+                sp.onPaint([this](const Rect& f) { spinner(f, fg(0.55f)); });
+                tl.add(sp);
+                hd.add(tl);
+            } else if (!grp.title.empty()) hd.add(L.label(grp.title, Semibold, 13, kInk));
             if (!grp.subtitle.empty()) hd.add(L.label(grp.subtitle, Regular, 11, kInk2));
             gn.add(hd);
         }

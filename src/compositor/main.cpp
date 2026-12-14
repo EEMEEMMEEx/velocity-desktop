@@ -71,6 +71,8 @@ int main(int argc, char** argv) {
     auto* s = new Server();
     const char* gt = getenv("GTK_THEME");
     s->dark = !(gt && !strstr(gt, ":dark")) && !getenv("VELOCITY_LIGHT");
+    // the session's appearance at login (the shell tells each change after: "appearance dark|light")
+    if (const char* d = getenv("VELOCITYOS_DARK")) s->dark = strcmp(d, "0") != 0;
     if (const char* m = getenv("VELOCITY_APPEARANCE")) s->dark = strcmp(m, "light") != 0;
 
     s->dpy = wl_display_create();

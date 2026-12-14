@@ -350,6 +350,15 @@ private:
     bool noteShowing() const;
     void noteClick(const std::string& hit);   // the banner's and Notification Center's buttons
     void settingsChanged(Client* from);
+    // light / dark (theme.h): color-scheme kept as the choice says (Auto's hour), and when the look
+    // changes the shell's surfaces cross-fade, velocity-compositor and GTK apps are told
+    void followAppearance();
+    void sendAppearance();
+    bool themeFade(gfx::Renderer& r);   // draws the old look over this frame while it fades; true: again
+    float themeFadeT0_ = -1, appearanceChecked_ = 0;
+    float wifiMenuPoll_ = 0;              // the Wi-Fi menu, open while it scans: shown again (tick)
+    bool wifiMenuScanning_ = false;
+    std::string autoWrote_;             // the color-scheme Auto wrote last (another value: set elsewhere)
     void sendPointerPrefs();
     void sendGlassBlur();      // the Appearance glass's blur strength, to velocity-compositor   // the trackpad's, the mouse's settings and the gestures, to velocity-compositor
 

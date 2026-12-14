@@ -136,6 +136,7 @@ int Shell::run(int argc, char** argv) {
     wallpaperFixed_ = !wallpaper_.empty();
     if (wallpaperFixed_) measureBarBackdrop();
     if (!wallpaperFixed_) refreshWallpaper(true);
+    followAppearance();      // (Auto: what the hour says; no fade, nothing drawn yet)
     setDark(wantDark());
     applyGlass(settings_);   // the glass chosen in Appearance
     single_ = forceSingle || !dpy_.hasLayerShell();
@@ -179,6 +180,7 @@ int Shell::run(int argc, char** argv) {
         sys::gsWatch("org.gnome.desktop.peripherals.mouse", [this] { sendPointerPrefs(); });
         sendPointerPrefs();
         sendGlassBlur();
+        sendAppearance();
     }
     if (!getenv("VELOCITY_NO_DISKS")) startDiskWatch();   // plugged-in disks ask before they open
     if (const char* t = getenv("VELOCITY_TEST_DISK")) {   // tests: a disk asking to connect ("Name|Drive")
@@ -573,6 +575,7 @@ void Shell::renderScreenBar(ScreenWall& w) {
     drawBarOf(w.global, w.barRects);
     r.setOpacity(1);
     barDark_ = dark;
+    if (themeFade(r)) animating_ = true;
     r.endFrame();
     if (sc != scale_) ts_.setScale((float)scale_);
     v.animated = animating_ || intro_;
@@ -876,6 +879,7 @@ void Shell::renderPart(Part p) {
         default: break;
         }
     }
+    if (themeFade(r)) animating_ = true;
     r.endFrame();
     if (p == PDock && !single_) sendDockIconRects();
     if (r.seeThrough()) {
@@ -1480,6 +1484,12 @@ void Shell::drawPopupMenu(const std::vector<MenuEntry>& entries, float x, float 
             ui::Node& row = L.box().row().h(22).pad(10.5f, 0).align(YGAlignCenter);
             row.add(L.label(e.label, Semibold, 11.5f, fg(0.50f)).grow().shrink(1));
             if (!e.shortcut.empty()) row.add(L.label(e.shortcut, Regular, 11.5f, fg(0.50f)));
+            if (e.busy) {   // looking for networks: a small spinner at its end
+                ui::Node& sp = L.box().size(11, 11).margin(YGEdgeLeft, 8);
+                sp.onPaint([this](const Rect& f) { spinner(R(), f, fg(0.55f), motion::now()); });
+                row.add(sp);
+                animating_ = true;
+            }
             root.add(row);
             continue;
         }
@@ -3365,7 +3375,7 @@ void Shell::clientMessage(Client& c, const Msg& m) {
                             fns[e.action - 1]();
                         }
         }
-    } else if (v == "volume-up" || v == "volume-down" || v == "volume-mute") {   // media keys (labwc keybinds)
+    } else if (v == "volume-up" || v == "volume-down" || v == "volume-mute") {   // media keys (velocity-compositor's key bindings)
         sys::refreshStatus();
         float mx = maxVolume(), cur = std::min(sys::audio().volume, mx);
         if (v == "volume-mute") {
@@ -3430,6 +3440,64 @@ void Shell::sendGlassBlur() {
     char l[48];
     snprintf(l, sizeof l, "blur-scale %.2f", glassBlurScale(settings_));
     compositorCtl(l);
+}
+
+void Shell::followAppearance() {
+    const char* I = "org.gnome.desktop.interface";
+    if (!getenv("VELOCITY_APPEARANCE")) {
+        Settings saved;   // the file as it is now: System Settings may have just written the choice
+        saved.load();
+        int a = appearance(saved);
+        std::string cs = sys::gsString(I, "color-scheme", "prefer-dark"), want = colorSchemeFor(a);
+        if (cs != want) {
+            bool mine = cs == "default" || (a == AppearAuto && (autoWrote_.empty() || cs == autoWrote_));
+            if (mine) {   // Auto's hour came round (or "default"): every app is told through color-scheme
+                sys::gsSetString(I, "color-scheme", want);
+            } else {      // set elsewhere (gsettings, another desktop's switch): that is the choice now
+                settings_.setStr("appearance", cs == "prefer-dark" ? "dark" : "light");
+                settings_.save();
+                for (auto& c : clients_) c.conn->send({"settings"});
+            }
+        }
+        // what Auto holds now ("" once the choice is light or dark)
+        autoWrote_ = a == AppearAuto && sys::gsString(I, "color-scheme") == want ? want : "";
+    }
+    bool d = wantDark();
+    if (d == isDark()) return;
+    // the old look fades out over the new (themeFade); the wallpaper stays as it is
+    if (views_[PBar].r || views_[POverlay].r) {
+        themeFadeT0_ = now();
+        for (int p = single_ ? PWall : PBar; p < PCount; p++)
+            if (views_[p].r && views_[p].surf) views_[p].r->keepFrame();
+        for (auto& w : screenWalls_)
+            if (w->bar.r) w->bar.r->keepFrame();
+    }
+    setDark(d);
+    applyGlass(settings_);
+    if (!single_) sendAppearance();
+    redrawAll();
+}
+
+void Shell::sendAppearance() {
+    compositorCtl(isDark() ? "appearance dark" : "appearance light");
+    // GTK 3 / 4 apps (the session set them up: VELOCITYOS_GTK_THEME): the Velocity OS theme, light or
+    // dark. GTK reads gtk-theme again at once; libadwaita, Qt and browsers follow color-scheme.
+    if (const char* t = getenv("VELOCITYOS_GTK_THEME"); t && *t) {
+        std::string want = std::string(t) + (isDark() ? "-dark" : "");
+        if (sys::gsString("org.gnome.desktop.interface", "gtk-theme") != want)
+            sys::gsSetString("org.gnome.desktop.interface", "gtk-theme", want);
+    }
+}
+
+bool Shell::themeFade(gfx::Renderer& r) {
+    if (themeFadeT0_ < 0 || !r.hasKeptFrame()) return false;
+    float k = motion::clamp01((now() - themeFadeT0_) / (0.45f * motion::slow()));
+    if (k >= 1) {
+        r.dropKeptFrame();
+        return false;
+    }
+    r.drawKeptFrame(1 - motion::easeInOut(k));
+    return true;
 }
 
 void Shell::settingsChanged(Client* from) {
@@ -3955,9 +4023,11 @@ void Shell::ccToggle(const std::string& what) {
         settings_.setFlag("focus", on);
         settings_.save();
     } else if (what == "dark") {
-        bool dark = sys::gsString("org.gnome.desktop.interface", "color-scheme") == "prefer-dark";
-        sys::gsSetString("org.gnome.desktop.interface", "color-scheme", dark ? "default" : "prefer-dark");
-        setDark(!dark);   // now, not at the next poll
+        // Dark Mode: on or off for good (Auto ends here; Settings > Appearance brings it back)
+        setAppearance(settings_, isDark() ? AppearLight : AppearDark);
+        settings_.save();
+        settingsChanged(nullptr);   // the apps see the new choice (and follow color-scheme)
+        followAppearance();         // now, not at the next poll
     } else if (what == "airplane") {   // on: Wi-Fi and Bluetooth off; off: Wi-Fi back on
         bool wifi = sys::wifi().present ? sys::wifi().enabled : settings_.flag("wifi");
         bool bt = sys::bluetooth().present ? sys::bluetooth().powered : settings_.flag("bluetooth");
@@ -4090,6 +4160,17 @@ void Shell::tick() {
     if (std::any_of(screenWalls_.begin(), screenWalls_.end(), [](auto& w) { return w->surf->closed(); })) syncScreens();
     if (appMenus_.poll()) redrawAll();
     if (tray_.changed()) redrawAll();
+    // the Wi-Fi menu while it looks for networks: the list as it fills, the spinner until it is done
+    if (dockMenuFor_ == "status:wifi" && now() - wifiMenuPoll_ > 0.8f) {
+        wifiMenuPoll_ = now();
+        bool scanning = sys::wifiScanning();
+        if (scanning || wifiMenuScanning_) {
+            sys::refreshNetwork();
+            openStatusMenu("status:wifi");
+            redrawAll();
+        }
+        wifiMenuScanning_ = scanning;
+    }
     if (static const bool dumpMenus = getenv("VELOCITY_DUMP_MENUS"); dumpMenus) {   // tests: print the menu bar's menus
         std::string all;
         for (auto& m : menus()) {
@@ -4150,10 +4231,10 @@ void Shell::tick() {
     if (!wallpaperFixed_ && now() - wallpaperChecked_ > 2) {
         wallpaperChecked_ = now();
         refreshWallpaper(false);
-        if (wantDark() != isDark()) {   // Dark Mode switched (Control Center, Settings)
-            setDark(!isDark());
-            redrawAll();
-        }
+    }
+    if (now() - appearanceChecked_ > 1) {   // Dark Mode switched (Settings, elsewhere), Auto's hour
+        appearanceChecked_ = now();
+        followAppearance();
     }
     time_t t = time(nullptr);
     tm lt{};

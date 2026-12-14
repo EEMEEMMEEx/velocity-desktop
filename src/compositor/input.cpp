@@ -977,6 +977,7 @@ void Server::setupControl(const char* socket) {
                 }
             }
             else if (!strncmp(line, "graphics ", 9)) s->setGraphics(line + 9);
+            else if (!strncmp(line, "appearance ", 11)) s->setDark(!strcmp(line + 11, "dark"));   // light / dark
             else if (!strncmp(line, "blur-scale ", 11)) s->setBlurScale((float)atof(line + 11));   // Appearance's glass
             else if (!strncmp(line, "pointer ", 8)) s->setPointerPrefs(line + 8);   // the shell: System Settings' choices
             else if (!strncmp(line, "gesture ", 8)) s->gestureLine(line + 8);     // tests

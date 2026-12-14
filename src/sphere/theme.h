@@ -10,10 +10,10 @@ namespace sphere {
 class Settings;
 
 // ---- palette
-// Light or dark appearance: org.gnome.desktop.interface color-scheme
-// ("prefer-dark" = dark, anything else light, as Control Center's Dark Mode
-// switch writes it); VELOCITY_APPEARANCE=light|dark overrides it. The colours
-// below are set by setDark() (App does it at start and when the setting changes).
+// Light or dark appearance: org.gnome.desktop.interface color-scheme ("prefer-dark" dark,
+// "prefer-light" light, anything else as Auto has it now); VELOCITY_APPEARANCE=light|dark
+// overrides it. The colours below are set by setDark() (App does it at start and when the
+// setting changes, cross-fading from the old look).
 // kAccent and kMenuAccent follow the accent colour chosen in Appearance (applyGlass sets them)
 inline Color kAccent = Color{0.04f, 0.42f, 0.92f, 1};       // controls, selection
 inline Color kMenuAccent = Color::rgb(0, 100, 224);          // menu highlight
@@ -31,6 +31,20 @@ bool isDark();
 void setDark(bool dark);
 // the appearance the settings ask for (gsettings / VELOCITY_APPEARANCE)
 bool wantDark();
+
+// The appearance chosen in System Settings > Appearance (and Control Center, Setup Assistant):
+// settings.conf "appearance = light | dark | auto". Auto is light by day and dark from 19:00 to 07:00.
+// color-scheme always holds what it comes to now ("prefer-light" / "prefer-dark"), so that every app
+// agrees: ours, GTK / libadwaita, Qt, browsers (through the settings portal); the shell keeps it so
+// as Auto's hour comes round. Unset: what color-scheme says ("default" = Auto).
+enum Appearance { AppearLight, AppearDark, AppearAuto };
+int appearance(const Settings& s);
+// sets the choice and color-scheme; the caller saves the settings (the shell and the apps follow)
+void setAppearance(Settings& s, int a);
+// Auto: whether it is dark now (the local time)
+bool autoDarkNow();
+// what color-scheme should say for this choice now
+const char* colorSchemeFor(int a);
 // foreground at an opacity: white over dark, black (a little lighter) over light.
 // For neutral fills, lines and text; content on the accent or on coloured tiles
 // stays Color::white().

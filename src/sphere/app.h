@@ -142,6 +142,9 @@ protected:
     Settings& settings() { return settings_; }
     // after changing settings(): save and tell the shell
     void saveSettings();
+    // light / dark as the settings say now (checked every second anyway): when it changed, the
+    // window cross-fades from the old look to the new and settingsChanged() runs
+    void followAppearance();
     const std::string& hover() const { return hover_; }
     bool focused() const;
     bool seeThrough() const { return seeThrough_; }
@@ -288,6 +291,7 @@ private:
     bool titleIsName_ = true;   // the title is the app's name (so it follows the language)
     bool sentFocus_ = false, helloSent_ = false;
     float lastAppearance_ = 0, lastConnectTry_ = -10;
+    float themeFadeT0_ = -1;   // followAppearance(): the cross-fade's start (-1: none)
 
     Rect win_;
     std::vector<ui::Hit> hits_, lastHits_;

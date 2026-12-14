@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Starts velocity-shell in the Velocity OS session: under Weston as its desktop-shell
-# client (inherits the privileged WAYLAND_SOCKET; Weston restarts it if it
-# crashes), under labwc from velocityos-shell-loop. The first time, it hands the
+# Starts velocity-shell in the Velocity OS session, from velocityos-shell-loop (which restarts it if it
+# crashes) on velocity-compositor. The first time, it hands the
 # session's environment to D-Bus/systemd so apps started from there find the
 # display, and starts the login items.
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -9,7 +8,8 @@ if [ -z "${VELOCITYOS_ENV_DONE:-}" ] && [ -z "${VELOCITYOS_NO_SYSTEMD:-}" ]; the
   export VELOCITYOS_ENV_DONE=1
   vars="WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DESKTOP_SESSION XDG_DATA_DIRS
         MOZ_ENABLE_WAYLAND QT_QPA_PLATFORM SDL_VIDEODRIVER ELECTRON_OZONE_PLATFORM_HINT XCURSOR_THEME XCURSOR_SIZE
-        VELOCITYOS_COMPOSITOR SUDO_ASKPASS GTK_THEME DCONF_PROFILE VELOCITY_GRAPHICS GTK_MODULES GTK_USE_PORTAL"
+        VELOCITYOS_COMPOSITOR SUDO_ASKPASS GTK_THEME DCONF_PROFILE VELOCITY_GRAPHICS GTK_MODULES GTK_USE_PORTAL
+        QT_QPA_PLATFORMTHEME LANG LANGUAGE LC_MESSAGES LC_TIME LC_NUMERIC LC_MONETARY LC_MEASUREMENT LC_PAPER"
   # shellcheck disable=SC2086
   dbus-update-activation-environment --systemd $vars 2>/dev/null || true
   # The portals outlive a session (they belong to the user's D-Bus, not to it): ones started for the
@@ -26,6 +26,6 @@ if [ -z "${VELOCITYOS_ENV_DONE:-}" ] && [ -z "${VELOCITYOS_NO_SYSTEMD:-}" ]; the
     systemctl --user start xdg-desktop-autostart.target 2>/dev/null || true
   fi
 fi
-# tests: scripted input (Weston splits the client= line on spaces, so it comes by environment)
+# tests: scripted input, by environment
 if [ -n "${VELOCITYOS_SHELL_SCRIPT:-}" ]; then set -- "$@" --script "$VELOCITYOS_SHELL_SCRIPT"; fi
 exec "$HERE/velocity-shell" "$@"

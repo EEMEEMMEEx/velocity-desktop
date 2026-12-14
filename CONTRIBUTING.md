@@ -8,7 +8,7 @@ easiest to review and merge.
 
 - **Bugs:** open an issue. Say what you did, what you expected and what happened instead. Include:
   - your distribution and GPU;
-  - the compositor (velocity-compositor, labwc or Weston);
+  - the compositor (velocity-compositor);
   - `~/.local/state/velocityos/session.log` if the session is involved.
 - **Features and larger changes:** open an issue first to talk about it. Some parts are being
   rewritten, and it saves you work to know before you build on them.

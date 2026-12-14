@@ -51,7 +51,11 @@ const Wifi& wifi();
 // the three-tier Wi-Fi symbol for a signal strength (0-100): wifi.1, wifi.2, wifi (full)
 inline const char* wifiSymbol(int strength) { return strength >= 67 ? "wifi" : strength >= 34 ? "wifi.2" : "wifi.1"; }
 void setWifiEnabled(bool on);
+// asks NetworkManager to look for networks again (a scan takes a few seconds)
 void wifiScan();
+// a scan asked for is still going (NetworkManager's LastScan hasn't moved; at most 15 s): for a
+// spinner by the network list. Seen when the network state is read again (refreshNetwork)
+bool wifiScanning();
 // known network: activates its profile; else creates one (password for WPA)
 void wifiConnect(const std::string& ssid, const std::string& password, Done done);
 void wifiDisconnect();
@@ -170,13 +174,13 @@ void refreshMonitors();
 // Mutter, or the Velocity OS session (Weston), where changes are saved and apply at the next login.
 bool canConfigureDisplays();
 bool displaysApplyAtLogin();   // Velocity OS on Weston: saved, used at the next login
-bool displaysLive();           // Velocity OS on labwc: applied right away (velocity-displays)
+bool displaysLive();           // Velocity OS on velocity-compositor: applied right away (velocity-displays)
 
 // ---- graphics (System Settings > Displays > Graphics). velocity-compositor publishes what it runs as
 // ($XDG_RUNTIME_DIR/velocity-compositor-<socket>.graphics) and takes "graphics auto|full|lite|measure" at once;
 // the choice is kept in ~/.config/velocityos/session.conf (VELOCITY_GRAPHICS, WLR_RENDERER) for the next login.
 struct GraphicsInfo {
-    bool known = false;            // velocity-compositor runs this session (labwc / Weston: no)
+    bool known = false;            // velocity-compositor runs this session (another compositor: no)
     std::string mode;              // full | lite
     std::string want;              // auto | full | lite
     std::string why;               // lite: the reason
@@ -207,7 +211,7 @@ struct DisplayPos {
 };
 // Moves the active screens to these places (every active one should be given; the layout is shifted
 // so its top-left is 0,0). Velocity OS session: saved as pos= in displays.conf (velocity-displays applies
-// it now on velocity-compositor / labwc); GNOME: Mutter, which asks the user to keep it.
+// it now on velocity-compositor); GNOME: Mutter, which asks the user to keep it.
 bool arrangeDisplays(const std::vector<DisplayPos>& pos, std::string* error = nullptr);
 // verify = ask Mutter whether it would work without applying anything.
 // Otherwise the change is applied persistently; GNOME Shell then asks the

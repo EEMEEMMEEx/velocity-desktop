@@ -483,6 +483,20 @@ void Deco::update() {
     }
 }
 
+static void scheduleOutputs(Server* s);
+
+// light / dark switched (the shell tells, Settings > Appearance): every titlebar and shadow again; the
+// full-screen bar, Mission Control and the rest take s->dark the next time they draw
+void Server::setDark(bool d) {
+    if (getenv("VELOCITY_APPEARANCE") || d == dark) return;   // (pinned for tests)
+    dark = d;
+    for (View* v : views) {
+        v->deco.w = -1;   // redraw
+        v->deco.update();
+    }
+    scheduleOutputs(this);
+}
+
 // ================================================================== window rules
 // window-rules: one app per line, e.g.
 //   com.anthropic.Claude  cover=12,0,102,12  cover=0,12,114,32  lights=21.5,21.5  sample=120,4  bg=#1f1f1f

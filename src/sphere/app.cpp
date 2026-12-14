@@ -329,18 +329,25 @@ int App::run(int argc, char** argv) {
         // light / dark: dconf reads see a new value without a main loop
         if (now() - lastAppearance_ > 1) {
             lastAppearance_ = now();
-            bool d = wantDark();
-            if (d != isDark()) {
-                setDark(d);
-                settingsChanged();
-                redraw();
-            }
+            followAppearance();
         }
         tick();
         dialogBlink();
         if (!shell_.connected() && now() - lastConnectTry_ > 3) connectShell();
     });
     return 0;
+}
+
+void App::followAppearance() {
+    bool d = wantDark();
+    if (d == isDark()) return;
+    // the old look, kept, fades out over the new one (render; a fade, so with Reduce Motion too)
+    r_.keepFrame();
+    themeFadeT0_ = now();
+    setDark(d);
+    applyGlass(settings_);
+    settingsChanged();
+    redraw();
 }
 
 // -------------------------------------------------------------------- shell
@@ -562,6 +569,16 @@ void App::render() {
             if (!max) windowShadow(r_, win_, foc, true);
         });
         windowFrame(r_, win_, foc);
+    }
+    if (themeFadeT0_ >= 0) {   // light / dark switched: the old look fades away over the new
+        float k = motion::clamp01((now() - themeFadeT0_) / (0.45f * motion::slow()));
+        if (k < 1) {
+            r_.drawKeptFrame(1 - motion::easeInOut(k));
+            animating_ = true;
+        } else {
+            themeFadeT0_ = -1;
+            r_.dropKeptFrame();
+        }
     }
     double tf3 = frameDebug ? motion::now() : 0;
     r_.endFrame();

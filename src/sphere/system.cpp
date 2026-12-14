@@ -300,6 +300,11 @@ static std::map<std::string, std::string> nmKnownWifi() {
     return known;
 }
 
+// a scan in progress: when it was asked for, and NetworkManager's LastScan then (it moves when one ends)
+static double gScanAt = -100;
+static int64_t gScanLast = -2, gLastScan = -1;
+static double monoNow() { return g_get_monotonic_time() / 1e6; }
+
 static void refreshVpns();
 static void vpnActiveState(GVariant* acs);
 void refreshNetwork() {
@@ -356,6 +361,7 @@ void refreshNetwork() {
             std::string activeAp;
             if (GVariant* w = props(sysbus(), NM, dp.c_str(), "org.freedesktop.NetworkManager.Device.Wireless")) {
                 activeAp = vStr(w, "ActiveAccessPoint");
+                gLastScan = (int64_t)vNum(w, "LastScan");   // (ms since boot; moves at each scan's end)
                 g_variant_unref(w);
             }
             auto known = nmKnownWifi();
@@ -403,8 +409,24 @@ void setWifiEnabled(bool on) {
     gWifi.enabled = on;
 }
 
+
+bool wifiScanning() {
+    double t = monoNow() - gScanAt;
+    if (t > 15) return false;
+    if (t < 1.2) return true;   // long enough to be seen, even when the answer is quick
+    return fakeNet() ? t < 2.5 : gLastScan == gScanLast;
+}
+
 void wifiScan() {
-    if (fakeNet() || gWifiDevPath.empty()) return;
+    if (fakeNet()) {
+        gScanAt = monoNow();
+        return;
+    }
+    if (gWifiDevPath.empty()) return;
+    if (!wifiScanning()) {
+        gScanAt = monoNow();
+        gScanLast = gLastScan;
+    }
     callAsync(sysbus(), NM, gWifiDevPath.c_str(), "org.freedesktop.NetworkManager.Device.Wireless", "RequestScan",
               g_variant_new("(a{sv})", nullptr), nullptr, 10000);
 }
@@ -1576,10 +1598,10 @@ void refreshMonitors() {
 // ~/.config/velocityos/displays.conf, which velocityos-session turns into Weston's
 // [output] sections at the next login (Weston can't switch modes while running).
 static bool gSessionDisplays = false;
-// labwc / velocity-compositor (wlroots): velocity-displays applies changes right away, fractional scales included
+// velocity-compositor: velocity-displays applies changes right away, fractional scales included
 static bool liveDisplays() {
     const char* c = getenv("VELOCITYOS_COMPOSITOR");
-    return c && (!strcmp(c, "labwc") || !strcmp(c, "velocity"));
+    return c && !strcmp(c, "velocity");
 }
 static double gnomeScale(const std::string& connector) {   // the scale GNOME used (~/.config/monitors.xml)
     const char* x = getenv("XDG_CONFIG_HOME");

@@ -1,2 +1,4 @@
-/* GTK_THEME=VelocityOS:dark: same file, GTK 4 picks light or dark itself */
-@import url("gtk.css");
+/* Velocity OS GTK 4 theme (dark): GTK's own dark theme + Velocity OS windows
+   (gtk.css imports GTK's light one: importing it here left GTK_THEME=VelocityOS:dark apps light) */
+@import url("resource:///org/gtk/libgtk/theme/Default/gtk-dark.css");
+@import url("traffic-lights.css");

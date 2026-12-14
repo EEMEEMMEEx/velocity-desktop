@@ -307,6 +307,7 @@ struct Server {
     BlurGL* blurGL = nullptr;
     float blurSigma = 14;                     // logical px
     float blurBaseSigma = -1;                 // as started (VELOCITY_BLUR_SIGMA); blurSigma is it * the glass's scale
+    void setDark(bool d);                     // the control fifo's "appearance dark|light" (the shell, as it changes)
     void setBlurScale(float k);               // the control fifo's "blur-scale K" (the shell: Appearance's glass)
     float blurSaturation = 1.6f;
     void setupBlur();

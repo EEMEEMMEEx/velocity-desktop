@@ -440,6 +440,37 @@ void Renderer::endFrame() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+void Renderer::keepFrame() {
+    if (pw_ <= 0 || ph_ <= 0 || !scene_.fbo) return;
+    flush();
+    if (kept_.w != pw_ || kept_.h != ph_ || !kept_.fbo) kept_.create(pw_, ph_);
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, scene_.fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, kept_.fbo);
+    glBlitFramebuffer(0, 0, pw_, ph_, 0, 0, pw_, ph_, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void Renderer::drawKeptFrame(float a) {
+    if (!kept_.tex || kept_.w != pw_ || kept_.h != ph_ || a <= 0) return;
+    flush();
+    auto clips = clips_;
+    Xf xf = xf_;
+    float o = opacity_;
+    clips_.clear();
+    xf_ = {};
+    bindScene();   // (the whole surface: no clip)
+    opacity_ = std::min(a, 1.f);
+    image({ox_, oy_, w_, h_}, kept_.tex, 0);
+    flush();
+    opacity_ = o;
+    xf_ = xf;
+    clips_ = clips;
+    applyScissor();
+}
+
+void Renderer::dropKeptFrame() { kept_.destroy(); }
+
 void Renderer::fullscreen(Program& p) {
     glBindVertexArray(quadVao_);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -713,8 +744,16 @@ void Renderer::glassUniforms(const Rect& r, float radius, const GlassStyle& styl
     glass_.set("uBox", r.x, r.y, r.w, r.h);
     glass_.set("uRadius", radius);
     float tintA = seeThrough_ && g.seeAmount >= 0 ? g.seeAmount : g.tintAmount;
-    if (flat) tintA = std::max(tintA, kLiteTint);
-    glass_.set("uTint", g.tint.r, g.tint.g, g.tint.b, tintA);
+    Color tint = g.tint;
+    if (flat) {
+        // no backdrop to veil: what the tint over a backdrop of the appearance's own colour would look
+        // like, covering. (A thin white veil, as on dark controls, made a white pane by itself.)
+        float a = std::clamp(tintA, 0.f, 1.f);
+        Color base = g.dark ? Color{0.16f, 0.16f, 0.17f, 1} : Color{0.97f, 0.97f, 0.975f, 1};
+        tint = Color{base.r + (tint.r - base.r) * a, base.g + (tint.g - base.g) * a, base.b + (tint.b - base.b) * a, 1};
+        tintA = std::max(tintA, kLiteTint);
+    }
+    glass_.set("uTint", tint.r, tint.g, tint.b, tintA);
     glass_.set("uSaturation", g.saturation);
     glass_.set("uBrightness", g.brightness);
     glass_.set("uRimCol", g.rim.r, g.rim.g, g.rim.b, g.rim.a);

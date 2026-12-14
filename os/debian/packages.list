@@ -43,7 +43,6 @@ user-setup
 velocity-shell-desktop
 wlroots0.19
 greetd
-labwc
 xwayland
 plymouth
 plymouth-themes
@@ -83,6 +82,8 @@ libarchive13t64
 librsvg2-common
 # look and type
 adwaita-icon-theme
+# Qt apps take the GTK look and its light / dark (the session sets QT_QPA_PLATFORMTHEME=gtk3)
+qt6-gtk-platformtheme
 fonts-noto-core
 fonts-noto-color-emoji
 fonts-noto-cjk

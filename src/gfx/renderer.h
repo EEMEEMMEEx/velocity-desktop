@@ -67,6 +67,14 @@ public:
     // with see-through margins, layer surfaces). Output is premultiplied.
     void beginFrame(bool transparent = false);
     void endFrame();                 // copies the scene to the window surface
+    // Cross-fades (light / dark switched): keepFrame() keeps a copy of the last frame drawn (call it
+    // between frames, before the next beginFrame clears the scene); drawKeptFrame(a) draws that copy
+    // over what this frame drew, at opacity a (1 = only the old frame .. 0 = only the new). Nothing is
+    // drawn once the size has changed. dropKeptFrame() frees it.
+    void keepFrame();
+    void drawKeptFrame(float a);
+    void dropKeptFrame();
+    bool hasKeptFrame() const { return kept_.tex != 0; }
     void clear(Color c = Color::black(0));   // clears the scene (inside the clip)
 
     // Several surfaces can share one screen-space layout: setScreen gives the
@@ -209,7 +217,7 @@ private:
 
     Program rrect_, shadow_, glass_, icon_, image_, text_, blit_, down_, gauss_, light_, wallpaper_;
     GLuint quadVao_ = 0, quadVbo_ = 0, textVao_ = 0, textVbo_ = 0, atlas_ = 0;
-    RenderTarget scene_, wall_, sharp_;
+    RenderTarget scene_, wall_, sharp_, kept_;
     RenderTarget halfA_, halfB_, quarterA_, quarterB_;   // light / heavy blur + scratch
     float blurScale_ = 1.0f;
     int pw_ = 0, ph_ = 0;

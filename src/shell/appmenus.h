@@ -25,7 +25,7 @@
 
 namespace shell {
 
-// velocity-compositor's control FIFO (shell.cpp): "layout N", "key ctrl+c"; false without one (labwc)
+// velocity-compositor's control FIFO (shell.cpp): "layout N", "key ctrl+c"; false without one (another compositor)
 bool compositorCtl(const std::string& line);
 bool compositorCtlAvailable();
 
