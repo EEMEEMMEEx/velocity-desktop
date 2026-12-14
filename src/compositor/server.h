@@ -279,7 +279,9 @@ struct Server {
     View* focused = nullptr;
     bool superAlone = false;
     uint32_t lastClickMs = 0;
+    uint32_t dblClickMs = 400;
     View* lastClickView = nullptr;
+    std::string titlebarDblAction = "minimize";
     std::vector<Binding> bindings;
     bool dark = true;
     std::vector<CsdRule> csdRules;

@@ -324,6 +324,9 @@ private:
     // desktop entry ("" if not found)
     std::string appFile(const std::string& appId);
     void activateApp(const std::string& appId);
+    void toggleDockToplevels(const std::vector<platform::ForeignToplevel>& wins);
+    void toggleDockApp(const std::string& appId);
+    void toggleDockForeign(const std::string& appId);
     std::vector<Client*> clientsOf(const std::string& appId);
     // Force Quit Applications (velocity-forcequit, forcequit.cpp): the open apps as an "apps" message (key, name,
     // icon file, procedural icon per app), and forcing one to quit by its key
@@ -360,6 +363,7 @@ private:
     bool wifiMenuScanning_ = false;
     std::string autoWrote_;             // the color-scheme Auto wrote last (another value: set elsewhere)
     void sendPointerPrefs();
+    void sendWindowPrefs();
     void sendGlassBlur();      // the Appearance glass's blur strength, to velocity-compositor   // the trackpad's, the mouse's settings and the gestures, to velocity-compositor
 
     // top bar (topbar.cpp)

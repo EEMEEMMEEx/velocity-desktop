@@ -178,7 +178,9 @@ int Shell::run(int argc, char** argv) {
     if (!single_) {
         sys::gsWatch("org.gnome.desktop.peripherals.touchpad", [this] { sendPointerPrefs(); });
         sys::gsWatch("org.gnome.desktop.peripherals.mouse", [this] { sendPointerPrefs(); });
+        sys::gsWatch("org.gnome.desktop.wm.preferences", [this] { sendWindowPrefs(); });
         sendPointerPrefs();
+        sendWindowPrefs();
         sendGlassBlur();
         sendAppearance();
     }
@@ -1056,7 +1058,7 @@ void Shell::sendDockIconRects() {
         else if (!toApp && !t.minimized && nextMinTile_.w > 0) r = nextMinTile_;  // minimises into a new one
         else {
             auto it = dockIcons_.find(t.appId);
-            if (it == dockIcons_.end() && t.appId.rfind("org.velocityos.", 0) == 0) it = dockIcons_.find(t.appId.substr(11));
+            if (it == dockIcons_.end() && t.appId.rfind("org.velocityos.", 0) == 0) it = dockIcons_.find(t.appId.substr(15));
             if (it == dockIcons_.end()) continue;
             r = it->second;
         }
@@ -1886,7 +1888,7 @@ void Shell::drawDock() {
                 // its app's icon, small at the bottom right (the whole tile without a picture)
                 auto drawApp = [&](const Rect& b) {
                     std::string app = sl.app;
-                    if (app.rfind("org.velocityos.", 0) == 0) app = app.substr(11);
+                    if (app.rfind("org.velocityos.", 0) == 0) app = app.substr(15);
                     if (const AppDesc* d = findApp(app)) appIcon(b, d->procIcon, d->iconFile);
                     else appIcon(b, 8, appMenus_.info(sl.app).icon);
                 };
@@ -2010,6 +2012,48 @@ void Shell::activateApp(const std::string& appId) {
     });
 }
 
+void Shell::toggleDockToplevels(const std::vector<platform::ForeignToplevel>& wins) {
+    if (wins.empty()) return;
+    bool anyActive = std::any_of(wins.begin(), wins.end(), [](auto& t) { return t.activated && !t.minimized; });
+    if (anyActive) {
+        for (auto& t : wins)
+            if (!t.minimized) dpy_.toplevelSetMinimized(t.id, true);
+        return;
+    }
+    bool anyVisible = std::any_of(wins.begin(), wins.end(), [](auto& t) { return !t.minimized; });
+    for (auto& t : wins) {
+        if (t.minimized && anyVisible) continue;
+        if (t.minimized) dpy_.toplevelSetMinimized(t.id, false);
+        dpy_.toplevelActivate(t.id);
+    }
+}
+
+void Shell::toggleDockApp(const std::string& appId) {
+    const std::string want = "org.velocityos." + appId;
+    std::vector<platform::ForeignToplevel> wins;
+    for (auto& t : dpy_.toplevels())
+        if (t.appId == want) wins.push_back(t);
+    if (!wins.empty()) {
+        toggleDockToplevels(wins);
+        return;
+    }
+    auto cs = clientsOf(appId);
+    bool anyFocused = std::any_of(cs.begin(), cs.end(), [](Client* c) { return c->focused; });
+    if (anyFocused) {
+        for (Client* c : cs)
+            if (c->focused) c->conn->send({"hide"});
+        return;
+    }
+    activateApp(appId);
+}
+
+void Shell::toggleDockForeign(const std::string& appId) {
+    std::vector<platform::ForeignToplevel> wins;
+    for (auto& t : dpy_.toplevels())
+        if (t.appId == appId) wins.push_back(t);
+    toggleDockToplevels(wins);
+}
+
 // Pinned Dock items have stable ids in settings ("dock.order"), so drag-to-reorder
 // survives a logout. Fixed items (Launchpad, Downloads, Trash) are matched by name.
 static std::string dockKey(const DockItem& it) {
@@ -2067,8 +2111,8 @@ void Shell::dockClick(const std::string& h) {
         return;
     }
     if (h == "dock:trash") { startApp("files", "trash"); return; }
-    if (h.rfind("dock:run:", 0) == 0) { activateApp(h.substr(9)); return; }
-    if (h.rfind("dock:fapp:", 0) == 0) { activateForeignApp(h.substr(10)); return; }
+    if (h.rfind("dock:run:", 0) == 0) { toggleDockApp(h.substr(9)); return; }
+    if (h.rfind("dock:fapp:", 0) == 0) { toggleDockForeign(h.substr(10)); return; }
     if (h.rfind("dock:min:", 0) == 0) {   // back out of its tile
         uint32_t id = (uint32_t)strtoul(h.c_str() + 9, nullptr, 10);
         dpy_.toplevelSetMinimized(id, false);
@@ -2090,9 +2134,9 @@ void Shell::dockClick(const std::string& h) {
             a.bounceEnd = 0.82f;
             notify(tr(it.name), trf("%1 isn't part of Velocity OS yet.", tr(it.name)), it.icon, it.file);
         } else if (!clientsOf(it.appId).empty()) {
-            activateApp(it.appId);
+            toggleDockApp(it.appId);
         } else if (!foreignForPin(it.appId).empty()) {
-            activateForeignForPin(it.appId);
+            toggleDockToplevels(foreignForPin(it.appId));
         } else {
             startApp(it.appId, "", h);
         }
@@ -3434,6 +3478,15 @@ void Shell::sendPointerPrefs() {
     l += std::string(" gesture.apps=") + b(settings_.flag("gesture.apps"));
     l += std::string(" gesture.launchpad=") + b(settings_.flag("gesture.launchpad"));
     compositorCtl(l);
+    if (sys::gsHas(M, "double-click")) {
+        int dc = std::clamp(sys::gsInt(M, "double-click", 400), 100, 1000);
+        compositorCtl("double-click " + std::to_string(dc));
+    }
+}
+
+void Shell::sendWindowPrefs() {
+    std::string act = sys::gsString("org.gnome.desktop.wm.preferences", "action-double-click-titlebar", "minimize");
+    compositorCtl("titlebar-dbl " + act);
 }
 
 // velocity-compositor's backdrop blur (behind sidebars, menus) as the chosen glass wants it
@@ -3511,6 +3564,7 @@ void Shell::settingsChanged(Client* from) {
     i18n::reload();
     if (!single_) {
         sendPointerPrefs();   // (the gestures' switches)
+        sendWindowPrefs();
         sendGlassBlur();
     }
     for (auto& c : clients_)

@@ -59,4 +59,6 @@ package() {
   [ -f "$th/throbber-0001.png" ] || { echo "no spinner images from plymouth's spinner theme" >&2; return 1; }
   install -Dm644 velocity-shell-desktop/os/plymouth/greetd-plymouth.conf \
     "$pkgdir/usr/lib/systemd/system/greetd.service.d/velocityos-plymouth.conf"
+  install -Dm644 velocity-shell-desktop/session/99-velocityos.gschema.override \
+    "$pkgdir/usr/share/glib-2.0/schemas/99-velocityos.gschema.override"
 }
