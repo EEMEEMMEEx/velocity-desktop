@@ -1,0 +1,2 @@
+[org.gnome.desktop.wm.preferences]
+action-double-click-titlebar='minimize'

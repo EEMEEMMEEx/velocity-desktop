@@ -2,6 +2,7 @@
 #include "sphere/fonts.h"
 #include "sphere/motion.h"
 #include "sphere/sysinfo.h"
+#include "sphere/system.h"
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 #include <algorithm>
@@ -957,15 +958,21 @@ void App::input(const platform::InputEvent& e) {
         }
         std::string h = hitAt(e.x, e.y);
         float t = now();
-        bool dbl = h == lastClickId_ && t - lastClickTime_ < 0.4f;
+        float dblSec = std::clamp(sys::gsInt("org.gnome.desktop.peripherals.mouse", "double-click", 400), 100, 1000) / 1000.f;
+        bool dbl = h == lastClickId_ && t - lastClickTime_ < dblSec;
         lastClickId_ = h;
         lastClickTime_ = dbl ? -10 : t;
         if (h == "close") baseAction(ActClose);
         else if (h == "min") baseAction(ActMinimize);
         else if (h == "zoom") baseAction(e.alt ? ActZoom : ActFullscreen);   // ⌥-click zooms
         else if (h == "title") {
-            if (dbl) surf_->toggleMaximize();
-            else surf_->move();
+            if (dbl) {
+                std::string act = sys::gsString("org.gnome.desktop.wm.preferences", "action-double-click-titlebar", "minimize");
+                if (act == "minimize") baseAction(ActMinimize);
+                else if (act == "toggle-maximize") surf_->toggleMaximize();
+            } else {
+                surf_->move();
+            }
         } else {
             buttonDown_ = true;
             click(h, dbl);

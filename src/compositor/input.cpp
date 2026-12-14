@@ -311,10 +311,11 @@ static void onButton(Server* s, wlr_pointer_button_event* ev) {
             s->grabView = v;
             return;
         }
-        // double-click on the titlebar zooms
-        if (s->lastClickView == v && ev->time_msec - s->lastClickMs < 400) {
+        // double-click on the titlebar (action-double-click-titlebar: minimize, toggle-maximize, none)
+        if (s->lastClickView == v && ev->time_msec - s->lastClickMs < s->dblClickMs) {
             s->lastClickView = nullptr;
-            v->setMaximized(!v->maximized);
+            if (s->titlebarDblAction == "minimize") v->setMinimized(true);
+            else if (s->titlebarDblAction == "toggle-maximize") v->setMaximized(!v->maximized);
             return;
         }
         s->lastClickView = v;
@@ -980,6 +981,11 @@ void Server::setupControl(const char* socket) {
             else if (!strncmp(line, "appearance ", 11)) s->setDark(!strcmp(line + 11, "dark"));   // light / dark
             else if (!strncmp(line, "blur-scale ", 11)) s->setBlurScale((float)atof(line + 11));   // Appearance's glass
             else if (!strncmp(line, "pointer ", 8)) s->setPointerPrefs(line + 8);   // the shell: System Settings' choices
+            else if (!strncmp(line, "titlebar-dbl ", 13)) s->titlebarDblAction = line + 13;
+            else if (!strncmp(line, "double-click ", 13)) {
+                int ms = atoi(line + 13);
+                if (ms >= 100 && ms <= 1000) s->dblClickMs = (uint32_t)ms;
+            }
             else if (!strncmp(line, "gesture ", 8)) s->gestureLine(line + 8);     // tests
             else if (!strcmp(line, "mission-control")) s->missionControl(-1);   // the shell's Mission Control
             else if (!strncmp(line, "space ", 6)) s->spaceLine(line + 6);       // desktops (spaces.cpp)
