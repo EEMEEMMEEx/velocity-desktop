@@ -3285,3 +3285,576 @@ msgstr "ใช้แอปที่มากับระบบไหม"
 
 msgid "The defaults chosen here go back to the ones your system was set up with."
 msgstr "แอปเริ่มต้นที่เลือกไว้ที่นี่จะกลับไปเป็นแบบที่ระบบตั้งไว้ตอนแรก"
+
+msgid "Boot Manager"
+msgstr "ตัวจัดการการบูต"
+
+msgid "grub boot menu startup kernel parameters modules driver blacklist timeout default entry dual boot"
+msgstr "grub เมนูบูต การเริ่มระบบ เคอร์เนล พารามิเตอร์ โมดูล ไดรเวอร์ บล็อก หน่วงเวลา รายการเริ่มต้น บูตคู่"
+
+msgid "Kernel Modules"
+msgstr "โมดูลเคอร์เนล"
+
+msgid "Installed Kernels"
+msgstr "เคอร์เนลที่ติดตั้งไว้"
+
+msgid "Updating the boot menu…"
+msgstr "กำลังปรับปรุงเมนูบูต…"
+
+msgid "The change couldn't be made."
+msgstr "เปลี่ยนแปลงไม่ได้"
+
+msgid "The change couldn't be made"
+msgstr "เปลี่ยนแปลงไม่ได้"
+
+msgid "Choose what happens when this computer starts: the boot menu, the kernel and its modules. Changes count from the next restart."
+msgstr "เลือกสิ่งที่เกิดขึ้นตอนเปิดเครื่อง: เมนูบูต เคอร์เนล และโมดูลของเคอร์เนล การเปลี่ยนแปลงจะมีผลตั้งแต่การรีสตาร์ทครั้งถัดไป"
+
+msgid "Boot Menu"
+msgstr "เมนูบูต"
+
+msgid "Reading…"
+msgstr "กำลังอ่าน…"
+
+msgid "This computer doesn't start with GRUB"
+msgstr "เครื่องนี้ไม่ได้เริ่มระบบด้วย GRUB"
+
+msgid "Show the menu"
+msgstr "แสดงเมนู"
+
+msgid "Always"
+msgstr "ทุกครั้ง"
+
+msgid "As a countdown"
+msgstr "แบบนับถอยหลัง"
+
+msgid "Only when Esc is held"
+msgstr "เฉพาะตอนกด Esc ค้างไว้"
+
+msgid "Start right away"
+msgstr "เริ่มทันที"
+
+msgid "Until I choose"
+msgstr "รอจนกว่าจะเลือก"
+
+msgid "Wait before starting"
+msgstr "รอก่อนเริ่มระบบ"
+
+msgid "The first entry"
+msgstr "รายการแรก"
+
+msgid "The one used last time"
+msgstr "รายการที่ใช้ครั้งก่อน"
+
+msgid "Start"
+msgstr "เริ่มระบบด้วย"
+
+msgid "The menu's entries can be read once Velocity OS is installed with its system files."
+msgstr "จะอ่านรายการในเมนูได้เมื่อติดตั้ง Velocity OS พร้อมไฟล์ระบบแล้ว"
+
+msgid "Look for other systems"
+msgstr "ค้นหาระบบปฏิบัติการอื่น"
+
+msgid "Windows or another Linux on this computer gets an entry in the menu"
+msgstr "Windows หรือ Linux ตัวอื่นในเครื่องนี้จะมีรายการในเมนู"
+
+msgid "%1 installed"
+msgstr "ติดตั้งไว้ %1 ตัว"
+
+msgid "Running: %1"
+msgstr "กำลังใช้: %1"
+
+msgid "Show messages while starting"
+msgstr "แสดงข้อความระหว่างเริ่มระบบ"
+
+msgid "Instead of the startup animation, what the system is doing"
+msgstr "แสดงสิ่งที่ระบบกำลังทำแทนภาพเคลื่อนไหวตอนเริ่มระบบ"
+
+msgid "Kernel Parameters"
+msgstr "พารามิเตอร์เคอร์เนล"
+
+msgid "What the kernel is told when this computer starts, separated by spaces (for example: quiet splash nvidia-drm.modeset=1). A wrong parameter can keep the computer from starting: the boot menu's other entries still work."
+msgstr "ค่าที่ส่งให้เคอร์เนลตอนเปิดเครื่อง คั่นด้วยเว้นวรรค (เช่น quiet splash nvidia-drm.modeset=1) ถ้าใส่ผิดอาจเปิดเครื่องไม่ขึ้น แต่รายการอื่นในเมนูบูตยังใช้ได้"
+
+msgid "Save"
+msgstr "บันทึก"
+
+msgid "That's too long."
+msgstr "ยาวเกินไป"
+
+msgid "Only letters, digits, spaces and . _ , : = / + @ % ~ - can be used."
+msgstr "ใช้ได้เฉพาะตัวอักษร ตัวเลข เว้นวรรค และ . _ , : = / + @ % ~ -"
+
+msgid "None"
+msgstr "ไม่มี"
+
+msgid "The kernel's drivers and features that load when they are needed."
+msgstr "ไดรเวอร์และความสามารถของเคอร์เนลที่โหลดเมื่อต้องใช้"
+
+msgid "%1 loaded"
+msgstr "โหลดอยู่ %1"
+
+msgid "%1 blocked"
+msgstr "บล็อก %1"
+
+msgid "Velocity OS keeps these choices in %1."
+msgstr "Velocity OS เก็บค่าที่เลือกไว้ที่ %1"
+
+msgid "The boot menu has an entry for each. Your package manager installs and removes them."
+msgstr "เมนูบูตมีรายการของแต่ละตัว ตัวจัดการแพ็กเกจเป็นผู้ติดตั้งและลบเคอร์เนล"
+
+msgid "Running now · installed %1"
+msgstr "กำลังใช้อยู่ · ติดตั้งเมื่อ %1"
+
+msgid "No kernels found in /boot"
+msgstr "ไม่พบเคอร์เนลใน /boot"
+
+msgid "A module's name is letters, digits, _ and -."
+msgstr "ชื่อโมดูลใช้ได้เฉพาะตัวอักษร ตัวเลข _ และ -"
+
+msgid "These don't load by themselves, at startup or when a device needs them."
+msgstr "โมดูลเหล่านี้จะไม่โหลดเอง ทั้งตอนเปิดเครื่องและเมื่ออุปกรณ์ต้องใช้"
+
+msgid "Unblock"
+msgstr "เลิกบล็อก"
+
+msgid "Updating the startup files…"
+msgstr "กำลังปรับปรุงไฟล์เริ่มระบบ…"
+
+msgid "No modules blocked"
+msgstr "ไม่มีโมดูลที่บล็อกไว้"
+
+msgid "Block a Module…"
+msgstr "บล็อกโมดูล…"
+
+msgid "Block a Module"
+msgstr "บล็อกโมดูล"
+
+msgid "The module's name, as the list of loaded modules shows it (for example: nouveau)."
+msgstr "ชื่อโมดูลตามที่แสดงในรายการโมดูลที่โหลดอยู่ (เช่น nouveau)"
+
+msgid "Load at Startup"
+msgstr "โหลดตอนเปิดเครื่อง"
+
+msgid "These load every time the computer starts, needed or not."
+msgstr "โมดูลเหล่านี้จะโหลดทุกครั้งที่เปิดเครื่อง ไม่ว่าจะต้องใช้หรือไม่"
+
+msgid "Remove"
+msgstr "เอาออก"
+
+msgid "Saving…"
+msgstr "กำลังบันทึก…"
+
+msgid "None added"
+msgstr "ยังไม่ได้เพิ่ม"
+
+msgid "Add a Module…"
+msgstr "เพิ่มโมดูล…"
+
+msgid "Load a Module at Startup"
+msgstr "โหลดโมดูลตอนเปิดเครื่อง"
+
+msgid "The module's name (for example: v4l2loopback)."
+msgstr "ชื่อโมดูล (เช่น v4l2loopback)"
+
+msgid "Add"
+msgstr "เพิ่ม"
+
+msgid "Loaded Now (%1)"
+msgstr "โหลดอยู่ตอนนี้ (%1)"
+
+msgid "Used by %1"
+msgstr "ใช้โดย %1"
+
+msgid "A kernel module"
+msgstr "โมดูลเคอร์เนล"
+
+msgid "Loaded"
+msgstr "โหลดอยู่"
+
+msgid "Not loaded"
+msgstr "ไม่ได้โหลด"
+
+msgid "Size in memory"
+msgstr "ขนาดในหน่วยความจำ"
+
+msgid "Used by"
+msgstr "ใช้โดย"
+
+msgid "%1 users"
+msgstr "ผู้ใช้ %1 ราย"
+
+msgid "Nothing"
+msgstr "ไม่มี"
+
+msgid "Version"
+msgstr "เวอร์ชัน"
+
+msgid "License"
+msgstr "สัญญาอนุญาต"
+
+msgid "File"
+msgstr "ไฟล์"
+
+msgid "At Startup"
+msgstr "ตอนเปิดเครื่อง"
+
+msgid "Load at every start"
+msgstr "โหลดทุกครั้งที่เปิดเครื่อง"
+
+msgid "Keeps it from loading by itself; it stays loaded until the next restart"
+msgstr "ไม่ให้โหลดเอง ถ้าโหลดอยู่แล้วจะยังอยู่จนกว่าจะรีสตาร์ท"
+
+msgid "Given to the module each time it loads, separated by spaces (for example: modeset=1). Leave it empty for none."
+msgstr "ค่าที่ส่งให้โมดูลทุกครั้งที่โหลด คั่นด้วยเว้นวรรค (เช่น modeset=1) เว้นว่างไว้ถ้าไม่ต้องการ"
+
+msgid "Only letters, digits, spaces and _ . , : = + - can be used."
+msgstr "ใช้ได้เฉพาะตัวอักษร ตัวเลข เว้นวรรค และ _ . , : = + -"
+
+msgid "Parameters"
+msgstr "พารามิเตอร์"
+
+msgid "What its options can set."
+msgstr "สิ่งที่ตัวเลือกของโมดูลนี้ตั้งค่าได้"
+
+msgid "Unload it now"
+msgstr "เลิกโหลดตอนนี้"
+
+msgid "Unload"
+msgstr "เลิกโหลด"
+
+msgid "Unload “%1”?"
+msgstr "เลิกโหลด “%1” ไหม"
+
+msgid "Devices and programs using it stop working until it is loaded again. Some modules can't be unloaded while in use."
+msgstr "อุปกรณ์และโปรแกรมที่ใช้โมดูลนี้จะหยุดทำงานจนกว่าจะโหลดใหม่ บางโมดูลเลิกโหลดไม่ได้ขณะใช้งานอยู่"
+
+msgid "Unloading…"
+msgstr "กำลังเลิกโหลด…"
+
+msgid "In use: it can't be unloaded now"
+msgstr "กำลังใช้งานอยู่: เลิกโหลดตอนนี้ไม่ได้"
+
+msgid "Load it now"
+msgstr "โหลดตอนนี้"
+
+msgid "Load"
+msgstr "โหลด"
+
+msgid "Loading…"
+msgstr "กำลังโหลด…"
+
+msgid "Not authorized"
+msgstr "ไม่ได้รับอนุญาต"
+
+msgid "A Linux kernel"
+msgstr "เคอร์เนล Linux"
+
+msgid "Another EFI program"
+msgstr "โปรแกรม EFI อื่น"
+
+msgid "The firmware settings"
+msgstr "การตั้งค่าเฟิร์มแวร์"
+
+msgid "Restart"
+msgstr "รีสตาร์ท"
+
+msgid "Shut down"
+msgstr "ปิดเครื่อง"
+
+msgid "Velocity OS (my settings)"
+msgstr "Velocity OS (ค่าของฉัน)"
+
+msgid "Firmware Settings"
+msgstr "ตั้งค่าเฟิร์มแวร์"
+
+msgid "Shut Down"
+msgstr "ปิดเครื่อง"
+
+msgid "New Boot Item"
+msgstr "รายการบูตใหม่"
+
+msgid "Boot Item"
+msgstr "รายการบูต"
+
+msgid "Your Items"
+msgstr "รายการของคุณ"
+
+msgid "A kernel with parameters of its own, another system, the firmware settings…"
+msgstr "เคอร์เนลพร้อมพารามิเตอร์ของตัวเอง ระบบอื่น การตั้งค่าเฟิร์มแวร์…"
+
+msgid "Add an Item…"
+msgstr "เพิ่มรายการ…"
+
+msgid "Place them"
+msgstr "ตำแหน่งในเมนู"
+
+msgid "Before the system's entries"
+msgstr "ก่อนรายการของระบบ"
+
+msgid "After the system's entries"
+msgstr "หลังรายการของระบบ"
+
+msgid "System Entries"
+msgstr "รายการของระบบ"
+
+msgid "Made again each time the menu is made: copy one to change it."
+msgstr "สร้างใหม่ทุกครั้งที่สร้างเมนู ถ้าจะแก้ให้ทำสำเนาไปแก้"
+
+msgid "Submenu"
+msgstr "เมนูย่อย"
+
+msgid "Boot Entry"
+msgstr "รายการบูต"
+
+msgid "How the System Lists Them"
+msgstr "การจัดรายการของระบบ"
+
+msgid "Recovery mode entries"
+msgstr "รายการโหมดกู้คืน"
+
+msgid "A way into a root shell for repairs, for each kernel"
+msgstr "ทางเข้า root shell สำหรับซ่อมระบบ ของแต่ละเคอร์เนล"
+
+msgid "Older kernels in a submenu"
+msgstr "เก็บเคอร์เนลรุ่นเก่าไว้ในเมนูย่อย"
+
+msgid "Off: every kernel has an entry in the menu itself"
+msgstr "ถ้าปิด ทุกเคอร์เนลจะมีรายการในเมนูหลักเลย"
+
+msgid "System name"
+msgstr "ชื่อระบบ"
+
+msgid "System Name"
+msgstr "ชื่อระบบ"
+
+msgid "What the system's entries are called in the boot menu (for example: Velocity OS)."
+msgstr "ชื่อที่ใช้กับรายการของระบบในเมนูบูต (เช่น Velocity OS)"
+
+msgid "This entry isn't in the menu any more"
+msgstr "รายการนี้ไม่อยู่ในเมนูแล้ว"
+
+msgid "Made by the system: changes to it would be undone the next time the menu is made. Make a copy to change it."
+msgstr "ระบบสร้างรายการนี้เอง ถ้าแก้ตรงนี้จะถูกเขียนทับเมื่อสร้างเมนูครั้งถัดไป ให้ทำสำเนาไปแก้แทน"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Initramfs"
+msgstr "Initramfs"
+
+msgid "Starts by default"
+msgstr "เริ่มระบบด้วยรายการนี้อยู่แล้ว"
+
+msgid "Start it by default"
+msgstr "ให้เริ่มระบบด้วยรายการนี้"
+
+msgid "Make a copy to change"
+msgstr "ทำสำเนาไปแก้ไข"
+
+msgid "Copy…"
+msgstr "ทำสำเนา…"
+
+msgid "%1 (copy)"
+msgstr "%1 (สำเนา)"
+
+msgid "Starts the same kernel; its name and parameters are yours to change"
+msgstr "เริ่มเคอร์เนลตัวเดียวกัน แต่แก้ชื่อและพารามิเตอร์ได้เอง"
+
+msgid "It appears in the boot menu once it is saved."
+msgstr "จะแสดงในเมนูบูตเมื่อบันทึกแล้ว"
+
+msgid "Changes count once they are saved."
+msgstr "การเปลี่ยนแปลงจะมีผลเมื่อบันทึก"
+
+msgid "Name"
+msgstr "ชื่อ"
+
+msgid "What the boot menu shows for it."
+msgstr "ชื่อที่แสดงในเมนูบูต"
+
+msgid "OK"
+msgstr "ตกลง"
+
+msgid "It starts"
+msgstr "ใช้เริ่ม"
+
+msgid "Linux"
+msgstr "Linux"
+
+msgid "What the kernel is told when this item starts it, separated by spaces (for example: nomodeset). Without root=, it starts this system."
+msgstr "ค่าที่ส่งให้เคอร์เนลเมื่อเริ่มจากรายการนี้ คั่นด้วยเว้นวรรค (เช่น nomodeset) ถ้าไม่ใส่ root= จะเริ่มระบบนี้"
+
+msgid "EFI Program"
+msgstr "โปรแกรม EFI"
+
+msgid "On the EFI system partition, for example /boot/efi/EFI/Microsoft/Boot/bootmgfw.efi for Windows."
+msgstr "อยู่ในพาร์ทิชันระบบ EFI เช่น /boot/efi/EFI/Microsoft/Boot/bootmgfw.efi สำหรับ Windows"
+
+msgid "Program"
+msgstr "โปรแกรม"
+
+msgid "Its full path, ending in .efi."
+msgstr "พาธเต็ม ลงท้ายด้วย .efi"
+
+msgid "Add it to the boot menu"
+msgstr "เพิ่มลงในเมนูบูต"
+
+msgid "Save the changes"
+msgstr "บันทึกการเปลี่ยนแปลง"
+
+msgid "Move up in the menu"
+msgstr "เลื่อนขึ้นในเมนู"
+
+msgid "Move Up"
+msgstr "เลื่อนขึ้น"
+
+msgid "Move down in the menu"
+msgstr "เลื่อนลงในเมนู"
+
+msgid "Move Down"
+msgstr "เลื่อนลง"
+
+msgid "Remove it from the boot menu"
+msgstr "เอาออกจากเมนูบูต"
+
+msgid "Remove…"
+msgstr "เอาออก…"
+
+msgid "It is taken out of the boot menu. The kernel or program it starts stays."
+msgstr "รายการนี้จะถูกเอาออกจากเมนูบูต แต่เคอร์เนลหรือโปรแกรมที่ใช้ยังอยู่"
+
+msgid "Boot Items"
+msgstr "รายการบูต"
+
+msgid "%1 in the menu"
+msgstr "%1 รายการในเมนู"
+
+msgid "The item needs a name."
+msgstr "ต้องตั้งชื่อรายการ"
+
+msgid "That name is too long."
+msgstr "ชื่อยาวเกินไป"
+
+msgid "A name can't have quotes, backslashes, $ or `."
+msgstr "ชื่อมีเครื่องหมายคำพูด แบ็กสแลช $ หรือ ` ไม่ได้"
+
+msgid "Choose a kernel."
+msgstr "เลือกเคอร์เนล"
+
+msgid "The initramfs's path can't be used."
+msgstr "ใช้พาธของ initramfs นี้ไม่ได้"
+
+msgid "The kernel parameters are too long."
+msgstr "พารามิเตอร์เคอร์เนลยาวเกินไป"
+
+msgid "An EFI program's path starts with / and ends in .efi."
+msgstr "พาธของโปรแกรม EFI ต้องขึ้นต้นด้วย / และลงท้ายด้วย .efi"
+
+msgid "Choose what the item does."
+msgstr "เลือกว่ารายการนี้ทำอะไร"
+
+msgid "Kept apart from your files and settings, and replaced whole: a new version starts at the next restart, and the one before stays a restart away."
+msgstr "แยกจากไฟล์และการตั้งค่าของคุณ และเปลี่ยนทั้งระบบในครั้งเดียว: เวอร์ชันใหม่เริ่มใช้เมื่อรีสตาร์ท ส่วนเวอร์ชันก่อนหน้ายังอยู่ รีสตาร์ทครั้งเดียวก็กลับไปได้"
+
+msgid "System B"
+msgstr "ระบบ B"
+
+msgid "System A"
+msgstr "ระบบ A"
+
+msgid "Working…"
+msgstr "กำลังทำงาน…"
+
+msgid "The update couldn't be installed"
+msgstr "ติดตั้งอัปเดตไม่ได้"
+
+msgid "System"
+msgstr "ระบบ"
+
+msgid "%1 · running"
+msgstr "%1 · กำลังใช้"
+
+msgid "Empty"
+msgstr "ว่าง"
+
+msgid "Restart to start the new version"
+msgstr "รีสตาร์ทเพื่อเริ่มใช้เวอร์ชันใหม่"
+
+msgid "Restart…"
+msgstr "รีสตาร์ท…"
+
+msgid "Save your work first: apps that are open close."
+msgstr "บันทึกงานก่อน แอปที่เปิดอยู่จะถูกปิด"
+
+msgid "Updates"
+msgstr "อัปเดต"
+
+msgid "A Velocity OS update is a .system file (with its .sha256 beside it, checked when there is one)."
+msgstr "อัปเดตของ Velocity OS เป็นไฟล์ .system (ถ้ามีไฟล์ .sha256 อยู่ข้างกัน จะตรวจสอบให้ด้วย)"
+
+msgid "Install an update from a file"
+msgstr "ติดตั้งอัปเดตจากไฟล์"
+
+msgid "Choose a Velocity OS update"
+msgstr "เลือกอัปเดตของ Velocity OS"
+
+msgid "Velocity OS update"
+msgstr "อัปเดตของ Velocity OS"
+
+msgid "Install one (xdg-desktop-portal or zenity), or run: sudo velocity-system update FILE"
+msgstr "ติดตั้งตัวเลือกไฟล์ (xdg-desktop-portal หรือ zenity) หรือสั่ง: sudo velocity-system update FILE"
+
+msgid "Start %1 at the next restart"
+msgstr "ใช้ %1 เมื่อรีสตาร์ทครั้งถัดไป"
+
+msgid "Use…"
+msgstr "ใช้…"
+
+msgid "Start the other version?"
+msgstr "ใช้อีกเวอร์ชันไหม"
+
+msgid "At the next restart the computer starts the other version. If it doesn't start, restart again for this one."
+msgstr "รีสตาร์ทครั้งถัดไปเครื่องจะเริ่มด้วยอีกเวอร์ชัน ถ้าเริ่มไม่ขึ้น รีสตาร์ทอีกครั้งจะกลับมาเวอร์ชันนี้"
+
+msgid "Use It"
+msgstr "ใช้"
+
+msgid "Your Data"
+msgstr "ข้อมูลของคุณ"
+
+msgid "Home folders, accounts, settings and Flatpak apps: they stay when the system is replaced."
+msgstr "โฟลเดอร์ส่วนตัว บัญชี การตั้งค่า และแอป Flatpak ยังอยู่ครบเมื่อเปลี่ยนระบบ"
+
+msgid "Used"
+msgstr "ใช้ไป"
+
+msgid "%1 of %2"
+msgstr "%1 จาก %2"
+
+msgid "Encrypted"
+msgstr "เข้ารหัส"
+
+msgid "Yes"
+msgstr "ใช่"
+
+msgid "No"
+msgstr "ไม่"
+
+msgid "Couldn't start velocity-system."
+msgstr "เริ่ม velocity-system ไม่ได้"
+
+msgid "Downloading"
+msgstr "กำลังดาวน์โหลด"
+
+msgid "Checking"
+msgstr "กำลังตรวจสอบ"
+
+msgid "Checking what was written"
+msgstr "กำลังตรวจสอบสิ่งที่เขียนลงไป"
+
+msgid "Putting its kernel in place"
+msgstr "กำลังวางเคอร์เนล"
+
+msgid "Writing the new version"
+msgstr "กำลังเขียนเวอร์ชันใหม่"

@@ -366,6 +366,8 @@ Pm detect() {
     if (!gDetected) {
         gDetected = true;
         if (const char* f = fake()) gS.pm = !strcmp(f, "pacman") ? Pm::Pacman : Pm::Apt;
+        // (Velocity OS's read-only System has apt, but nothing it installs could stay: velocity-system updates it)
+        else if (exists("/run/velocity/slot")) gS.pm = Pm::None;
         else if (exists("/usr/bin/apt-get") && exists("/usr/bin/dpkg")) gS.pm = Pm::Apt;
         else if (exists("/usr/bin/pacman")) gS.pm = Pm::Pacman;
         gS.refreshable = gS.pm != Pm::None;

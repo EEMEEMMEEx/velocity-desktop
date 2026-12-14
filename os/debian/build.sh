@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds Velocity OS's Debian edition: a live / install ISO on Debian 13 (trixie) with the Velocity OS
-# desktop. The Arch-based edition is os/build.sh; this one needs no root: mmdebstrap builds the Debian
+# desktop, and the System image beside it (.system, with its .sha256): the live medium's squashfs, which an
+# installed computer runs read-only from a slot of its own and takes as an update (velocity-system update;
+# velocityos-install says how the disk is laid out). The Arch-based edition is os/build.sh; this one needs no root: mmdebstrap builds the Debian
 # trees in a user namespace (--mode=unshare; as root it uses root mode) and everything Debian-specific
 # (apt, dpkg-buildpackage, mksquashfs, grub-mkrescue) runs inside a Debian build environment.
 #
@@ -8,7 +10,7 @@
 #   os/debian/build.sh bootstrap  # the Debian build environment (WORK/env)
 #   os/debian/build.sh package    # the .debs (os/debian/pkg: wlroots0.19, velocity-shell-desktop) into WORK/data/repo
 #   os/debian/build.sh rootfs     # the live system (os/debian/packages.list + os/debian/rootfs) into WORK/data/rootfs
-#   os/debian/build.sh iso        # the ISO from the live system, into os/out/
+#   os/debian/build.sh iso        # the ISO and the .system update from the live system, into os/out/
 #   os/debian/build.sh shell      # a shell in the build environment
 #   os/debian/build.sh clean      # delete WORK (the downloads too)
 #
@@ -154,17 +156,24 @@ rootfs() {
     export_src   # (the overlay and the setup script as they are now)
     local pkgs
     pkgs="$(sed 's/#.*//' "$ROOT/os/debian/packages.list" | xargs | tr ' ' ',')"
+    # what this System is (velocity-system and the boot menu show it): the release and the build
+    local ver
+    ver="$(sed -n 's/^VERSION_ID=//p' "$ROOT/os/debian/rootfs/etc/os-release") ($(date +%Y.%m.%d).r$(git -C "$ROOT" rev-list --count HEAD))"
     remove "$DATA/rootfs"
     asroot mkdir "$DATA/rootfs"   # (DATA is the namespace root's: mmdebstrap can't make it from outside)
     say "making the live system"
+    # (the files from the checkout come in as their owner, uid 1000: they are made root's and not writable by
+    # others, else the first account - uid 1000 too - would own /, /etc, /usr and what is in them)
     mapfile -t M < <(mirrors)
     "$MM" --mode="$MODE" --variant=important --keyring="$KEYRING" --components="${COMPONENTS// /,}" \
         --aptopt='APT::Install-Recommends "false"' \
         --include="$pkgs" \
         --customize-hook="sync-in $SRC/os/debian/rootfs /" \
-        --customize-hook='mkdir -p "$1/etc/velocityos"' \
+        --customize-hook='mkdir -p "$1/etc/velocityos" "$1/usr/lib/velocityos"' \
+        --customize-hook="echo '$ver' > \"\$1/usr/lib/velocityos/version\"" \
         --customize-hook="copy-in $SRC/session/greetd/greeter.conf /etc/velocityos" \
         --customize-hook="copy-in $SRC/os/debian/setup-rootfs.sh /tmp" \
+        --customize-hook='chroot "$1" sh -c "find / -xdev \( -uid 1000 -o -gid 1000 \) ! -type l -exec chmod go-w {} + ; find / -xdev \( -uid 1000 -o -gid 1000 \) -exec chown -h root:root {} +"' \
         --customize-hook='chroot "$1" /bin/sh /tmp/setup-rootfs.sh' \
         --customize-hook='rm -f "$1/tmp/setup-rootfs.sh" "$1/etc/apt/sources.list"' \
         "$SUITE" "$DATA/rootfs" "${M[@]}" "deb [trusted=yes] copy://$DATA/repo ./"
@@ -179,7 +188,11 @@ iso() {
     inenv /src/os/debian/inside.sh iso "$name"
     mkdir -p "$OUT"
     cp "$DATA/out/$name" "$OUT/$name"
-    say "done: $OUT/$name"
+    # the System by itself: what velocity-system update writes into an installed computer's other slot
+    local sys="${name%.iso}.system"
+    cp "$DATA/iso-tree/live/filesystem.squashfs" "$OUT/$sys"
+    (cd "$OUT" && sha256sum "$sys" > "$sys.sha256")
+    say "done: $OUT/$name and $OUT/$sys"
 }
 
 case "${1:-all}" in

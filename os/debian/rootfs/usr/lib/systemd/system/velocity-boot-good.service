@@ -1,0 +1,11 @@
+[Unit]
+Description=Velocity OS: keep starting the System that started now
+ConditionPathExists=/run/velocity/slot
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/velocity-system mark-good
+
+[Install]
+WantedBy=multi-user.target

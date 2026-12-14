@@ -39,10 +39,67 @@ systemctl set-default graphical.target
 # (greetd's own VT: no login prompt there)
 systemctl mask getty@tty1.service
 
-# the boot loader package velocityos-install puts on the disk (UEFI only): the live system has only
-# grub-efi-amd64-bin, so that installing it doesn't touch the computer it's tried on
-install -d /opt/velocityos-pool
-( cd /opt/velocityos-pool && apt-get download grub-efi-amd64 )
+# ---- Brave, the web browser, from Brave's own repository (its key, over HTTPS from Brave), and the
+# default for web pages
+BRAVE=https://brave-browser-apt-release.s3.brave.com
+curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg "$BRAVE/brave-browser-archive-keyring.gpg"
+cat > /etc/apt/sources.list.d/brave-browser-release.sources <<SRC
+Types: deb
+URIs: $BRAVE/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/brave-browser-archive-keyring.gpg
+SRC
+# (Brave's list only: the build's own repository, copy://, can't be reached from in here; Debian's lists
+# are there from the bootstrap)
+apt-get update -q -o Dir::Etc::SourceParts=- \
+    -o Dir::Etc::SourceList=/etc/apt/sources.list.d/brave-browser-release.sources -o APT::Get::List-Cleanup=0
+apt-get install -y -q --no-install-recommends brave-browser
+cat > /etc/xdg/mimeapps.list <<'MIME'
+[Default Applications]
+x-scheme-handler/http=brave-browser.desktop
+x-scheme-handler/https=brave-browser.desktop
+text/html=brave-browser.desktop
+application/xhtml+xml=brave-browser.desktop
+MIME
+
+# ---- Flatpak: more apps, kept in /var (on Data), with Flathub
+install -d /etc/flatpak/remotes.d
+curl -fsSLo /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
+
+# ---- the System as installed (velocityos-install, velocity-system): read-only, /data mounted on it by the
+# initramfs (scripts/velocity), the EFI system partition at /boot/efi when velocity-system needs it
+install -d /data /boot/efi
+# the boot loader the installed computer starts: GRUB for UEFI, standalone (its modules inside), which
+# finds the menu beside itself on the EFI system partition (/velocity/grub.cfg)
+cat > /tmp/early.cfg <<'GRUB'
+# (the modules stay in the memdisk: $prefix is left there, the menu's folder is $velocity)
+insmod part_gpt
+insmod fat
+insmod regexp
+insmod search_fs_file
+insmod test
+insmod configfile
+# (GRUB's test doesn't stop at the first answer of -o: an empty $dev is never looked into)
+if [ -n "$cmdpath" ]; then
+    regexp --set=1:dev '^\(([^)]+)\)' "$cmdpath"
+fi
+if [ -n "$dev" ]; then
+    if [ ! -f "($dev)/velocity/grub.cfg" ]; then set dev=; fi
+fi
+if [ -z "$dev" ]; then
+    search --no-floppy --set=dev --file /velocity/grub.cfg
+fi
+set root=$dev
+set velocity=($dev)/velocity
+export velocity
+configfile $velocity/grub.cfg
+GRUB
+grub-mkstandalone -O x86_64-efi -o /usr/lib/velocityos/boot/BOOTX64.EFI --locales= --themes= --fonts= \
+    "boot/grub/grub.cfg=/tmp/early.cfg"
+rm -f /tmp/early.cfg
+systemctl enable velocity-boot-good.service
 
 # the boot splash in the initramfs
 plymouth-set-default-theme velocityos

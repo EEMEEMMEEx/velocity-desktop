@@ -7,15 +7,17 @@
 #   velocityos-install --machine --dry-run --config FILE   checks the answers and pretends (nothing changes)
 #
 # The same answers and progress lines as the Arch edition's (os/archiso/.../velocityos-install), so the app
-# works with either. The work differs: the live system itself (the medium's live/filesystem.squashfs) is
-# copied onto the disk - no download needed - and then made an installed system: the live-only packages
-# go, the account, language, keyboard, time zone, login screen (greetd) and services are set up, the
-# initramfs is made (initramfs-tools, with the boot splash; cryptsetup when encrypted) and GRUB installed
-# (grub-efi-amd64, from the medium's /opt/velocityos-pool). UEFI only: the Debian edition doesn't do BIOS.
+# works with either. The installed system is made like a Chromebook's: the System is the live medium's
+# squashfs itself, written as it is into a partition of its own and never changed (read-only); updates
+# (velocity-system update) go into a second slot beside it, tried at the next start, with the one before
+# a restart away. What belongs to this computer is on Data: the home folders, and /etc and /var's changes
+# (accounts, settings, Flatpak apps) as overlays above the System's (the initramfs's scripts/velocity).
 #
-# Disk layout (GPT): a 1 GiB EFI system partition (/boot/efi).
-# Encrypted: a 1 GiB /boot of its own (GRUB reads it; the root is LUKS2, unlocked in the initramfs).
-# Then the root: ext4, or Btrfs with subvolumes @, @home, @log, @cache.
+# Disk layout (GPT, UEFI only):
+#   1  velocity-efi       1 GiB   FAT32: GRUB (standalone), its menu, a kernel for each slot, grubenv
+#   2  velocity-system-a  6 GiB   the System (squashfs)
+#   3  velocity-system-b  6 GiB   the next System (empty until the first update)
+#   4  velocity-data      the rest: ext4 or Btrfs, in LUKS2 when encrypted (the passphrase asked at start)
 #
 # The answers (--config):
 #   DISK=nvme0n1          the whole disk to erase
@@ -24,8 +26,8 @@
 #   TZONE=Asia/Bangkok    LANGUAGE=en|th
 #   KEYBOARD=us,th        xkb layouts (layout or layout+variant), the first is the console's too
 #   FS=ext4|btrfs         ENCRYPT=0|1   CRYPTPASS=passphrase (ENCRYPT=1)
-#   SOFTWARE=default|minimal|extended   DRIVERS=0|1 (NVIDIA, Broadcom Wi-Fi)   CODECS=0|1 (GStreamer, FFmpeg)
-#   (extended, DRIVERS and CODECS download their packages: without a connection they are skipped)
+#   SOFTWARE=default|minimal|extended   DRIVERS=0|1   CODECS=0|1
+#   (the System can't take packages: extended, DRIVERS and CODECS are left for Flatpak, and said so)
 # Progress (--machine), one per line:  STEP <percent> <what>   PROGRESS <percent>   LOG <text>
 #   ERROR <message>   DONE
 set -Eeuo pipefail
@@ -190,110 +192,89 @@ EOF
     [ "$CONFIRM" = "$DISK" ] || die "not confirmed; nothing was changed"
 }
 
-# ---------------------------------------------------------------- extra software (downloaded)
-extras() {
-    EXTRA=()
-    [ "$SOFTWARE" = extended ] && EXTRA+=(libreoffice gimp vlc thunderbird)
-    if [ "$DRIVERS" = 1 ]; then
-        local pci; pci="$(lspci -n 2>/dev/null || true)"
-        # NVIDIA (vendor 10de, display class 03xx): Debian's driver (non-free, built for the kernel by DKMS)
-        echo "$pci" | grep -qE ' 03[0-9]{2}: 10de:' && EXTRA+=(linux-headers-amd64 nvidia-driver firmware-misc-nonfree)
-        # Broadcom Wi-Fi (14e4, network class 0280)
-        echo "$pci" | grep -qE ' 0280: 14e4:' && EXTRA+=(linux-headers-amd64 broadcom-sta-dkms)
-    fi
-    [ "$CODECS" = 1 ] && EXTRA+=(gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav ffmpeg)
-    return 0
-}
-
 # ---------------------------------------------------------------- the install
+E=/mnt/velocityos-efi
 cleanup() {
     [ "$DRY" = 1 ] && return 0
     umount -R "$T" 2>/dev/null || true
-    [ -e /dev/mapper/velocityos-root ] && cryptsetup close velocityos-root 2>/dev/null || true
+    umount "$E" 2>/dev/null || true
+    [ -e /dev/mapper/velocityos-data ] && cryptsetup close velocityos-data 2>/dev/null || true
 }
 inT() { arch-chroot "$T" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 "$@"; }
 
-# unsquashfs -percentage: a number per line
-unsquash_progress() {   # from to
-    local from=$1 to=$2 line
-    while IFS= read -r line; do
-        if [[ "$line" =~ ^[0-9]+$ ]]; then echo "PROGRESS $(( from + (to - from) * line / 100 ))"
-        else echo "LOG $line"; fi
-    done
+# dd's progress (bytes written) as PROGRESS from..to
+dd_progress() {   # size from to
+    tr '\r' '\n' | awk -v s="$1" -v a="$2" -v b="$3" '/bytes/ {p = int(a + (b - a) * $1 / s); if (p != last) {print "PROGRESS " p; last = p; fflush()}}'
 }
 
 install_system() {
     trap cleanup EXIT
+    local size; size="$(stat -c %s "$SQUASH")"
+    [ "$size" -le $((6 * 1024 * 1024 * 1024)) ] || die "the System is bigger than its 6 GiB slot"
     step 1 "Preparing the disk"
     swapoff -a 2>/dev/null || true
-    umount -R "$T" 2>/dev/null || true
-    [ -e /dev/mapper/velocityos-root ] && cryptsetup close velocityos-root
+    cleanup
     logged wipefs -af "/dev/$DISK"
-    local layout='label: gpt\n'
-    layout+='size=1GiB, type=uefi, name=ESP\n'
-    [ "$ENCRYPT" = 1 ] && layout+='size=1GiB, type=linux, name=boot\n'
-    layout+='type=linux, name=VelocityOS\n'
-    printf "$layout" | logged sfdisk -q "/dev/$DISK"
+    printf 'label: gpt\nsize=1GiB, type=uefi, name=velocity-efi\nsize=6GiB, type=linux, name=velocity-system-a\nsize=6GiB, type=linux, name=velocity-system-b\ntype=linux, name=velocity-data\n' |
+        logged sfdisk -q "/dev/$DISK"
     udevadm settle
     part() { lsblk -lnpo NAME "/dev/$DISK" | sed -n "$(($1 + 1))p"; }
-    P1="$(part 1)"
-    if [ "$ENCRYPT" = 1 ]; then PBOOT="$(part 2)"; P2="$(part 3)"; else PBOOT=""; P2="$(part 2)"; fi
-    ROOTDEV="$P2"
+    local PEFI PA PB PDATA DATADEV
+    PEFI="$(part 1)"; PA="$(part 2)"; PB="$(part 3)"; PDATA="$(part 4)"
+    [ -b "$PDATA" ] || die "the new partitions didn't appear"
+    logged wipefs -aq "$PB"
+    DATADEV="$PDATA"
     if [ "$ENCRYPT" = 1 ]; then
         step 3 "Encrypting the disk"
-        # PBKDF2 keeps it readable by GRUB too, should /boot ever move onto it; argon2id is the default
-        printf '%s' "$CRYPTPASS" | logged cryptsetup luksFormat --type luks2 -q --key-file=- "$P2"
-        printf '%s' "$CRYPTPASS" | logged cryptsetup open --key-file=- "$P2" velocityos-root
-        ROOTDEV=/dev/mapper/velocityos-root
+        printf '%s' "$CRYPTPASS" | logged cryptsetup luksFormat --type luks2 -q --key-file=- "$PDATA"
+        printf '%s' "$CRYPTPASS" | logged cryptsetup open --key-file=- "$PDATA" velocityos-data
+        DATADEV=/dev/mapper/velocityos-data
     fi
     step 4 "Formatting"
-    mkdir -p "$T"
-    if [ "$FS" = btrfs ]; then
-        logged mkfs.btrfs -f -L VelocityOS "$ROOTDEV"
-        mount -t btrfs "$ROOTDEV" "$T"
-        for s in @ @home @log @cache; do logged btrfs subvolume create "$T/$s"; done
-        umount "$T"
-        local o=noatime,compress=zstd
-        mount -t btrfs -o "$o,subvol=@" "$ROOTDEV" "$T"
-        mount --mkdir -t btrfs -o "$o,subvol=@home" "$ROOTDEV" "$T/home"
-        mount --mkdir -t btrfs -o "$o,subvol=@log" "$ROOTDEV" "$T/var/log"
-        mount --mkdir -t btrfs -o "$o,subvol=@cache" "$ROOTDEV" "$T/var/cache"
-    else
-        logged mkfs.ext4 -qF -L VelocityOS "$ROOTDEV"
-        mount -t ext4 "$ROOTDEV" "$T"
-    fi
-    if [ -n "$PBOOT" ]; then
-        logged mkfs.ext4 -qF -L boot "$PBOOT"
-        mount --mkdir -t ext4 "$PBOOT" "$T/boot"
-    fi
-    logged mkfs.fat -F 32 -n ESP "$P1"
-    mount --mkdir -t vfat -o umask=0077 "$P1" "$T/boot/efi"
+    logged mkfs.fat -F 32 -n VELOCITY "$PEFI"
+    if [ "$FS" = btrfs ]; then logged mkfs.btrfs -f -L VelocityData "$DATADEV"
+    else logged mkfs.ext4 -qF -L VelocityData "$DATADEV"; fi
 
     step 5 "Copying the system"
     if [ "$MACHINE" = 1 ]; then
-        unsquashfs -f -percentage -d "$T" "$SQUASH" 2>&1 | unsquash_progress 5 70
-        [ "${PIPESTATUS[0]}" = 0 ] || die "copying the system failed"
+        dd if="$SQUASH" of="$PA" bs=4M conv=fsync status=progress 2>&1 | dd_progress "$size" 5 60
+        [ "${PIPESTATUS[0]}" = 0 ] || die "writing the System failed"
     else
-        unsquashfs -f -d "$T" "$SQUASH"
+        dd if="$SQUASH" of="$PA" bs=4M conv=fsync status=progress
     fi
-    # (the live medium keeps the kernel beside the squashfs too; it is normally also in it)
-    if ! ls "$T"/boot/vmlinuz-* >/dev/null 2>&1; then
-        local kver; kver="$(ls "$T/lib/modules" | sort -V | tail -1)"
-        install -m 644 /run/live/medium/live/vmlinuz "$T/boot/vmlinuz-$kver"
-    fi
-    genfstab -U "$T" | grep -v '^#\|zram\|/run/live' > "$T/etc/fstab"
-    if [ "$ENCRYPT" = 1 ]; then
-        printf 'velocityos-root UUID=%s none luks,discard\n' "$(blkid -s UUID -o value "$P2")" > "$T/etc/crypttab"
-        chmod 600 "$T/etc/crypttab"
-    fi
+    cmp -n "$size" "$SQUASH" "$PA" >/dev/null || die "the System on the disk differs from the medium's: a bad disk or medium?"
+    progress 66
+
+    # the installed system as it will start: the System, Data on /data, /etc and /var's overlays
+    mkdir -p "$T"
+    mount -t squashfs -o ro "$PA" "$T"
+    if [ "$FS" = btrfs ]; then mount -t btrfs -o noatime,compress=zstd "$DATADEV" "$T/data"
+    else mount -t ext4 -o noatime "$DATADEV" "$T/data"; fi
+    local D="$T/data" d
+    for d in home root system/etc/upper system/etc/work system/var/upper system/var/work; do mkdir -p "$D/$d"; done
+    chmod 755 "$D" "$D/home"; chmod 700 "$D/root" "$D/system"
+    mount -t overlay -o "lowerdir=$T/etc,upperdir=$D/system/etc/upper,workdir=$D/system/etc/work" velocity-etc "$T/etc"
+    mount -t overlay -o "lowerdir=$T/var,upperdir=$D/system/var/upper,workdir=$D/system/var/work" velocity-var "$T/var"
+    mount --bind "$D/home" "$T/home"
+    mount --bind "$D/root" "$T/root"
+
+    step 67 "Installing the boot loader"
+    mkdir -p "$E"
+    mount -t vfat -o umask=0077 "$PEFI" "$E"
+    logged /usr/sbin/velocity-system install-boot "$E" a "$T"
+    local ver; ver="$(cat "$T/usr/lib/velocityos/version")"
+    logged grub-editenv "$E/velocity/grubenv" set slot=a "ver_a=$ver" \
+        "sys_a=$(blkid -s PARTUUID -o value "$PA")" "sys_b=$(blkid -s PARTUUID -o value "$PB")" \
+        "data=$(blkid -s PARTUUID -o value "$PDATA")"
+    # the firmware's own boot entry (some only start what they have an entry for)
+    efibootmgr -q --create --disk "/dev/$DISK" --part 1 --label "Velocity OS" --loader '\EFI\velocityos\grubx64.efi' 2>/dev/null ||
+        say "no boot entry in the firmware (it starts \EFI\BOOT\BOOTX64.EFI)"
+    umount "$E"
+    progress 70
 
     step 71 "Setting up the system"
-    # the live medium's own parts go
-    logged inT apt-get purge -y live-boot live-boot-initramfs-tools live-config live-config-systemd live-tools user-setup
-    rm -rf "$T/etc/live" "$T/usr/lib/live" "$T/etc/polkit-1/rules.d/49-velocityos-live.rules" "$T/etc/sudoers.d/live"
-    rm -f "$T/usr/local/bin/velocityos-install"
-    [ "$SOFTWARE" = minimal ] && logged inT apt-get purge -y firefox-esr gnome-text-editor
-    progress 74
+    # the live medium's own settings go (the System keeps its packages: they do nothing without boot=live)
+    rm -rf "$T/etc/live" "$T/etc/polkit-1/rules.d/49-velocityos-live.rules" "$T/etc/sudoers.d/live"
     echo "$HOST" > "$T/etc/hostname"
     printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost\n127.0.1.1\t%s\n' "$HOST" > "$T/etc/hosts"
     ln -sf "/usr/share/zoneinfo/$TZONE" "$T/etc/localtime"
@@ -334,39 +315,17 @@ EOT
     inT hwclock --systohc 2>/dev/null || true
     logged inT useradd -m -G sudo,video,input,render,audio,netdev,bluetooth,plugdev,users -c "$FULL" -s /bin/bash "$USERN"
     printf '%s:%s\n' "$USERN" "$PASS" | inT chpasswd
-    logged inT systemctl enable greetd NetworkManager bluetooth power-profiles-daemon systemd-timesyncd ufw
+    logged inT systemctl enable greetd NetworkManager bluetooth power-profiles-daemon systemd-timesyncd ufw velocity-boot-good
     logged inT systemctl set-default graphical.target
     if [ "$LANGUAGE" = th ]; then   # the account's language for the desktop (System Settings › Language)
         echo "language = th" > "$T/home/$USERN/.config/velocityos/settings.conf"
         inT chown -R "$USERN:$USERN" "/home/$USERN/.config"
     fi
-    progress 80
-
-    # software the answers asked for, if the computer is online
-    extras
-    if [ ${#EXTRA[@]} -gt 0 ]; then
-        step 81 "Downloading and installing the software"
-        cp -L /etc/resolv.conf "$T/etc/resolv.conf" 2>/dev/null || true
-        if logged inT apt-get update && logged inT apt-get install -y "${EXTRA[@]}"; then :
-        else say "couldn't download ${EXTRA[*]} (offline?): install them later with Software Update or apt"; fi
+    if [ "$SOFTWARE" = extended ] || [ "$DRIVERS" = 1 ] || [ "$CODECS" = 1 ]; then
+        say "the System can't take extra packages: apps come from Flatpak (Flathub), and drivers and codecs with the System"
     fi
+    progress 90
 
-    step 89 "Setting up the boot splash"
-    # the initramfs: the Velocity OS splash, and the unlock prompt when encrypted (cryptsetup-initramfs
-    # reads /etc/crypttab)
-    logged inT update-initramfs -u -k all
-
-    step 93 "Installing the boot loader"
-    local pool=/opt/velocityos-pool
-    logged inT sh -c "dpkg -i $pool/grub-efi-amd64_*.deb"
-    logged inT grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=velocityos
-    # also where firmware looks without a boot entry (some forget theirs)
-    logged inT grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
-    echo 'grub-efi-amd64 grub2/force_efi_extra_removable boolean true' | inT debconf-set-selections
-    # (the grub package made /etc/default/grub)
-    [ -f "$T/etc/default/grub" ] && sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Velocity OS"/; s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/; s/^#\?GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3"/' "$T/etc/default/grub"
-    logged inT update-grub
-    rm -rf "$T$pool"
     step 98 "Finishing"
     : > "$T/etc/machine-id"
     sync
@@ -377,17 +336,14 @@ EOT
 
 # ---------------------------------------------------------------- --dry-run: the same steps, nothing done
 pretend() {
-    extras
     local i
-    step 1 "Preparing the disk"; echo "LOG \$ wipefs -af /dev/$DISK; sfdisk /dev/$DISK"; sleep 0.6
-    [ "$ENCRYPT" = 1 ] && { step 3 "Encrypting the disk"; echo "LOG \$ cryptsetup luksFormat --type luks2 /dev/${DISK}3"; sleep 0.6; }
-    step 4 "Formatting"; echo "LOG \$ mkfs.$FS /dev/${DISK}$([ "$ENCRYPT" = 1 ] && echo "3 (velocityos-root)" || echo 2)"; sleep 0.4
-    step 5 "Copying the system"; echo "LOG \$ unsquashfs -d /mnt/velocityos /run/live/medium/live/filesystem.squashfs"
-    for ((i = 1; i <= 50; i++)); do echo "PROGRESS $(( 5 + 65 * i / 50 ))"; sleep 0.05; done
+    step 1 "Preparing the disk"; echo "LOG \$ sfdisk /dev/$DISK: velocity-efi, velocity-system-a, velocity-system-b, velocity-data"; sleep 0.6
+    [ "$ENCRYPT" = 1 ] && { step 3 "Encrypting the disk"; echo "LOG \$ cryptsetup luksFormat --type luks2 /dev/${DISK}4"; sleep 0.6; }
+    step 4 "Formatting"; echo "LOG \$ mkfs.fat /dev/${DISK}1; mkfs.$FS /dev/${DISK}4"; sleep 0.4
+    step 5 "Copying the system"; echo "LOG \$ dd if=/run/live/medium/live/filesystem.squashfs of=/dev/${DISK}2"
+    for ((i = 1; i <= 50; i++)); do echo "PROGRESS $(( 5 + 60 * i / 50 ))"; sleep 0.05; done
+    step 67 "Installing the boot loader"; echo "LOG \$ velocity-system install-boot"; sleep 0.6
     step 71 "Setting up the system"; echo "LOG \$ useradd -m -c '$FULL' $USERN; timezone $TZONE; keyboard $KEYBOARD"; sleep 0.8
-    [ ${#EXTRA[@]} -gt 0 ] && { step 81 "Downloading and installing the software"; echo "LOG \$ apt-get install ${EXTRA[*]}"; sleep 0.8; }
-    step 89 "Setting up the boot splash"; echo "LOG \$ update-initramfs -u -k all"; sleep 0.5
-    step 93 "Installing the boot loader"; echo "LOG \$ grub-install --target=x86_64-efi"; sleep 0.6
     step 98 "Finishing"; sleep 0.3
     progress 100
 }

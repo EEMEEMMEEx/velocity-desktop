@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Velocity OS: a new System into the other slot, or the other slot's at the next start
+     (System Settings ▸ General ▸ Software Update, through velocity-system) -->
+<policyconfig>
+  <vendor>Velocity OS</vendor>
+  <action id="org.velocityos.system">
+    <description>Change Velocity OS's System</description>
+    <message>Authentication is required to change which Velocity OS System this computer starts</message>
+    <message xml:lang="th">ต้องยืนยันตัวตนเพื่อเปลี่ยนระบบ Velocity OS ที่เครื่องนี้ใช้เริ่มต้น</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/sbin/velocity-system</annotate>
+  </action>
+</policyconfig>

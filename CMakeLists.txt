@@ -135,7 +135,7 @@ pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)   # Qui
 target_link_libraries(velocity-files PRIVATE PkgConfig::PULSE_SIMPLE ${CMAKE_DL_LIBS})   # dl: libarchive, opened when needed
 sphere_program(velocity-terminal src/apps/terminal/main.cpp src/apps/terminal/vt.cpp src/apps/terminal/pty.cpp src/apps/terminal/prefs.cpp)
 target_link_libraries(velocity-terminal PRIVATE util)   # forkpty
-sphere_program(velocity-settings src/apps/settings/main.cpp src/apps/settings/updates.cpp src/apps/settings/mirrors.cpp src/apps/settings/appaccess.cpp)
+sphere_program(velocity-settings src/apps/settings/main.cpp src/apps/settings/updates.cpp src/apps/settings/mirrors.cpp src/apps/settings/appaccess.cpp src/apps/settings/boot.cpp src/apps/settings/sysimage.cpp)
 sphere_program(velocity-activity src/apps/activity/main.cpp src/apps/activity/procs.cpp)
 sphere_program(velocity-preview src/apps/preview/main.cpp src/apps/preview/pictures.cpp)
 sphere_program(velocity-calculator src/apps/calculator/main.cpp src/apps/calculator/engine.cpp)
@@ -231,12 +231,15 @@ install(TARGETS velocity-shell velocity-files velocity-terminal velocity-setting
                 velocity-camera velocity-forcequit velocity-packages velocity-displays velocity-screenshot velocity-diskutil
                 velocity-installer velocity-setup velocity-greeter RUNTIME DESTINATION bin)
 install(PROGRAMS session/velocityos-session session/velocityos-shell-start session/velocityos-shell-loop
-                 session/velocityos-askpass session/velocityos-greeter scripts/uninstall.sh
+                 session/velocityos-askpass session/velocityos-greeter session/velocity-browser scripts/uninstall.sh
         DESTINATION bin)
 install(TARGETS velocity-gtk-dialogs LIBRARY DESTINATION libexec/velocityos)   # (install.sh clears lib/)
 # the firewall (ufw) through pkexec: session/polkit/org.velocityos.firewall.policy names these paths
 install(PROGRAMS session/velocity-firewall session/velocity-firewall-status DESTINATION libexec/velocityos)
 install(FILES session/polkit/org.velocityos.firewall.policy DESTINATION share/velocityos/polkit)
+# Boot Manager (GRUB, kernel modules) through pkexec: session/polkit/org.velocityos.boot.policy names these paths
+install(PROGRAMS session/velocity-boot session/velocity-boot-status session/velocity-grub-entries DESTINATION libexec/velocityos)
+install(FILES session/polkit/org.velocityos.boot.policy DESTINATION share/velocityos/polkit)
 install(FILES session/velocityos-portals.conf DESTINATION share/xdg-desktop-portal)
 # folders opened from other apps (xdg-open, "Open Containing Folder") open in Files in the Velocity OS session
 # (the entry names the prefix installed to, which `cmake --install --prefix` may change: written then)

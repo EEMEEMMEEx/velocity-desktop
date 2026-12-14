@@ -236,6 +236,19 @@ enum Act {
     ActOpenWith = 200,   // + index into openers_
 };
 
+// a path given relative to the folder Files was started in, as a whole path ("./a/../b/" -> "/home/me/b");
+// places ("computer:") and whole paths are left as they are
+static std::string absolutePath(const std::string& p) {
+    if (p.empty() || p[0] == '/' || p.find("://") != std::string::npos) return p;
+    for (const std::string* place : {&kAppsPlace, &kNetPlace, &kComputerPlace})
+        if (p.rfind(*place, 0) == 0) return p;
+    std::error_code ec;
+    std::string a = fs::absolute(p, ec).lexically_normal().string();
+    if (ec || a.empty()) return p;
+    while (a.size() > 1 && a.back() == '/') a.pop_back();
+    return a;
+}
+
 // a name hidden unless Show Hidden Files is on: drawn faded when it shows
 static bool hiddenName(const FileEntry& e) { return !e.name.empty() && e.name[0] == '.' && e.app < 0; }
 
@@ -344,6 +357,7 @@ protected:
             p = f ? f : home;
             g_free(f);
         }
+        p = absolutePath(p);   // "./poo1" (from a terminal): the folder it means, wherever things run from later
         std::error_code ec;
         if (p != kAppsPlace && p != kNetPlace && p != kComputerPlace && !fs::is_directory(p, ec)) {
             // a file: show it selected in its folder (with the other files given in the same folder:
@@ -357,6 +371,7 @@ protected:
                     o = f ? f : "";
                     g_free(f);
                 }
+                o = absolutePath(o);
                 if (!o.empty() && files::parentOf(o) == dir) sel.push_back(files::baseName(o));
             }
             navigate(dir, false);
@@ -1642,7 +1657,8 @@ void Files::openEntry(int i) {
 
 // Runs a program in a new Terminal window, in its own folder; the window stays when it ends
 // ("[Process completed]"), so what it printed can be read.
-void Files::runProgram(const std::string& path) {
+void Files::runProgram(const std::string& given) {
+    const std::string path = absolutePath(given);   // Terminal starts in its folder: a relative path would miss
     auto quote = [](const std::string& v) {
         std::string q = "'";
         for (char c : v) q += c == '\'' ? std::string("'\\''") : std::string(1, c);

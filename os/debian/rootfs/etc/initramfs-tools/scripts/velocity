@@ -1,0 +1,122 @@
+# Velocity OS: the root file system of an installed system (boot=velocity on the kernel's command line).
+# initramfs-tools sources this after scripts/local; mountroot() puts the system together at ${rootmnt}:
+#
+#   /              the System: a squashfs partition, read-only (velocity.system=, one of two slots, A and B)
+#   /data          the Data partition (velocity.data=): ext4 or Btrfs, LUKS2 when encrypted (asked for here)
+#   /etc, /var     overlays: the System's files below, the changes made on this computer above them
+#                  (/data/system/etc, /data/system/var), so a new System keeps the settings and accounts
+#   /home, /root   on Data (/data/home, /data/root)
+#   /media, /mnt   memory (the System can't make folders there)
+#
+# Package databases (/var/lib/dpkg, /var/lib/apt) always come from the System: changes there are dropped at
+# every start, so they never hide a new System's.
+# /run/velocity/ tells the running system what it started from (velocity-system reads it).
+
+velocity_arg() {
+	local x
+	for x in $(cat /proc/cmdline); do
+		case "$x" in
+		"$1"=*) echo "${x#*=}" ;;
+		"$1") echo 1 ;;
+		esac
+	done
+}
+
+velocity_dev() {
+	case "$1" in
+	PARTUUID=*) echo "/dev/disk/by-partuuid/$(echo "${1#PARTUUID=}" | tr 'A-F' 'a-f')" ;;
+	PARTLABEL=*) echo "/dev/disk/by-partlabel/${1#PARTLABEL=}" ;;
+	UUID=*) echo "/dev/disk/by-uuid/${1#UUID=}" ;;
+	LABEL=*) echo "/dev/disk/by-label/${1#LABEL=}" ;;
+	*) echo "$1" ;;
+	esac
+}
+
+velocity_wait() {   # a block device, up to 30 s (USB disks and NVMe can be slow to appear)
+	local i=0
+	while [ ! -b "$1" ] && [ $i -lt 300 ]; do
+		[ $i = 50 ] && log_warning_msg "Velocity OS: waiting for $1"
+		sleep 0.1
+		i=$((i + 1))
+	done
+	[ -b "$1" ]
+}
+
+velocity_unlock() {   # the Data partition is LUKS: its passphrase (the boot splash asks, else the console)
+	local dev="$1" tries=0
+	[ -b /dev/mapper/velocity-data ] && return 0
+	while [ $tries -lt 5 ]; do
+		tries=$((tries + 1))
+		if [ -x /bin/plymouth ] && plymouth --ping; then
+			plymouth ask-for-password --prompt "Velocity OS: the passphrase for your data" \
+				--command="/sbin/cryptsetup open --key-file=- $dev velocity-data" && return 0
+		else
+			/lib/cryptsetup/askpass "Velocity OS: the passphrase for your data: " |
+				/sbin/cryptsetup open --key-file=- "$dev" velocity-data && return 0
+		fi
+	done
+	return 1
+}
+
+mountroot() {
+	local slot sys data sysdev datadev type d
+	slot="$(velocity_arg velocity.slot)"
+	sys="$(velocity_arg velocity.system)"
+	data="$(velocity_arg velocity.data)"
+	[ -n "$sys" ] && [ -n "$data" ] || panic "Velocity OS: velocity.system= and velocity.data= are needed on the kernel's command line"
+	modprobe -q squashfs
+	modprobe -q overlay
+	wait_for_udev 10
+
+	# the System
+	sysdev="$(velocity_dev "$sys")"
+	velocity_wait "$sysdev" || panic "Velocity OS: the System ($sys) isn't there"
+	mount -t squashfs -o ro "$sysdev" "${rootmnt}" || panic "Velocity OS: the System ($sysdev) can't be read"
+
+	# Data
+	datadev="$(velocity_dev "$data")"
+	velocity_wait "$datadev" || panic "Velocity OS: the Data partition ($data) isn't there"
+	type="$(blkid -o value -s TYPE "$datadev")"
+	if [ "$type" = crypto_LUKS ]; then
+		modprobe -q dm_crypt
+		velocity_unlock "$datadev" || panic "Velocity OS: Data couldn't be unlocked"
+		datadev=/dev/mapper/velocity-data
+		type="$(blkid -o value -s TYPE "$datadev")"
+	fi
+	case "$type" in
+	ext4)
+		modprobe -q ext4
+		# (a check after an unclean shutdown; 4: errors left, still mountable)
+		[ -x /sbin/e2fsck ] && { /sbin/e2fsck -p "$datadev" >/dev/null 2>&1; [ $? -lt 4 ] || log_warning_msg "Velocity OS: Data has errors e2fsck couldn't fix"; }
+		mount -t ext4 -o noatime "$datadev" "${rootmnt}/data" ;;
+	btrfs)
+		modprobe -q btrfs
+		mount -t btrfs -o noatime,compress=zstd "$datadev" "${rootmnt}/data" ;;
+	*) panic "Velocity OS: Data ($datadev) is neither ext4 nor Btrfs ($type)" ;;
+	esac || panic "Velocity OS: Data ($datadev) can't be mounted"
+
+	local D="${rootmnt}/data"
+	for d in home root system/etc/upper system/etc/work system/var/upper system/var/work; do
+		mkdir -p "$D/$d"
+	done
+	chmod 755 "$D" "$D/home"
+	chmod 700 "$D/root" "$D/system"
+	rm -rf "$D/system/var/upper/lib/dpkg" "$D/system/var/upper/lib/apt" "$D/system/var/upper/cache/apt"
+
+	# (the lower layer is the System's own /etc and /var, still reachable when the overlay covers them)
+	mount -t overlay -o "lowerdir=${rootmnt}/etc,upperdir=$D/system/etc/upper,workdir=$D/system/etc/work" velocity-etc "${rootmnt}/etc" ||
+		panic "Velocity OS: /etc can't be put together"
+	mount -t overlay -o "lowerdir=${rootmnt}/var,upperdir=$D/system/var/upper,workdir=$D/system/var/work" velocity-var "${rootmnt}/var" ||
+		panic "Velocity OS: /var can't be put together"
+	mount --bind "$D/home" "${rootmnt}/home"
+	mount --bind "$D/root" "${rootmnt}/root"
+	mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "${rootmnt}/media"
+	mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "${rootmnt}/mnt"
+
+	mkdir -p /run/velocity
+	echo "${slot:-a}" > /run/velocity/slot
+	echo "$sys" > /run/velocity/system
+	echo "$data" > /run/velocity/data
+	[ "$datadev" = /dev/mapper/velocity-data ] && : > /run/velocity/encrypted
+	return 0
+}

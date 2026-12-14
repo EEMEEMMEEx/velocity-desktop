@@ -1,4 +1,5 @@
-# What the Debian edition's live system has (and so what velocityos-install puts on the disk: it copies it).
+# What Velocity OS's System has: the live medium's squashfs, which velocityos-install writes as it is into
+# the installed computer's System slot (and velocity-system update into the other one).
 # One package per line; # starts a comment. Velocity OS's own (velocity-shell-desktop, wlroots0.19) come
 # from os/debian/pkg, built by os/debian/build.sh.
 
@@ -32,7 +33,7 @@ firmware-sof-signed
 intel-microcode
 amd64-microcode
 
-# ---- the live medium (velocityos-install removes these from the installed system)
+# ---- the live medium (an installed System has them too: they do nothing without boot=live)
 live-boot
 live-config
 live-config-systemd
@@ -87,11 +88,12 @@ fonts-noto-color-emoji
 fonts-noto-cjk
 fonts-dejavu
 fonts-thai-tlwg
-# apps that are not Velocity OS's own
-firefox-esr
-gnome-text-editor
+# apps that are not Velocity OS's own: Brave (its own repository: setup-rootfs.sh installs it); more apps go
+# in with Flatpak (into /var, so they stay when the System is replaced)
+flatpak
 
-# ---- what velocityos-install uses
+# ---- what velocityos-install and velocity-system use (the System's slots, the boot loader on the ESP)
+fdisk
 arch-install-scripts
 squashfs-tools
 rsync

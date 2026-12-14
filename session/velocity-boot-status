@@ -1,0 +1,74 @@
+#!/bin/bash
+# What System Settings ▸ General ▸ Boot Manager shows: the boot loader, GRUB's settings as grub-mkconfig
+# will see them (/etc/default/grub, then /etc/default/grub.d/*.cfg), and the boot menu's entries
+# (/boot/grub/grub.cfg, which only root can read: run through pkexec for those, org.velocityos.boot.read,
+# no password for the person at the computer). It only reads.
+#   bootloader grub|none
+#   version 2.14
+#   writes /etc/default/grub.d/zz-velocityos.cfg      (where Velocity OS keeps its choices)
+#   key GRUB_TIMEOUT=5
+#   entry DEPTH<TAB>ID<TAB>TITLE<TAB>PARENT-ID         (DEPTH 0: the menu, 1: in a submenu)
+#   linux ID<TAB>KERNEL<TAB>PARAMETERS                 (what the entry before starts, for a copy to edit)
+#   initrd ID<TAB>INITRAMFS
+#   entries unreadable                                 (grub.cfg couldn't be read)
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+R=""
+# tests (never as root: pkexec clears the environment anyway): a pretend system under this folder
+[ "$(id -u)" != 0 ] && R="${VELOCITY_BOOT_ROOT:-}"
+
+if [ ! -f "$R/etc/default/grub" ]; then
+  echo "bootloader none"
+  exit 0
+fi
+echo "bootloader grub"
+v="$(grub-mkconfig --version 2>/dev/null | awk '{print $NF}')"
+[ -n "$v" ] && echo "version $v"
+if [ -d "$R/etc/default/grub.d" ]; then echo "writes /etc/default/grub.d/zz-velocityos.cfg"; else echo "writes /etc/default/grub"; fi
+
+# the settings, as grub-mkconfig reads them (in a subshell: the files are shell)
+(
+  . "$R/etc/default/grub" 2>/dev/null
+  for f in "$R"/etc/default/grub.d/*.cfg; do [ -e "$f" ] && . "$f" 2>/dev/null; done
+  for k in GRUB_DEFAULT GRUB_SAVEDEFAULT GRUB_TIMEOUT GRUB_TIMEOUT_STYLE GRUB_RECORDFAIL_TIMEOUT \
+           GRUB_CMDLINE_LINUX_DEFAULT GRUB_CMDLINE_LINUX GRUB_DISABLE_OS_PROBER GRUB_GFXMODE GRUB_DISTRIBUTOR \
+           GRUB_DISABLE_RECOVERY GRUB_DISABLE_SUBMENU; do
+    if [ -n "${!k+x}" ]; then printf 'key %s=%s\n' "$k" "${!k}" | tr -d '\r' | head -1; fi
+  done
+)
+
+# the menu: "menuentry 'Title' ... $menuentry_id_option 'id' {"; one tab of indent = inside a submenu
+cfg="$R/boot/grub/grub.cfg"
+if [ -r "$cfg" ]; then
+  awk '
+    function q(s,   t) { if (match(s, /'"'"'[^'"'"']*'"'"'/)) return substr(s, RSTART + 1, RLENGTH - 2); return "" }
+    /^[ \t]*(menuentry|submenu)[ \t]/ {
+      line = $0
+      depth = 0
+      while (substr(line, depth + 1, 1) == "\t") depth++
+      sub(/^[ \t]+/, "", line)
+      kind = line; sub(/[ \t].*/, "", kind)
+      rest = substr(line, length(kind) + 2)
+      title = q(rest)
+      id = ""
+      if (match(rest, /\$menuentry_id_option '"'"'[^'"'"']*'"'"'/)) { idpart = substr(rest, RSTART, RLENGTH); id = q(idpart) }
+      if (depth == 0 && kind == "submenu") { parent = id; ptitle = title }
+      if (depth == 0) printf "entry 0\t%s\t%s\t%s\n", id, title, kind
+      else printf "entry 1\t%s\t%s\t%s\n", id, title, parent
+      cur = id
+      next
+    }
+    /^[ \t]*linux[ \t]/ && cur != "" {
+      line = $0; sub(/^[ \t]*linux[ \t]+/, "", line)
+      k = line; sub(/[ \t].*/, "", k)
+      args = substr(line, length(k) + 1); sub(/^[ \t]+/, "", args)
+      printf "linux %s\t%s\t%s\n", cur, k, args
+    }
+    /^[ \t]*initrd[ \t]/ && cur != "" {
+      line = $0; sub(/^[ \t]*initrd[ \t]+/, "", line)
+      n = split(line, parts, /[ \t]+/)
+      printf "initrd %s\t%s\n", cur, parts[n]
+    }' "$cfg"
+else
+  echo "entries unreadable"
+fi

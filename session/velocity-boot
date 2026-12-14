@@ -1,0 +1,185 @@
+#!/bin/bash
+# Changes how this computer starts, for System Settings ▸ General ▸ Boot Manager. Runs as root through
+# pkexec: polkit asks for an administrator (org.velocityos.boot.change, kept for a few minutes). Every
+# argument is checked against what it may be; nothing reaches a file or a command as it came.
+#   velocity-boot grub KEY VALUE [KEY VALUE...]   GRUB's settings, then the boot menu is made again
+#        KEY: DEFAULT SAVEDEFAULT TIMEOUT TIMEOUT_STYLE CMDLINE_LINUX_DEFAULT DISABLE_OS_PROBER GFXMODE
+#             DISABLE_RECOVERY DISABLE_SUBMENU DISTRIBUTOR
+#   velocity-boot items first|last [ITEM...]       the boot items of your own, then the boot menu is made again
+#        ITEM: "ID<TAB>KIND<TAB>TITLE<TAB>A<TAB>B<TAB>PARAMETERS" (velocity-grub-entries says what they are);
+#        none: they are all removed
+#   velocity-boot module block|unblock NAME        kept from loading (modprobe.d), then the initramfs
+#   velocity-boot module autoload|noautoload NAME  loaded at every start (modules-load.d)
+#   velocity-boot module options NAME [OPTIONS]    its options at load ("" removes), then the initramfs
+#   velocity-boot module load|unload NAME          now (modprobe / modprobe -r)
+# Velocity OS's choices are kept in files of its own: /etc/default/grub.d/zz-velocityos.cfg (read after the
+# others; /etc/default/grub itself where there is no grub.d), /etc/modprobe.d/velocityos-*.conf and
+# /etc/modules-load.d/velocityos.conf.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+die() { echo "velocity-boot: $*" >&2; exit 2; }
+R=""
+if [ "$(id -u)" != 0 ]; then
+  # tests: a pretend system under VELOCITY_BOOT_ROOT, nothing run
+  R="${VELOCITY_BOOT_ROOT:-}"
+  [ -n "$R" ] || die "needs root (run it through pkexec)"
+fi
+run() { if [ -n "$R" ]; then echo "would run: $*" >> "$R/ran.log"; else "$@"; fi; }
+
+# KEY=VALUE in a shell-style config file: the line replaced, or added (VALUE is checked already: no quotes,
+# backslashes, $ or ` and no | for sed)
+setkey() {
+  local file="$1" key="$2" val="$3"
+  mkdir -p "$(dirname "$file")"
+  touch "$file"
+  if grep -q "^${key}=" "$file"; then
+    sed -i "s|^${key}=.*|${key}=\"${val}\"|" "$file"
+  else
+    printf '%s="%s"\n' "$key" "$val" >> "$file"
+  fi
+}
+
+grubfile() {
+  if [ -d "$R/etc/default/grub.d" ]; then
+    local f="$R/etc/default/grub.d/zz-velocityos.cfg"
+    [ -f "$f" ] || printf '# Velocity OS: System Settings ▸ General ▸ Boot Manager (read after the other files here)\n' > "$f"
+    echo "$f"
+  else
+    echo "$R/etc/default/grub"
+  fi
+}
+
+update_grub() {
+  if command -v update-grub >/dev/null; then run update-grub
+  elif command -v grub-mkconfig >/dev/null; then run grub-mkconfig -o /boot/grub/grub.cfg
+  else die "grub-mkconfig isn't installed"; fi
+}
+
+update_initramfs() {
+  # Velocity OS's read-only System (velocity-system): its initramfs comes with it, and loads modules by
+  # /etc's lists once the system is up
+  [ -f /run/velocity/slot ] && [ -z "$R" ] && return 0
+  if command -v update-initramfs >/dev/null; then run update-initramfs -u
+  elif command -v mkinitcpio >/dev/null; then run mkinitcpio -P
+  elif command -v dracut >/dev/null; then run dracut --force
+  fi
+}
+
+# a menu title: any text (Thai too) but no quotes, backslashes, $, ` or control characters
+title() {
+  local t="$1"
+  [ -n "$t" ] && [ ${#t} -le 200 ] || die "a title needs 1 to 200 bytes"
+  case "$t" in *[\'\"\\\$\`]*) die "a title can't have quotes, backslashes, \$ or \`" ;; esac
+  [ "$(printf '%s' "$t" | tr -d '\000-\037\177')" = "$t" ] || die "a title can't have control characters"
+}
+path() { re='^/[A-Za-z0-9._/+-]{1,250}$'; [[ "$1" =~ $re ]] && [[ "$1" != *..* ]] || die "bad path: $1"; }
+params() {
+  [ ${#1} -le 1024 ] || die "kernel parameters too long"
+  re='^[A-Za-z0-9 ._,:=/+@%~-]*$'; [[ "$1" =~ $re ]] || die "kernel parameters may only use letters, digits, spaces and . _ , : = / + @ % ~ -"
+}
+
+modname() { [[ "${1:-}" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "bad module name: ${1:-}"; }
+
+# NAME's line in a list file (one word a line, or "PREFIX NAME ..."): removed; added again with LINE if given
+listset() {
+  local file="$1" pat="$2" line="${3:-}"
+  mkdir -p "$(dirname "$file")"
+  [ -f "$file" ] || printf '# Velocity OS: System Settings ▸ General ▸ Boot Manager\n' > "$file"
+  local tmp
+  tmp="$(mktemp)"
+  grep -v -E "$pat" "$file" > "$tmp" || true
+  [ -z "$line" ] || printf '%s\n' "$line" >> "$tmp"
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+  chmod 644 "$file"
+}
+
+case "${1:-}" in
+  grub)
+    shift
+    [ $# -ge 2 ] && [ $(( $# % 2 )) = 0 ] || die "grub KEY VALUE..."
+    [ -f "$R/etc/default/grub" ] || die "GRUB isn't set up on this computer (/etc/default/grub)"
+    f="$(grubfile)"
+    while [ $# -gt 0 ]; do
+      k="$1" v="$2"; shift 2
+      case "$k" in
+        DEFAULT) re='^(saved|[0-9]{1,3}|[A-Za-z0-9._>-]{1,200})$'; [[ "$v" =~ $re ]] || die "bad default entry: $v" ;;
+        SAVEDEFAULT|DISABLE_OS_PROBER|DISABLE_RECOVERY|DISABLE_SUBMENU) [[ "$v" =~ ^(true|false)$ ]] || die "bad $k: $v" ;;
+        DISTRIBUTOR) title "$v" ;;
+        TIMEOUT) [[ "$v" =~ ^(-1|[0-9]{1,3})$ ]] || die "bad timeout: $v" ;;
+        TIMEOUT_STYLE) [[ "$v" =~ ^(menu|countdown|hidden)$ ]] || die "bad timeout style: $v" ;;
+        CMDLINE_LINUX_DEFAULT)
+          [ ${#v} -le 1024 ] || die "kernel parameters too long"
+          re='^[A-Za-z0-9 ._,:=/+@%~-]*$'; [[ "$v" =~ $re ]] || die "kernel parameters may only use letters, digits, spaces and . _ , : = / + @ % ~ -" ;;
+        GFXMODE) [[ "$v" =~ ^(auto|[0-9]{3,5}x[0-9]{3,5}(x[0-9]{2})?)$ ]] || die "bad screen size: $v" ;;
+        *) die "unknown setting: $k" ;;
+      esac
+      setkey "$f" "GRUB_$k" "$v"
+      # Ubuntu shows the menu for this long after a start that failed: the same wait
+      [ "$k" = TIMEOUT ] && grep -q GRUB_RECORDFAIL_TIMEOUT "$R"/etc/default/grub "$R"/etc/default/grub.d/*.cfg 2>/dev/null &&
+        setkey "$f" GRUB_RECORDFAIL_TIMEOUT "$([ "$v" = -1 ] && echo 30 || echo "$v")"
+    done
+    chmod 644 "$f"
+    update_grub ;;
+  items)
+    where="${2:-}"
+    case "$where" in first) gen=09_velocityos; other=41_velocityos ;; last) gen=41_velocityos; other=09_velocityos ;; *) die "items first|last ITEM..." ;; esac
+    shift 2
+    [ -f "$R/etc/default/grub" ] || die "GRUB isn't set up on this computer (/etc/default/grub)"
+    [ $# -le 50 ] || die "at most 50 items"
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    printf '# Velocity OS: System Settings ▸ General ▸ Boot Manager ▸ Boot Items (velocity-grub-entries reads it)\n' > "$tmp"
+    seen=" "
+    for item in "$@"; do
+      # (tabs side by side would read as one: the fields are split on \037, which no field can hold)
+      IFS=$'\037' read -r id kind t a b p extra <<< "${item//$'\t'/$'\037'}"
+      [ -z "${extra:-}" ] || die "an item has too many fields"
+      [[ "$id" =~ ^velocityos-[0-9a-f]{8}$ ]] || die "bad item id: $id"
+      case "$seen" in *" $id "*) die "the same item twice: $id" ;; esac
+      seen="$seen$id "
+      title "$t"
+      case "$kind" in
+        linux)
+          path "$a"; [ -z "$b" ] || path "$b"; params "$p"
+          [ -n "$R" ] || [ -f "$a" ] || die "no kernel at $a"
+          [ -n "$R" ] || [ -z "$b" ] || [ -f "$b" ] || die "no initramfs at $b" ;;
+        efi)
+          path "$a"; [[ "${a,,}" == *.efi ]] || die "an EFI program ends in .efi: $a"
+          [ -z "$b$p" ] || die "an EFI item has no initramfs or parameters"
+          [ -n "$R" ] || [ -f "$a" ] || die "no EFI program at $a" ;;
+        firmware|reboot|halt) [ -z "$a$b$p" ] || die "a $kind item has nothing else" ;;
+        *) die "bad item kind: $kind" ;;
+      esac
+      printf '%s\037%s\037%s\037%s\037%s\037%s\n' "$id" "$kind" "$t" "$a" "$b" "$p" >> "$tmp"
+    done
+    mkdir -p "$R/etc/velocityos" "$R/etc/grub.d"
+    rm -f "$R/etc/grub.d/$other"
+    if [ $# -eq 0 ]; then
+      rm -f "$R/etc/velocityos/boot-entries" "$R/etc/grub.d/$gen"
+    else
+      install -m 644 "$tmp" "$R/etc/velocityos/boot-entries"
+      src="$(dirname "$(readlink -f "$0")")/velocity-grub-entries"
+      [ -f "$src" ] || die "velocity-grub-entries isn't installed next to velocity-boot"
+      install -m 755 "$src" "$R/etc/grub.d/$gen"
+    fi
+    update_grub ;;
+  module)
+    what="${2:-}"; modname "${3:-}"; m="$3"
+    case "$what" in
+      block)   listset "$R/etc/modprobe.d/velocityos-blacklist.conf" "^blacklist[[:space:]]+$m([[:space:]]|\$)" "blacklist $m"; update_initramfs ;;
+      unblock) listset "$R/etc/modprobe.d/velocityos-blacklist.conf" "^blacklist[[:space:]]+$m([[:space:]]|\$)"; update_initramfs ;;
+      autoload)   listset "$R/etc/modules-load.d/velocityos.conf" "^$m[[:space:]]*\$" "$m" ;;
+      noautoload) listset "$R/etc/modules-load.d/velocityos.conf" "^$m[[:space:]]*\$" ;;
+      options)
+        o="${4:-}"
+        [ ${#o} -le 512 ] || die "options too long"
+        re='^([A-Za-z0-9_.,:=+-]+( [A-Za-z0-9_.,:=+-]+)*)?$'; [[ "$o" =~ $re ]] || die "bad options: $o"
+        listset "$R/etc/modprobe.d/velocityos-options.conf" "^options[[:space:]]+$m([[:space:]]|\$)" "${o:+options $m $o}"
+        update_initramfs ;;
+      load)   run modprobe "$m" ;;
+      unload) run modprobe -r "$m" ;;
+      *) die "module block|unblock|autoload|noautoload|options|load|unload NAME" ;;
+    esac ;;
+  *) die "usage: grub KEY VALUE... | items first|last ITEM... | module ACTION NAME [OPTIONS]" ;;
+esac

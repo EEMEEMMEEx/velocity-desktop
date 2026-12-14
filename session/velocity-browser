@@ -1,0 +1,26 @@
+#!/bin/sh
+# velocity-browser [URL...]: the Dock's browser. Opens the web browser chosen in Settings > Default Apps
+# (the https handler), else the first browser installed: Brave, Brave Origin, Chromium, Firefox.
+set -u
+app=""
+if command -v xdg-mime >/dev/null 2>&1; then
+    app="$(xdg-mime query default x-scheme-handler/https 2>/dev/null)"
+fi
+case "$app" in
+    *.desktop)
+        for d in "${XDG_DATA_HOME:-$HOME/.local/share}" $(echo "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr : ' '); do
+            f="$d/applications/$app"
+            [ -f "$f" ] || continue
+            # the first Exec= of the [Desktop Entry] group, its field codes (%u %U %f...) left out
+            cmd="$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Exec=//p}' "$f" | head -n 1 | sed 's/ %[a-zA-Z]//g')"
+            [ -n "$cmd" ] || break
+            # (the line is split on spaces as the desktop file writes it: no quoting in browsers' entries)
+            # shellcheck disable=SC2086
+            exec $cmd "$@"
+        done ;;
+esac
+for b in brave-browser brave-origin brave chromium firefox-esr firefox; do
+    if command -v "$b" >/dev/null 2>&1; then exec "$b" "$@"; fi
+done
+echo "velocity-browser: no web browser is installed" >&2
+exit 1

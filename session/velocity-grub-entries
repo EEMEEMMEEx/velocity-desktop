@@ -1,0 +1,82 @@
+#!/bin/sh
+# grub-mkconfig helper: the boot items made in System Settings ▸ General ▸ Boot Manager ▸ Boot Items.
+# velocity-boot copies it to /etc/grub.d/09_velocityos (before the system's entries) or 41_velocityos
+# (after them); it reads /etc/velocityos/boot-entries, one item a line, its fields split by \037:
+#   ID  KIND  TITLE  A  B  PARAMETERS
+#   linux:    A the kernel, B the initramfs ("" none), PARAMETERS what the kernel is told
+#   efi:      A an EFI program (on the EFI system partition)
+#   firmware / reboot / halt: nothing else
+# velocity-boot checked every field when it wrote the file; titles are quoted for GRUB here all the same.
+set -e
+
+prefix="/usr"
+exec_prefix="/usr"
+datarootdir="/usr/share"
+: "${pkgdatadir:=/usr/share/grub}"
+: "${grub_probe:=grub-probe}"
+: "${grub_mkrelpath:=grub-mkrelpath}"
+. "$pkgdatadir/grub-mkconfig_lib"
+
+DATA=/etc/velocityos/boot-entries
+[ "$(id -u)" != 0 ] && [ -n "${VELOCITY_BOOT_ROOT:-}" ] && DATA="$VELOCITY_BOOT_ROOT/etc/velocityos/boot-entries"
+[ -r "$DATA" ] || exit 0
+
+rootuuid="$("${grub_probe}" --target=fs_uuid / 2>/dev/null || true)"
+tab="$(printf '\t')"
+sep="$(printf '\037')"   # (not a tab: two side by side would read as one, and an empty field would be lost)
+indent() { sed "s/^/$tab/"; }
+
+while IFS="$sep" read -r id kind title a b params; do
+  case "$id" in velocityos-*) ;; *) continue ;; esac
+  t="$(printf '%s' "$title" | grub_quote)"
+  case "$kind" in
+    linux)
+      if [ ! -e "$a" ]; then echo "Velocity OS: '$title' left out: $a isn't there" >&2; continue; fi
+      # where GRUB finds it; an item it can't reach is left out whole, never written half
+      device="$("${grub_probe}" --target=device "$a" 2>/dev/null)" || device=""
+      rel="$(make_system_path_relative_to_its_root "$a" 2>/dev/null)" || rel=""
+      if [ -z "$device" ] || [ -z "$rel" ]; then echo "Velocity OS: '$title' left out: GRUB can't read $a" >&2; continue; fi
+      prep="$(prepare_grub_to_access_device "$device")"
+      irel=""
+      [ -n "$b" ] && [ -e "$b" ] && irel="$(make_system_path_relative_to_its_root "$b" 2>/dev/null)" || true
+      echo "Velocity OS: adding '$title'" >&2
+      # no root= of its own: the disk this system runs from
+      case " $params " in *" root="*) ;; *) [ -n "$rootuuid" ] && params="root=UUID=$rootuuid $params" ;; esac
+      echo "menuentry '$t' --class gnu-linux --class gnu --class os \$menuentry_id_option '$id' {"
+      {
+        echo "insmod gzio"
+        echo "set gfxpayload=keep"
+        echo "$prep"
+        echo "linux $rel $params"
+        [ -z "$irel" ] || echo "initrd $irel"
+      } | indent
+      echo "}"
+      ;;
+    efi)
+      if [ ! -e "$a" ]; then echo "Velocity OS: '$title' left out: $a isn't there" >&2; continue; fi
+      device="$("${grub_probe}" --target=device "$a" 2>/dev/null)" || device=""
+      rel="$(make_system_path_relative_to_its_root "$a" 2>/dev/null)" || rel=""
+      if [ -z "$device" ] || [ -z "$rel" ]; then echo "Velocity OS: '$title' left out: GRUB can't read $a" >&2; continue; fi
+      prep="$(prepare_grub_to_access_device "$device")"
+      echo "Velocity OS: adding '$title'" >&2
+      echo "if [ \"\$grub_platform\" = \"efi\" ]; then"
+      echo "${tab}menuentry '$t' --class efi \$menuentry_id_option '$id' {"
+      {
+        echo "insmod chain"
+        echo "$prep"
+        echo "chainloader $rel"
+      } | indent | indent
+      echo "${tab}}"
+      echo "fi"
+      ;;
+    firmware)
+      echo "if [ \"\$grub_platform\" = \"efi\" ]; then"
+      echo "${tab}menuentry '$t' \$menuentry_id_option '$id' {"
+      echo "${tab}${tab}fwsetup"
+      echo "${tab}}"
+      echo "fi"
+      ;;
+    reboot) printf "menuentry '%s' \$menuentry_id_option '%s' {\n\treboot\n}\n" "$t" "$id" ;;
+    halt) printf "menuentry '%s' \$menuentry_id_option '%s' {\n\thalt\n}\n" "$t" "$id" ;;
+  esac
+done < "$DATA"
